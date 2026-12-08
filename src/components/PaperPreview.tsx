@@ -12,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardPaste,
   Columns2,
   Copy,
   CreditCard,
@@ -51,6 +52,7 @@ import {
   NIDCardSettings,
   PaperDimensions,
   PaperOrientation,
+  PhotoCopyAllocation,
   PhotoPresetType,
   PhotoPrintSettings,
   PhotoPrintSlotRectOverride,
@@ -102,6 +104,12 @@ interface Props {
   onAutoAlignGrid?: () => void;
   onAutoSpreadWidth?: () => void;
   onCycleItemPhoto?: (id: string) => void;
+  defaultPhotoAlloc?: PhotoCopyAllocation;
+  onDropPassportFiles?: (files: File[]) => void;
+  onPastePassportImage?: (target: 'direct' | 'auto-studio') => void;
+  onCopyPassportPhoto?: (src?: string, fileName?: string) => void;
+  hasCopiedPhoto?: boolean;
+  clipboardNotice?: { type: 'success' | 'info' | 'error'; text: string } | null;
   // Document / Fit-to-Paper props
   documentSettings?: DocumentPrintSettings;
   onUploadDocumentTrigger?: () => void;
@@ -174,6 +182,12 @@ export const PaperPreview: React.FC<Props> = ({
   onAddPassportCopy,
   onAutoAlignGrid,
   onCycleItemPhoto,
+  defaultPhotoAlloc,
+  onDropPassportFiles,
+  onPastePassportImage,
+  onCopyPassportPhoto,
+  hasCopiedPhoto = false,
+  clipboardNotice = null,
   documentSettings,
   onUploadDocumentTrigger,
   onRotateDocumentPage,
@@ -257,6 +271,90 @@ export const PaperPreview: React.FC<Props> = ({
   const [isDraggingAll, setIsDraggingAll] = useState(false);
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
 
+  // Passport Drag & Drop + Right-Click Copy/Paste Context Menu
+  const [isPassportSheetDragOver, setIsPassportSheetDragOver] = useState(false);
+  const passportDragCounterRef = useRef(0);
+  const [sheetContextMenu, setSheetContextMenu] = useState<{
+    x: number;
+    y: number;
+    itemId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!sheetContextMenu) return;
+    const closeMenu = () => setSheetContextMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSheetContextMenu(null);
+    };
+    window.addEventListener('mousedown', closeMenu);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      window.removeEventListener('mousedown', closeMenu);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
+  }, [sheetContextMenu]);
+
+  const handlePassportStageDragEnter = (e: React.DragEvent) => {
+    if (mode !== 'passport') return;
+    if (e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      passportDragCounterRef.current += 1;
+      setIsPassportSheetDragOver(true);
+    }
+  };
+
+  const handlePassportStageDragOver = (e: React.DragEvent) => {
+    if (mode !== 'passport') return;
+    if (e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isPassportSheetDragOver) setIsPassportSheetDragOver(true);
+    }
+  };
+
+  const handlePassportStageDragLeave = (e: React.DragEvent) => {
+    if (mode !== 'passport') return;
+    if (e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      passportDragCounterRef.current = Math.max(0, passportDragCounterRef.current - 1);
+      if (passportDragCounterRef.current === 0) {
+        setIsPassportSheetDragOver(false);
+      }
+    }
+  };
+
+  const handlePassportStageDrop = (e: React.DragEvent) => {
+    if (mode !== 'passport') return;
+    passportDragCounterRef.current = 0;
+    setIsPassportSheetDragOver(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      const imageFiles = Array.from(e.dataTransfer.files).filter(
+        (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name)
+      );
+      if (imageFiles.length > 0) {
+        onDropPassportFiles?.(imageFiles);
+      }
+    }
+  };
+
+  const handlePassportContextMenu = (e: React.MouseEvent, itemId?: string) => {
+    if (mode !== 'passport') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (itemId) {
+      onSelectItem?.(itemId);
+    }
+    setSheetContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      itemId,
+    });
+  };
+
   // Photo Print interactive slot movement & multi-mark selection
   const [ppMoveMode, setPpMoveMode] = useState<'single' | 'mark' | 'all'>('single');
   const [selectedPpIndex, setSelectedPpIndex] = useState<number | null>(null);
@@ -308,7 +406,7 @@ export const PaperPreview: React.FC<Props> = ({
     };
   }, [passportItems]);
 
-  // Dynamic millimeter-exact empty-sheet cutout slots synced to active preset, layout & margins
+  // Dynamic millimeter-exact empty-sheet cutout slots synced to active preset, layout, defaultAlloc & margins
   const emptyPreviewSlots = useMemo(() => {
     if (mode !== 'passport' || passportItems.length > 0) return [];
     return generateEmptyPreviewSlots({
@@ -320,6 +418,7 @@ export const PaperPreview: React.FC<Props> = ({
       customPhotoHeight,
       layoutMode,
       manualCount,
+      defaultAlloc: defaultPhotoAlloc,
     });
   }, [
     mode,
@@ -332,6 +431,7 @@ export const PaperPreview: React.FC<Props> = ({
     customPhotoHeight,
     layoutMode,
     manualCount,
+    defaultPhotoAlloc,
   ]);
 
   const photoPrintGrid = useMemo(() => {
@@ -1946,9 +2046,39 @@ export const PaperPreview: React.FC<Props> = ({
                 <span>{lang === 'bn' ? 'গ্রিডে সাজান' : 'Align Grid'}</span>
               </button>
             )}
+            {onPastePassportImage && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPastePassportImage('direct');
+                }}
+                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                title={lang === 'bn' ? 'ক্লিপবোর্ড থেকে ছবি পেস্ট করুন (Ctrl+V)' : 'Paste image from clipboard (Ctrl+V)'}
+              >
+                <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      {/* Inline Copy / Paste Notification Toast */}
+      {mode === 'passport' && clipboardNotice && (
+        <div
+          className={`mb-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm border max-w-2xl ${
+            clipboardNotice.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300/80 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+              : clipboardNotice.type === 'error'
+              ? 'bg-red-50 dark:bg-red-950/60 border-red-300/80 dark:border-red-700 text-red-800 dark:text-red-200'
+              : 'bg-blue-50 dark:bg-blue-950/60 border-blue-300/80 dark:border-blue-700 text-blue-800 dark:text-blue-200'
+          }`}
+        >
+          <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+          <span>{clipboardNotice.text}</span>
+        </div>
+      )}
 
       {/* Photo Print Interactive Hint Banner */}
       {mode === 'photoprint' && photoPrintSettings && photoPrintGrid && (
@@ -2122,8 +2252,16 @@ export const PaperPreview: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Realistic Paper Sheet Canvas Stage (Supports Hover Mouse-Wheel Zoom In/Out) */}
-      <div ref={paperStageRef} className="relative pb-16">
+      {/* Realistic Paper Sheet Canvas Stage (Supports Hover Mouse-Wheel Zoom, Drag-Drop & Right-Click Copy/Paste) */}
+      <div
+        ref={paperStageRef}
+        onDragEnter={handlePassportStageDragEnter}
+        onDragOver={handlePassportStageDragOver}
+        onDragLeave={handlePassportStageDragLeave}
+        onDrop={handlePassportStageDrop}
+        onContextMenu={(e) => handlePassportContextMenu(e)}
+        className="relative pb-16"
+      >
         {mode === 'document' &&
         documentSettings &&
         documentSettings.pages.length > 1 &&
@@ -2325,7 +2463,7 @@ export const PaperPreview: React.FC<Props> = ({
             })}
           </div>
         ) : (
-          <div className="glass-stage p-2.5 sm:p-3 rounded-2xl">
+          <div className={`glass-stage p-2.5 sm:p-3 rounded-2xl transition ${mode === 'passport' && isPassportSheetDragOver ? 'ring-2 ring-blue-500 bg-blue-500/10' : ''}`}>
             <div
               className="relative bg-white shadow-md transition-all duration-150 border border-slate-300/80 overflow-hidden rounded-xs"
               style={{
@@ -2341,6 +2479,18 @@ export const PaperPreview: React.FC<Props> = ({
                     : 'none',
               }}
             >
+          {mode === 'passport' && isPassportSheetDragOver && (
+            <div className="absolute inset-2 z-50 rounded-xl border-2 border-dashed border-blue-600 bg-blue-500/15 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
+              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg">
+                <Upload className="w-6 h-6" />
+              </div>
+              <span className="px-3.5 py-1.5 rounded-xl bg-white/95 text-blue-700 font-bold text-xs sm:text-sm shadow">
+                {lang === 'bn'
+                  ? 'ছবি এখানে ছাড়ুন — সরাসরি পেপারে বসবে'
+                  : 'Drop image(s) here to place onto sheet'}
+              </span>
+            </div>
+          )}
           {/* Printable Margin Guidelines (subtle dashed boundary) */}
           <div
             className="absolute border border-dashed border-blue-400/25 pointer-events-none"
@@ -2461,7 +2611,7 @@ export const PaperPreview: React.FC<Props> = ({
                     );
                   })}
 
-                  <div className="relative z-10 max-w-sm p-6 rounded-2xl glass-card text-center space-y-3">
+                  <div className="relative z-10 max-w-md p-6 rounded-2xl glass-card text-center space-y-3">
                     <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-400/30 text-blue-600 flex items-center justify-center mx-auto">
                       <Camera className="w-6 h-6" />
                     </div>
@@ -2471,20 +2621,40 @@ export const PaperPreview: React.FC<Props> = ({
                       </h3>
                       <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                         {lang === 'en'
-                          ? 'Upload photos from the left panel or click below. Uploaded photos will be automatically placed on this paper sheet.'
-                          : 'বাম পাশের প্যানেল থেকে ছবি আপলোড করুন অথবা নিচের বাটনে ক্লিক করুন। আপলোড করলেই তা পেপারে সাজানো হবে।'}
+                          ? 'Upload from the left panel, drag & drop photos onto this sheet, or right-click / press Ctrl+V to paste directly.'
+                          : 'বাম পাশ থেকে আপলোড করুন, এই পেজে ছবি ড্র্যাগ করে ছাড়ুন অথবা রাইট-ক্লিক / Ctrl+V দিয়ে পেস্ট করুন।'}
                       </p>
                     </div>
-                    {onUploadPassportTrigger && (
-                      <button
-                        type="button"
-                        onClick={onUploadPassportTrigger}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-btn-primary text-white font-semibold text-xs transition cursor-pointer"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{lang === 'en' ? 'Upload Photos' : 'ছবি আপলোড করুন'}</span>
-                      </button>
-                    )}
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      {onUploadPassportTrigger && (
+                        <button
+                          type="button"
+                          onClick={onUploadPassportTrigger}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-btn-primary text-white font-semibold text-xs transition cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{lang === 'en' ? 'Upload Photos' : 'ছবি আপলোড করুন'}</span>
+                        </button>
+                      )}
+                      {onPastePassportImage && (
+                        <button
+                          type="button"
+                          onClick={() => onPastePassportImage('direct')}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white/90 hover:border-blue-500 hover:bg-blue-50/70 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                        >
+                          <ClipboardPaste className="w-3.5 h-3.5 text-blue-600" />
+                          <span>
+                            {lang === 'en'
+                              ? hasCopiedPhoto
+                                ? 'Paste Copied Photo'
+                                : 'Paste Photo (Ctrl+V)'
+                              : hasCopiedPhoto
+                              ? 'কপি করা ছবি পেস্ট'
+                              : 'ছবি পেস্ট (Ctrl+V)'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -2533,6 +2703,7 @@ export const PaperPreview: React.FC<Props> = ({
                         key={item.id || `${item.photo.id}-${idx}`}
                         onMouseDown={(e) => handleMouseDownItem(e, item)}
                         onTouchStart={(e) => handleTouchStartItem(e, item)}
+                        onContextMenu={(e) => handlePassportContextMenu(e, item.id)}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (e.shiftKey || e.ctrlKey || e.metaKey || moveMode === 'mark') {
@@ -3621,6 +3792,218 @@ export const PaperPreview: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* Custom Right-Click Copy/Paste & Sheet Context Menu in Passport Mode */}
+      {mode === 'passport' && sheetContextMenu && (() => {
+        const targetItem = sheetContextMenu.itemId
+          ? passportItems.find((p) => p.id === sheetContextMenu.itemId) || null
+          : null;
+        const isTargetStamp = targetItem
+          ? targetItem.width <= 25 || targetItem.preset === 'bd-stamp'
+          : false;
+
+        return (
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed z-[130] min-w-[238px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl p-1.5 text-xs text-slate-800 dark:text-slate-100"
+            style={{
+              left: `${Math.max(8, Math.min(sheetContextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 252))}px`,
+              top: `${Math.max(8, Math.min(sheetContextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 310))}px`,
+            }}
+          >
+            {targetItem && onCopyPassportPhoto && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onCopyPassportPhoto(
+                    targetItem.photo.processedSrc || targetItem.photo.originalSrc,
+                    targetItem.photo.fileName
+                  );
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{lang === 'bn' ? 'এই ছবি কপি করুন' : 'Copy Photo'}</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+              </button>
+            )}
+
+            {onPastePassportImage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetContextMenu(null);
+                    onPastePassportImage('direct');
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetContextMenu(null);
+                    onPastePassportImage('auto-studio');
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-2 text-left font-medium cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ + ব্যাকগ্রাউন্ড)' : 'Paste via Auto Studio (Crop & BG)'}</span>
+                </button>
+              </>
+            )}
+
+            {!targetItem && passportItems.length > 0 && onCopyPassportPhoto && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onCopyPassportPhoto();
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{lang === 'bn' ? 'চলমান ছবি কপি করুন' : 'Copy Active Photo'}</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+              </button>
+            )}
+
+            {targetItem && (
+              <>
+                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+                {onDuplicateItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onDuplicateItem(targetItem.id);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{lang === 'bn' ? 'আরও ১টি ডুপ্লিকেট কপি' : 'Duplicate Slot (+1)'}</span>
+                  </button>
+                )}
+                {onToggleItemSize && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onToggleItemSize(targetItem.id, isTargetStamp ? 'bd-passport' : 'bd-stamp');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                    <span>
+                      {isTargetStamp
+                        ? lang === 'bn'
+                          ? 'পাসপোর্ট সাইজ করুন'
+                          : 'Switch to Passport Size'
+                        : lang === 'bn'
+                        ? 'স্ট্যাম্প সাইজ করুন'
+                        : 'Switch to Stamp Size'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetContextMenu(null);
+                    onEditPhoto(targetItem.index % Math.max(1, passportItems.length));
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'ছবি এডিট করুন' : 'Edit Photo'}</span>
+                </button>
+                {onDeleteItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onDeleteItem(targetItem.id);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{lang === 'bn' ? 'এই কপি মুছে ফেলুন' : 'Delete Copy'}</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            {!targetItem && (
+              <>
+                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+                {onUploadPassportTrigger && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onUploadPassportTrigger();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                    <span>{lang === 'bn' ? 'ডিভাইস থেকে ছবি আপলোড' : 'Upload Photo(s)...'}</span>
+                  </button>
+                )}
+                {passportItems.length > 0 && onAddPassportCopy && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onAddPassportCopy();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{lang === 'bn' ? '+ ১টি পাসপোর্ট কপি যোগ' : '+ Add Passport Copy'}</span>
+                  </button>
+                )}
+                {passportItems.length > 0 && onAddStampCopy && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onAddStampCopy();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{lang === 'bn' ? '+ ১টি স্ট্যাম্প কপি যোগ' : '+ Add Stamp Copy'}</span>
+                  </button>
+                )}
+                {passportItems.length > 0 && onAutoAlignGrid && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetContextMenu(null);
+                      onAutoAlignGrid();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Align Grid'}</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

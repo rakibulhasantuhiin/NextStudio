@@ -270,6 +270,31 @@ export default function App() {
   const [autoStudioEnhance, setAutoStudioEnhance] = useState<boolean>(true);
   const [enhanceIntensity, setEnhanceIntensity] = useState<StudioEnhanceIntensity>('normal');
   const [photoAllocations, setPhotoAllocations] = useState<Record<string, PhotoCopyAllocation>>({});
+  const [defaultPhotoAlloc, setDefaultPhotoAlloc] = useState<PhotoCopyAllocation>({
+    sizeMode: 'passport',
+    passportCount: 4,
+    stampCount: 0,
+  });
+  const [copiedPassportPhoto, setCopiedPassportPhoto] = useState<{
+    src: string;
+    fileName?: string;
+  } | null>(null);
+  const copiedPassportPhotoRef = useRef<{ src: string; fileName?: string } | null>(null);
+  copiedPassportPhotoRef.current = copiedPassportPhoto;
+  const [clipboardNotice, setClipboardNotice] = useState<{
+    type: 'success' | 'info' | 'error';
+    text: string;
+  } | null>(null);
+  const clipboardNoticeTimerRef = useRef<number | null>(null);
+  const showClipboardNotice = (type: 'success' | 'info' | 'error', text: string) => {
+    setClipboardNotice({ type, text });
+    if (clipboardNoticeTimerRef.current) {
+      window.clearTimeout(clipboardNoticeTimerRef.current);
+    }
+    clipboardNoticeTimerRef.current = window.setTimeout(() => {
+      setClipboardNotice(null);
+    }, 3400);
+  };
   const [isAiGenerating, setIsAiGenerating] = useState<boolean>(false);
   const [aiProgress, setAiProgress] = useState<number>(0);
   const [aiStatusText, setAiStatusText] = useState<string>('');
@@ -971,6 +996,20 @@ export default function App() {
         handleExportBackup();
         return;
       }
+      // Copy Active / Selected Passport Photo: Ctrl+C or Cmd+C (only when no text is selected or edited)
+      if (
+        hasPrimaryMod &&
+        key === 'c' &&
+        mode === 'passport' &&
+        !modalOpen &&
+        photos.length > 0 &&
+        !['input', 'textarea', 'select'].includes((e.target as HTMLElement)?.tagName?.toLowerCase() || '') &&
+        !(window.getSelection()?.toString()?.trim())
+      ) {
+        e.preventDefault();
+        void handleCopyPassportPhotoRef.current();
+        return;
+      }
       // Add copy: '+'
       if (e.key === '+' || e.key === '=') {
         if (!['input', 'textarea'].includes((e.target as HTMLElement).tagName.toLowerCase())) {
@@ -1021,6 +1060,53 @@ export default function App() {
     mode,
     nid,
     isShortcutsOpen,
+    editingPhotoIndex,
+    croppingPhotoIndex,
+    pendingAutoStudioCrop,
+    isWebcamOpen,
+    nidEditingSide,
+    laminationEditingSide,
+    editingDocumentPageIndex,
+  ]);
+
+  // Global Ctrl+V / Cmd+V Paste Image Listener in Passport Mode
+  useEffect(() => {
+    const handleGlobalPaste = async (e: ClipboardEvent) => {
+      if (mode !== 'passport') return;
+      const modalOpen =
+        editingPhotoIndex !== null ||
+        croppingPhotoIndex !== null ||
+        pendingAutoStudioCrop !== null ||
+        isWebcamOpen ||
+        nidEditingSide !== null ||
+        laminationEditingSide !== null ||
+        editingDocumentPageIndex !== null;
+      if (modalOpen) return;
+
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName?.toLowerCase() || '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || targetEl?.isContentEditable) {
+        return;
+      }
+
+      const files = await extractImagesFromDataTransferRef.current(e.clipboardData);
+      if (files.length > 0) {
+        e.preventDefault();
+        void handlePastePassportImagesRef.current('direct', files);
+        return;
+      }
+
+      const plainText = e.clipboardData?.getData('text/plain')?.trim() || '';
+      if (!plainText && copiedPassportPhotoRef.current) {
+        e.preventDefault();
+        void handlePastePassportImagesRef.current('direct');
+      }
+    };
+
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => window.removeEventListener('paste', handleGlobalPaste);
+  }, [
+    mode,
     editingPhotoIndex,
     croppingPhotoIndex,
     pendingAutoStudioCrop,
@@ -1220,10 +1306,267 @@ export default function App() {
       reader.readAsDataURL(file);
     });
 
-  const buildDefaultPhotoAlloc = (targetPreset: PhotoPresetType): PhotoCopyAllocation =>
-    targetPreset === 'bd-stamp'
-      ? { sizeMode: 'stamp', passportCount: 0, stampCount: 8 }
-      : { sizeMode: 'passport', passportCount: 4, stampCount: 0 };
+  const buildDefaultPhotoAlloc = (targetPreset: PhotoPresetType): PhotoCopyAllocation => {
+    if (targetPreset === 'couple' && defaultPhotoAlloc.sizeMode === 'stamp') {
+      return {
+        sizeMode: 'passport',
+        passportCount: Math.max(1, defaultPhotoAlloc.passportCount || 4),
+        stampCount: 0,
+      };
+    }
+    return { ...defaultPhotoAlloc };
+  };
+
+  const dataUrlToPngBlob = (src: string): Promise<Blob> =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 350;
+        canvas.height = img.naturalHeight || 450;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Failed to create PNG blob'));
+        }, 'image/png');
+      };
+      img.onerror = () => reject(new Error('Failed to decode image'));
+      img.src = src;
+    });
+
+  const imageUrlToFile = async (url: string, fileName = 'pasted-photo.png'): Promise<File | null> => {
+    const cleanUrl = url.trim();
+    if (!cleanUrl) return null;
+    if (cleanUrl.startsWith('data:image/')) {
+      try {
+        return await dataUrlToFile(cleanUrl, fileName);
+      } catch {
+        return null;
+      }
+    }
+    if (/^https?:\/\//i.test(cleanUrl)) {
+      try {
+        const res = await fetch(cleanUrl, { mode: 'cors' });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob.type.startsWith('image/')) {
+            const ext = blob.type.includes('jpeg') ? 'jpg' : 'png';
+            return new File([blob], fileName.replace(/\.\w+$/, `.${ext}`), { type: blob.type });
+          }
+        }
+      } catch {
+        // fallback below via Image + canvas
+      }
+      try {
+        const blob = await dataUrlToPngBlob(cleanUrl);
+        return new File([blob], fileName, { type: 'image/png' });
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  };
+
+  const extractImagesFromDataTransfer = async (dt: DataTransfer | null): Promise<File[]> => {
+    if (!dt) return [];
+    const collected: File[] = [];
+    const seenKeys = new Set<string>();
+
+    const pushIfImage = (file: File | null | undefined, idxHint = 0) => {
+      if (!file) return;
+      const isImgMime = file.type.startsWith('image/');
+      const isImgExt = /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name || '');
+      if (!isImgMime && !isImgExt) return;
+      const normalized = file.name
+        ? file
+        : new File([file], `pasted-image-${Date.now()}-${idxHint}.png`, {
+            type: file.type || 'image/png',
+          });
+      const key = `${normalized.name}-${normalized.size}-${normalized.type}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        collected.push(normalized);
+      }
+    };
+
+    if (dt.files && dt.files.length > 0) {
+      Array.from(dt.files).forEach((f, idx) => pushIfImage(f, idx));
+    }
+    if (dt.items && dt.items.length > 0) {
+      for (let i = 0; i < dt.items.length; i++) {
+        const item = dt.items[i];
+        if (item.kind === 'file') {
+          pushIfImage(item.getAsFile(), i);
+        }
+      }
+    }
+
+    if (collected.length > 0) return collected;
+
+    // Fallback: HTML <img> tag or direct image URL / data URL copied from another webpage
+    const html = dt.getData('text/html') || '';
+    const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (imgMatch && imgMatch[1]) {
+      const f = await imageUrlToFile(imgMatch[1], `pasted-web-${Date.now()}.png`);
+      if (f) collected.push(f);
+    }
+
+    if (collected.length === 0) {
+      const text = dt.getData('text/plain') || '';
+      if (text.trim().startsWith('data:image/') || /^https?:\/\/.+\.(png|jpe?g|webp|gif|bmp)/i.test(text.trim())) {
+        const f = await imageUrlToFile(text.trim(), `pasted-url-${Date.now()}.png`);
+        if (f) collected.push(f);
+      }
+    }
+
+    return collected;
+  };
+
+  const extractImagesFromDataTransferRef = useRef(extractImagesFromDataTransfer);
+  extractImagesFromDataTransferRef.current = extractImagesFromDataTransfer;
+
+  const handleCopyPassportPhoto = async (photoSrc?: string, fileName?: string) => {
+    const selectedPlaced = selectedItemId
+      ? passportItems.find((p) => p.id === selectedItemId)
+      : undefined;
+    const activeStudio = photos[activePhotoIndex] || photos[0];
+    const targetSrc =
+      photoSrc ||
+      selectedPlaced?.photo.processedSrc ||
+      selectedPlaced?.photo.originalSrc ||
+      activeStudio?.processedSrc ||
+      activeStudio?.originalSrc;
+    const targetName = fileName || selectedPlaced?.photo.fileName || activeStudio?.fileName || 'passport-photo.png';
+
+    if (!targetSrc) {
+      showClipboardNotice(
+        'info',
+        lang === 'bn' ? 'কপি করার জন্য আগে একটি ছবি নির্বাচন করুন।' : 'Select or upload a photo first to copy.'
+      );
+      return;
+    }
+
+    const copiedPayload = { src: targetSrc, fileName: targetName };
+    setCopiedPassportPhoto(copiedPayload);
+    copiedPassportPhotoRef.current = copiedPayload;
+
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        const pngBlob = await dataUrlToPngBlob(targetSrc);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      }
+    } catch {
+      // Browser may restrict ClipboardItem write in iframes; internal copy buffer still works cleanly
+    }
+
+    showClipboardNotice(
+      'success',
+      lang === 'bn'
+        ? 'ছবি কপি হয়েছে — পেজে রাইট ক্লিক করে Paste বা Ctrl+V চাপুন'
+        : 'Photo copied — right-click Paste or press Ctrl+V'
+    );
+  };
+
+  const handleCopyPassportPhotoRef = useRef(handleCopyPassportPhoto);
+  handleCopyPassportPhotoRef.current = handleCopyPassportPhoto;
+
+  const handlePastePassportImages = async (
+    target: 'direct' | 'auto-studio' = 'direct',
+    explicitFiles?: File[]
+  ) => {
+    const routeFiles = async (filesToLoad: File[]) => {
+      if (target === 'auto-studio') {
+        await handleSmartUploadFiles(filesToLoad);
+      } else {
+        await handleDirectUploadFiles(filesToLoad);
+      }
+      showClipboardNotice(
+        'success',
+        lang === 'bn'
+          ? `${filesToLoad.length}টি ছবি পেস্ট করে শীটে বসানো হয়েছে`
+          : `Pasted ${filesToLoad.length} photo(s) onto the workspace`
+      );
+    };
+
+    if (explicitFiles && explicitFiles.length > 0) {
+      await routeFiles(explicitFiles);
+      return;
+    }
+
+    const extractedFromOs: File[] = [];
+    let readDenied = false;
+
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+        const clipItems = await navigator.clipboard.read();
+        for (let i = 0; i < clipItems.length; i++) {
+          const item = clipItems[i];
+          const imageMime = item.types.find((tp) => tp.startsWith('image/'));
+          if (imageMime) {
+            const blob = await item.getType(imageMime);
+            const ext = imageMime.includes('jpeg') ? 'jpg' : 'png';
+            extractedFromOs.push(
+              new File([blob], `clipboard-photo-${Date.now()}-${i}.${ext}`, { type: imageMime })
+            );
+          } else if (item.types.includes('text/html')) {
+            const htmlBlob = await item.getType('text/html');
+            const htmlText = await htmlBlob.text();
+            const match = htmlText.match(/<img[^>]+src=["']([^"']+)["']/i);
+            if (match && match[1]) {
+              const f = await imageUrlToFile(match[1], `clipboard-web-${Date.now()}.png`);
+              if (f) extractedFromOs.push(f);
+            }
+          }
+        }
+      }
+    } catch {
+      readDenied = true;
+    }
+
+    if (extractedFromOs.length === 0 && !readDenied) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const text = (await navigator.clipboard.readText())?.trim();
+          if (text && (text.startsWith('data:image/') || /^https?:\/\/.+/i.test(text))) {
+            const f = await imageUrlToFile(text, `clipboard-url-${Date.now()}.png`);
+            if (f) extractedFromOs.push(f);
+          }
+        }
+      } catch {
+        readDenied = true;
+      }
+    }
+
+    if (extractedFromOs.length > 0) {
+      await routeFiles(extractedFromOs);
+      return;
+    }
+
+    if (copiedPassportPhotoRef.current?.src) {
+      const f = await dataUrlToFile(
+        copiedPassportPhotoRef.current.src,
+        copiedPassportPhotoRef.current.fileName || `pasted-copy-${Date.now()}.png`
+      );
+      await routeFiles([f]);
+      return;
+    }
+
+    showClipboardNotice(
+      'info',
+      lang === 'bn'
+        ? 'অন্য জায়গা থেকে কপি করা ছবি বসাতে পেজে Ctrl+V (অথবা Cmd+V) চাপুন, অথবা ছবি ড্র্যাগ করে এখানে ছাড়ুন'
+        : 'Press Ctrl+V (or Cmd+V) to paste from your clipboard, or drag & drop an image onto the page'
+    );
+  };
+
+  const handlePastePassportImagesRef = useRef(handlePastePassportImages);
+  handlePastePassportImagesRef.current = handlePastePassportImages;
 
   // Direct Upload -> No editing, no crop modal, no BG removal; place directly on Print Sheet
   const handleDirectUploadFiles = async (files: File[]) => {
@@ -2051,6 +2394,23 @@ export default function App() {
   const handlePhotoPresetChange = (newPreset: PhotoPresetType) => {
     setPhotoPreset(newPreset);
     setCoupleUploadMode(newPreset === 'couple');
+    setDefaultPhotoAlloc((prev) => {
+      if (newPreset === 'bd-stamp') {
+        return {
+          ...prev,
+          sizeMode: prev.sizeMode === 'both' ? 'both' : 'stamp',
+          stampCount: prev.stampCount > 0 ? prev.stampCount : 8,
+        };
+      }
+      if (prev.sizeMode === 'stamp') {
+        return {
+          ...prev,
+          sizeMode: 'passport',
+          passportCount: prev.passportCount > 0 ? prev.passportCount : 4,
+        };
+      }
+      return prev;
+    });
     // If user was on stamp-only or combo layout and clicks a specific photo size preset, switch to standard row layout so the chosen size displays immediately
     let nextLayout = layoutMode;
     if (layoutMode === 'full-grid-stamp' && newPreset !== 'bd-stamp') {
@@ -3680,6 +4040,11 @@ export default function App() {
               setEnhanceIntensity={handleChangeEnhanceIntensity}
               photoAllocations={photoAllocations}
               onUpdatePhotoAllocation={handleUpdatePhotoAllocation}
+              defaultPhotoAlloc={defaultPhotoAlloc}
+              onUpdateDefaultPhotoAlloc={setDefaultPhotoAlloc}
+              onPasteImage={(target) => void handlePastePassportImages(target)}
+              onCopyPhoto={(src, name) => void handleCopyPassportPhoto(src, name)}
+              hasCopiedPhoto={Boolean(copiedPassportPhoto)}
               isAiGenerating={isAiGenerating}
               aiProgress={aiProgress}
               aiStatusText={aiStatusText}
@@ -4073,6 +4438,12 @@ export default function App() {
                     onAddPassportCopy={() => handleAddPassportCopy()}
                     onAutoAlignGrid={handleAutoAlignGrid}
                     onCycleItemPhoto={handleCycleItemPhoto}
+                    defaultPhotoAlloc={defaultPhotoAlloc}
+                    onDropPassportFiles={(files) => void handleDirectUploadFiles(files)}
+                    onPastePassportImage={(target) => void handlePastePassportImages(target)}
+                    onCopyPassportPhoto={(src, name) => void handleCopyPassportPhoto(src, name)}
+                    hasCopiedPhoto={Boolean(copiedPassportPhoto)}
+                    clipboardNotice={clipboardNotice}
                     documentSettings={documentSettings}
                     onUploadDocumentTrigger={() => documentUploadInputRef.current?.click()}
                     onRotateDocumentPage={handleRotateDocumentPage}

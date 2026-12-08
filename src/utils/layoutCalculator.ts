@@ -3,6 +3,7 @@ import {
   MarginSettings,
   PaperDimensions,
   PaperOrientation,
+  PhotoCopyAllocation,
   PhotoPresetType,
   PlacedSheetItem,
   StudioPhotoItem,
@@ -301,7 +302,56 @@ export function generateEmptyPreviewSlots(options: {
   customPhotoHeight?: number;
   layoutMode: LayoutMode;
   manualCount?: number;
+  defaultAlloc?: PhotoCopyAllocation;
 }): PlacedSheetItem[] {
+  if (options.defaultAlloc) {
+    const { sizeMode, passportCount, stampCount } = options.defaultAlloc;
+    const passCount = sizeMode === 'stamp' ? 0 : Math.max(0, passportCount);
+    const sCount = sizeMode === 'passport' ? 0 : Math.max(0, stampCount);
+    const rawItems: PlacedSheetItem[] = [];
+
+    const passW =
+      options.photoPreset === 'bd-stamp'
+        ? 35
+        : options.photoPreset === 'custom'
+        ? options.customPhotoWidth || 35
+        : PHOTO_PRESETS[options.photoPreset]?.width || 35;
+    const passH =
+      options.photoPreset === 'bd-stamp'
+        ? 45
+        : options.photoPreset === 'custom'
+        ? options.customPhotoHeight || 45
+        : PHOTO_PRESETS[options.photoPreset]?.height || 45;
+    const passPreset: PhotoPresetType =
+      options.photoPreset === 'bd-stamp' ? 'bd-passport' : options.photoPreset;
+
+    for (let i = 0; i < passCount; i++) {
+      rawItems.push({
+        id: `__preview_pass_${i}__`,
+        photoId: `__preview_slot_${i}__`,
+        x: 0,
+        y: 0,
+        width: passW,
+        height: passH,
+        preset: passPreset,
+      });
+    }
+    for (let i = 0; i < sCount; i++) {
+      rawItems.push({
+        id: `__preview_stamp_${i}__`,
+        photoId: `__preview_slot_s_${i}__`,
+        x: 0,
+        y: 0,
+        width: 20,
+        height: 25,
+        preset: 'bd-stamp',
+      });
+    }
+
+    if (rawItems.length === 0) return [];
+    return autoAlignPlacedItems(rawItems, options.paper, options.orientation, options.margins);
+  }
+
   const virtualPhotos: StudioPhotoItem[] = Array.from({ length: 12 }, (_, idx) => ({
     id: `__preview_slot_${idx}__`,
     name: `Slot ${idx + 1}`,

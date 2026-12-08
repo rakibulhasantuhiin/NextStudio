@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -8,6 +8,7 @@ import {
   ArrowUp,
   Camera,
   Check,
+  ClipboardPaste,
   Copy,
   Edit3,
   Grid,
@@ -71,6 +72,11 @@ interface Props {
   setEnhanceIntensity: (val: StudioEnhanceIntensity) => void;
   photoAllocations: Record<string, PhotoCopyAllocation>;
   onUpdatePhotoAllocation: (photoId: string, next: PhotoCopyAllocation) => void;
+  defaultPhotoAlloc?: PhotoCopyAllocation;
+  onUpdateDefaultPhotoAlloc?: (next: PhotoCopyAllocation) => void;
+  onPasteImage?: (target: 'direct' | 'auto-studio') => void;
+  onCopyPhoto?: (src?: string, fileName?: string) => void;
+  hasCopiedPhoto?: boolean;
   isAiGenerating?: boolean;
   aiProgress?: number;
   aiStatusText?: string;
@@ -154,6 +160,11 @@ export const PassportControls: React.FC<Props> = ({
   setEnhanceIntensity,
   photoAllocations,
   onUpdatePhotoAllocation,
+  defaultPhotoAlloc,
+  onUpdateDefaultPhotoAlloc,
+  onPasteImage,
+  onCopyPhoto,
+  hasCopiedPhoto = false,
   isAiGenerating = false,
   aiProgress = 0,
   aiStatusText = '',
@@ -202,14 +213,54 @@ export const PassportControls: React.FC<Props> = ({
   const [showServiceSwitcher, setShowServiceSwitcher] = useState<boolean>(false);
   const [pendingBoyFile, setPendingBoyFile] = useState<File | null>(null);
   const [pendingGirlFile, setPendingGirlFile] = useState<File | null>(null);
+  const [directDragOver, setDirectDragOver] = useState<boolean>(false);
+  const [smartDragOver, setSmartDragOver] = useState<boolean>(false);
+  const [leftContextMenu, setLeftContextMenu] = useState<{
+    x: number;
+    y: number;
+    defaultTarget: 'direct' | 'auto-studio';
+    photoIdx?: number;
+  } | null>(null);
 
   const directFileInputRef = useRef<HTMLInputElement>(null);
   const mainFileInputRef = useRef<HTMLInputElement>(null);
   const boySlotInputRef = useRef<HTMLInputElement>(null);
   const girlSlotInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!leftContextMenu) return;
+    const closeMenu = () => setLeftContextMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLeftContextMenu(null);
+    };
+    window.addEventListener('mousedown', closeMenu);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      window.removeEventListener('mousedown', closeMenu);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
+  }, [leftContextMenu]);
+
+  const openLeftContextMenu = (
+    e: React.MouseEvent,
+    defaultTarget: 'direct' | 'auto-studio',
+    photoIdx?: number
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setLeftContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      defaultTarget,
+      photoIdx,
+    });
+  };
+
   const handleDirectDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    setDirectDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0 && !isAiGenerating && !isUploading) {
       onClearAiError?.();
       onDirectUploadFiles(Array.from(e.dataTransfer.files));
@@ -253,6 +304,7 @@ export const PassportControls: React.FC<Props> = ({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    setSmartDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       handleFilesSelected(e.dataTransfer.files);
     }
@@ -604,7 +656,10 @@ export const PassportControls: React.FC<Props> = ({
           />
 
           {/* STEP 1 CARD: DIRECT PHOTO UPLOAD (NO EDIT, STRAIGHT TO PRINT SHEET) */}
-          <div className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-2.5">
+          <div
+            onContextMenu={(e) => openLeftContextMenu(e, 'direct')}
+            className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-2.5"
+          >
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5 min-w-0">
                 <span className="w-6 h-6 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -625,7 +680,15 @@ export const PassportControls: React.FC<Props> = ({
             </div>
 
             <div
-              onDragOver={(e) => e.preventDefault()}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDirectDragOver(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDirectDragOver(true);
+              }}
+              onDragLeave={() => setDirectDragOver(false)}
               onDrop={handleDirectDrop}
               onClick={() => {
                 if (!isAiGenerating && !isUploading) directFileInputRef.current?.click();
@@ -633,6 +696,8 @@ export const PassportControls: React.FC<Props> = ({
               className={`rounded-xl border-2 border-dashed px-3.5 py-3 text-center transition cursor-pointer ${
                 isAiGenerating || isUploading
                   ? 'border-emerald-400/50 bg-emerald-50/30 dark:bg-emerald-950/20 cursor-wait'
+                  : directDragOver
+                  ? 'border-emerald-600 bg-emerald-100/70 dark:bg-emerald-950/50 scale-[1.01]'
                   : 'border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/35 dark:bg-emerald-950/20 hover:border-emerald-500 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/35'
               }`}
             >
@@ -644,16 +709,52 @@ export const PassportControls: React.FC<Props> = ({
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
                     {lang === 'bn'
-                      ? 'ক্লিক বা ড্রপ করুন · সরাসরি প্রিভিউ প্রিন্টে যাবে'
-                      : 'Click or drop · Opens Print Sheet directly'}
+                      ? 'ক্লিক, ড্রপ বা রাইট-ক্লিক পেস্ট · সরাসরি প্রিন্টে যাবে'
+                      : 'Click, drop, or right-click paste · Direct to Sheet'}
                   </span>
                 </div>
               </div>
             </div>
+
+            {onPasteImage && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isAiGenerating || isUploading}
+                  onClick={() => onPasteImage('direct')}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>
+                    {lang === 'bn'
+                      ? hasCopiedPhoto
+                        ? 'কপি করা ছবি পেস্ট করুন'
+                        : 'ছবি পেস্ট করুন (Ctrl+V)'
+                      : hasCopiedPhoto
+                      ? 'Paste Copied Photo'
+                      : 'Paste Photo (Ctrl+V)'}
+                  </span>
+                </button>
+                {photos.length > 0 && onCopyPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => onCopyPhoto()}
+                    className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-500 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 transition cursor-pointer shrink-0"
+                    title={lang === 'bn' ? 'বর্তমান ছবি কপি করুন (Ctrl+C)' : 'Copy Active Photo (Ctrl+C)'}
+                  >
+                    <Copy className="w-3 h-3 text-slate-600 dark:text-slate-300" />
+                    <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* STEP 2 CARD: AUTO STUDIO PASSPORT UPLOAD + THUMBNAILS + WEBCAM + AUTO BG/ENHANCE */}
-          <div className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3">
+          <div
+            onContextMenu={(e) => openLeftContextMenu(e, 'auto-studio')}
+            className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3"
+          >
             {/* Step Heading */}
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -682,7 +783,15 @@ export const PassportControls: React.FC<Props> = ({
 
             {/* Dashed Dropzone */}
             <div
-              onDragOver={(e) => e.preventDefault()}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setSmartDragOver(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setSmartDragOver(true);
+              }}
+              onDragLeave={() => setSmartDragOver(false)}
               onDrop={handleDrop}
               onClick={() => {
                 if (!isAiGenerating && !isUploading) mainFileInputRef.current?.click();
@@ -690,6 +799,8 @@ export const PassportControls: React.FC<Props> = ({
               className={`rounded-xl border-2 border-dashed p-5 text-center transition cursor-pointer ${
                 isAiGenerating || isUploading
                   ? 'border-blue-400/60 bg-blue-50/40 dark:bg-blue-950/20 cursor-wait'
+                  : smartDragOver
+                  ? 'border-blue-600 bg-blue-100/60 dark:bg-blue-950/45 scale-[1.01]'
                   : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30 hover:border-blue-500 hover:bg-blue-50/35 dark:hover:bg-blue-950/25'
               }`}
             >
@@ -708,8 +819,8 @@ export const PassportControls: React.FC<Props> = ({
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   {lang === 'bn'
-                    ? 'ক্লিক করুন বা টেনে এনে ছাড়ুন · একাধিক দেওয়া যাবে · JPG, PNG'
-                    : 'Click or drag & drop · Multiple allowed · JPG, PNG'}
+                    ? 'ক্লিক, ড্র্যাগ-ড্রপ বা রাইট-ক্লিক পেস্ট · JPG, PNG'
+                    : 'Click, drag & drop, or right-click paste · JPG, PNG'}
                 </span>
               </div>
             </div>
@@ -798,6 +909,7 @@ export const PassportControls: React.FC<Props> = ({
                       <div
                         key={item.id}
                         onClick={() => setActivePhotoIndex(idx)}
+                        onContextMenu={(e) => openLeftContextMenu(e, 'direct', idx)}
                         className={`relative rounded-xl border p-1.5 transition cursor-pointer bg-white dark:bg-slate-900 ${
                           isSelected
                             ? 'border-blue-600 ring-2 ring-blue-500/20'
@@ -989,87 +1101,297 @@ export const PassportControls: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* SECTION 3 CARD: PER-PHOTO PRINT COPY ALLOCATION ("প্রিন্টে কোন ছবি কয়টা?") */}
-          {photos.length > 0 && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Printer className="w-4 h-4 text-slate-700 dark:text-slate-200 shrink-0" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {lang === 'bn' ? 'প্রিন্টে কোন ছবি কয়টা?' : 'Print Copies per Photo'}
-                  </h3>
+          {/* SECTION 3 CARD: PER-PHOTO PRINT COPY ALLOCATION ("প্রিন্টে কোন ছবি কয়টা?") — ALWAYS VISIBLE */}
+          {(() => {
+            const effDefaultAlloc: PhotoCopyAllocation = defaultPhotoAlloc || {
+              sizeMode: preset === 'bd-stamp' ? 'stamp' : 'passport',
+              passportCount: preset === 'bd-stamp' ? 0 : 4,
+              stampCount: preset === 'bd-stamp' ? 8 : 0,
+            };
+            const defaultTotal =
+              (effDefaultAlloc.sizeMode === 'stamp' ? 0 : effDefaultAlloc.passportCount) +
+              (effDefaultAlloc.sizeMode === 'passport' ? 0 : effDefaultAlloc.stampCount);
+
+            return (
+              <div className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Printer className="w-4 h-4 text-slate-700 dark:text-slate-200 shrink-0" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {lang === 'bn' ? 'প্রিন্টে কোন ছবি কয়টা?' : 'Print Copies per Photo'}
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                    {photos.length > 0 ? placedItems.length : defaultTotal}{' '}
+                    {lang === 'bn' ? 'কপি' : 'total'}
+                  </span>
                 </div>
-                <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-                  {placedItems.length} {lang === 'bn' ? 'কপি' : 'total'}
-                </span>
-              </div>
 
-              <div className="space-y-2.5">
-                {photos.map((item, idx) => {
-                  const alloc = getAlloc(item.id);
-                  const totalForPhoto =
-                    (alloc.sizeMode === 'stamp' ? 0 : alloc.passportCount) +
-                    (alloc.sizeMode === 'passport' ? 0 : alloc.stampCount);
+                {photos.length === 0 ? (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 p-3 space-y-2.5">
+                    {/* Segmented Size Selector: Passport | Stamp | Both */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(
+                        [
+                          { id: 'passport' as const, bn: 'পাসপোর্ট', en: 'Passport' },
+                          { id: 'stamp' as const, bn: 'স্ট্যাম্প', en: 'Stamp' },
+                          { id: 'both' as const, bn: 'দুটোই', en: 'Both' },
+                        ] as const
+                      ).map((modeOpt) => {
+                        const active = effDefaultAlloc.sizeMode === modeOpt.id;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            onClick={() => {
+                              const nextPassport =
+                                modeOpt.id === 'stamp'
+                                  ? 0
+                                  : effDefaultAlloc.passportCount > 0
+                                  ? effDefaultAlloc.passportCount
+                                  : 4;
+                              const nextStamp =
+                                modeOpt.id === 'passport'
+                                  ? 0
+                                  : effDefaultAlloc.stampCount > 0
+                                  ? effDefaultAlloc.stampCount
+                                  : 4;
+                              onUpdateDefaultPhotoAlloc?.({
+                                sizeMode: modeOpt.id,
+                                passportCount: nextPassport,
+                                stampCount: nextStamp,
+                              });
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                              active
+                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                            }`}
+                          >
+                            {lang === 'bn' ? modeOpt.bn : modeOpt.en}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 p-3 space-y-2.5"
-                    >
-                      {/* Photo Header */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div
-                          onClick={() => setActivePhotoIndex(idx)}
-                          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-                        >
-                          <img
-                            src={item.processedSrc || item.originalSrc}
-                            alt={`Photo ${idx + 1}`}
-                            className="w-9 h-11 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
-                              {lang === 'bn' ? `ছবি ${idx + 1}` : `Photo ${idx + 1}`}
-                            </span>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenCropModal(idx);
-                                }}
-                                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                              >
-                                <Scissors className="w-2.5 h-2.5" />
-                                <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
-                              </button>
-                              <span className="text-slate-300 dark:text-slate-600">·</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenEditor(idx);
-                                }}
-                                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                              >
-                                <Edit3 className="w-2.5 h-2.5" />
-                                <span>{lang === 'bn' ? 'এডিট' : 'Edit'}</span>
-                              </button>
-                              <span className="text-slate-300 dark:text-slate-600">·</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onDuplicatePhoto(idx);
-                                }}
-                                className="text-[10px] font-semibold text-slate-500 hover:text-blue-600 flex items-center gap-0.5 cursor-pointer"
-                              >
-                                <Copy className="w-2.5 h-2.5" />
-                                <span>{lang === 'bn' ? 'কপি' : 'Dup'}</span>
-                              </button>
-                            </div>
-                          </div>
+                    {/* Passport Count Row */}
+                    {(effDefaultAlloc.sizeMode === 'passport' ||
+                      effDefaultAlloc.sizeMode === 'both') && (
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 w-16 shrink-0">
+                          {lang === 'bn' ? 'পাসপোর্ট' : 'Passport'}
+                        </span>
+                        <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateDefaultPhotoAlloc?.({
+                                ...effDefaultAlloc,
+                                passportCount: Math.max(0, effDefaultAlloc.passportCount - 1),
+                              })
+                            }
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                            title={lang === 'bn' ? 'কপি কমান' : 'Decrease copies'}
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="w-8 text-center text-xs font-bold font-mono tabular-nums bg-white dark:bg-slate-900 py-1">
+                            {effDefaultAlloc.passportCount}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateDefaultPhotoAlloc?.({
+                                ...effDefaultAlloc,
+                                passportCount: Math.min(40, effDefaultAlloc.passportCount + 1),
+                              })
+                            }
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                            title={lang === 'bn' ? 'কপি বাড়ান' : 'Increase copies'}
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
                         </div>
+
+                        <div className="flex items-center gap-1">
+                          {[2, 4, 6, 8].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() =>
+                                onUpdateDefaultPhotoAlloc?.({
+                                  ...effDefaultAlloc,
+                                  passportCount: n,
+                                })
+                              }
+                              className={`w-7 h-7 rounded-lg text-xs font-bold border transition cursor-pointer tabular-nums ${
+                                effDefaultAlloc.passportCount === n
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Stamp Count Row */}
+                    {(effDefaultAlloc.sizeMode === 'stamp' ||
+                      effDefaultAlloc.sizeMode === 'both') && (
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 w-16 shrink-0">
+                          {lang === 'bn' ? 'স্ট্যাম্প' : 'Stamp'}
+                        </span>
+                        <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateDefaultPhotoAlloc?.({
+                                ...effDefaultAlloc,
+                                stampCount: Math.max(0, effDefaultAlloc.stampCount - 1),
+                              })
+                            }
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                            title={lang === 'bn' ? 'স্ট্যাম্প কপি কমান' : 'Decrease stamp copies'}
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="w-8 text-center text-xs font-bold font-mono tabular-nums bg-white dark:bg-slate-900 py-1">
+                            {effDefaultAlloc.stampCount}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateDefaultPhotoAlloc?.({
+                                ...effDefaultAlloc,
+                                stampCount: Math.min(60, effDefaultAlloc.stampCount + 1),
+                              })
+                            }
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                            title={lang === 'bn' ? 'স্ট্যাম্প কপি বাড়ান' : 'Increase stamp copies'}
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          {[4, 8, 12, 16].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() =>
+                                onUpdateDefaultPhotoAlloc?.({
+                                  ...effDefaultAlloc,
+                                  stampCount: n,
+                                })
+                              }
+                              className={`w-7 h-7 rounded-lg text-xs font-bold border transition cursor-pointer tabular-nums ${
+                                effDefaultAlloc.stampCount === n
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {lang === 'bn'
+                        ? `ছবি আপলোড, ড্র্যাগ বা পেস্ট করলে স্বয়ংক্রিয়ভাবে ${defaultTotal} কপি পেপারে বসবে`
+                        : `Uploaded, dropped, or pasted photos will place ${defaultTotal} copies on the sheet`}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {photos.map((item, idx) => {
+                      const alloc = getAlloc(item.id);
+                      const totalForPhoto =
+                        (alloc.sizeMode === 'stamp' ? 0 : alloc.passportCount) +
+                        (alloc.sizeMode === 'passport' ? 0 : alloc.stampCount);
+
+                      return (
+                        <div
+                          key={item.id}
+                          onContextMenu={(e) => openLeftContextMenu(e, 'direct', idx)}
+                          className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 p-3 space-y-2.5"
+                        >
+                          {/* Photo Header */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div
+                              onClick={() => setActivePhotoIndex(idx)}
+                              className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                            >
+                              <img
+                                src={item.processedSrc || item.originalSrc}
+                                alt={`Photo ${idx + 1}`}
+                                className="w-9 h-11 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
+                                  {lang === 'bn' ? `ছবি ${idx + 1}` : `Photo ${idx + 1}`}
+                                </span>
+                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenCropModal(idx);
+                                    }}
+                                    className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                  >
+                                    <Scissors className="w-2.5 h-2.5" />
+                                    <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
+                                  </button>
+                                  <span className="text-slate-300 dark:text-slate-600">·</span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenEditor(idx);
+                                    }}
+                                    className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-2.5 h-2.5" />
+                                    <span>{lang === 'bn' ? 'এডিট' : 'Edit'}</span>
+                                  </button>
+                                  <span className="text-slate-300 dark:text-slate-600">·</span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onDuplicatePhoto(idx);
+                                    }}
+                                    className="text-[10px] font-semibold text-slate-500 hover:text-blue-600 flex items-center gap-0.5 cursor-pointer"
+                                  >
+                                    <Copy className="w-2.5 h-2.5" />
+                                    <span>{lang === 'bn' ? 'ডুপ্লিকেট' : 'Dup'}</span>
+                                  </button>
+                                  {onCopyPhoto && (
+                                    <>
+                                      <span className="text-slate-300 dark:text-slate-600">·</span>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          onCopyPhoto(
+                                            item.processedSrc || item.originalSrc,
+                                            item.fileName
+                                          );
+                                        }}
+                                        className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                      >
+                                        <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
 
                         <button
                           type="button"
@@ -1253,8 +1575,10 @@ export const PassportControls: React.FC<Props> = ({
                   );
                 })}
               </div>
-            </div>
-          )}
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1655,6 +1979,96 @@ export const PassportControls: React.FC<Props> = ({
             { id: 'solid', labelEn: 'Border', labelBn: 'বর্ডার' },
           ]}
         />
+      )}
+
+      {/* Right-Click Context Menu for Left Panel Upload & Photo Cards */}
+      {leftContextMenu && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+          className="fixed z-[120] min-w-[225px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl p-1.5 text-xs text-slate-800 dark:text-slate-100"
+          style={{
+            left: `${Math.max(8, Math.min(leftContextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 240))}px`,
+            top: `${Math.max(8, Math.min(leftContextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 220))}px`,
+          }}
+        >
+          {onPasteImage && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setLeftContextMenu(null);
+                  onPasteImage('direct');
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLeftContextMenu(null);
+                  onPasteImage('auto-studio');
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-2 text-left font-medium cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ + ব্যাকগ্রাউন্ড)' : 'Paste via Auto Studio (Crop & BG)'}</span>
+              </button>
+            </>
+          )}
+
+          {((leftContextMenu.photoIdx !== undefined && photos[leftContextMenu.photoIdx]) ||
+            photos.length > 0) &&
+            onCopyPhoto && (
+              <>
+                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetPhoto =
+                      leftContextMenu.photoIdx !== undefined
+                        ? photos[leftContextMenu.photoIdx]
+                        : activePhoto;
+                    setLeftContextMenu(null);
+                    if (targetPhoto) {
+                      onCopyPhoto(targetPhoto.processedSrc || targetPhoto.originalSrc, targetPhoto.fileName);
+                    }
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{lang === 'bn' ? 'ছবি কপি করুন' : 'Copy Photo'}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+                </button>
+              </>
+            )}
+
+          <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+          <button
+            type="button"
+            onClick={() => {
+              const target = leftContextMenu.defaultTarget;
+              setLeftContextMenu(null);
+              if (target === 'auto-studio') {
+                mainFileInputRef.current?.click();
+              } else {
+                directFileInputRef.current?.click();
+              }
+            }}
+            className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+            <span>{lang === 'bn' ? 'কম্পিউটার থেকে ছবি বাছুন' : 'Upload Photo(s)...'}</span>
+          </button>
+        </div>
       )}
     </div>
   );
