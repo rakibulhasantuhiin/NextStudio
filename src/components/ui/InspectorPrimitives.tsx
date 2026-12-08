@@ -31,7 +31,7 @@ export function InspectorHeader({
           {title}
         </h1>
         {meta && (
-          <span className="text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400 shrink-0 tabular-nums">
+          <span className="text-[11px] font-mono font-semibold text-[#7D2AE8] dark:text-violet-400 shrink-0 tabular-nums">
             {meta}
           </span>
         )}
@@ -56,7 +56,7 @@ export function InspectorTabs<T extends string>({
   return (
     <div
       role="tablist"
-      className="grid gap-1 p-1 rounded-2xl glass-track"
+      className="grid gap-1 p-1 rounded-xl glass-track"
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
     >
       {tabs.map((tab) => {
@@ -68,9 +68,9 @@ export function InspectorTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.id)}
-            className={`relative py-2 px-2 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
+            className={`relative py-2 px-2 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
               active
-                ? 'text-blue-600 dark:text-blue-400'
+                ? 'text-[#7D2AE8] dark:text-violet-300'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -78,7 +78,7 @@ export function InspectorTabs<T extends string>({
               <motion.span
                 layoutId={`inspectorTab-${tabsGroupId}`}
                 transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.5 }}
-                className="absolute inset-0 rounded-xl glass-tab-active"
+                className="absolute inset-0 rounded-lg glass-tab-active"
                 aria-hidden="true"
               />
             )}

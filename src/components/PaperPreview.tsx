@@ -10,17 +10,24 @@ import {
   ArrowUpToLine,
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
   Columns2,
   Copy,
+  CopyPlus,
   CreditCard,
   Edit3,
+  Eye,
+  EyeOff,
   FileDown,
+  FilePlus2,
   FileText,
+  HelpCircle,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
   LayoutList,
   Loader2,
   Lock,
@@ -33,14 +40,17 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Save,
   Scissors,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Target,
   Trash2,
+  Unlock,
   Upload,
+  X,
   ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import {
   CuttingGuideStyle,
@@ -57,6 +67,7 @@ import {
   PhotoPrintSettings,
   PhotoPrintSlotRectOverride,
   StudioMode,
+  StudioPhotoItem,
 } from '../types';
 import { calculateDocumentPlacement } from '../utils/documentLayout';
 import { CalculatedItem, generateEmptyPreviewSlots } from '../utils/layoutCalculator';
@@ -99,14 +110,10 @@ interface Props {
   onToggleItemSize?: (id: string, targetPreset: 'bd-passport' | 'bd-stamp') => void;
   onDuplicateItem?: (id: string) => void;
   onDeleteItem?: (id: string) => void;
-  onAddStampCopy?: () => void;
-  onAddPassportCopy?: () => void;
   onAutoAlignGrid?: () => void;
   onAutoSpreadWidth?: () => void;
   onCycleItemPhoto?: (id: string) => void;
   defaultPhotoAlloc?: PhotoCopyAllocation;
-  onDropPassportFiles?: (files: File[]) => void;
-  onPastePassportImage?: (target: 'direct' | 'auto-studio') => void;
   onCopyPassportPhoto?: (src?: string, fileName?: string) => void;
   hasCopiedPhoto?: boolean;
   clipboardNotice?: { type: 'success' | 'info' | 'error'; text: string } | null;
@@ -142,6 +149,29 @@ interface Props {
   onClearPhotoPrintSlot?: (slotIndex: number) => void;
   onMovePhotoPrintSlots?: (slotPositions: Record<number, PhotoPrintSlotRectOverride>) => void;
   onResetPhotoPrintPositions?: () => void;
+  // Canva workspace enhancement callbacks
+  photos?: StudioPhotoItem[];
+  onCropPhoto?: (index: number) => void;
+  onOpenPassportInspector?: () => void;
+  onCycleCuttingGuide?: () => void;
+  onReorderDocumentPage?: (fromIndex: number, toIndex: number) => void;
+  onClearPassportSheet?: () => void;
+  onDownloadPdf?: () => void;
+  onDownloadImage?: (format: 'png' | 'jpeg') => void;
+  onExportJson?: () => void;
+  onOpenShortcuts?: () => void;
+  // Multi-page Passport sheet callbacks
+  passportPageCount?: number;
+  activePassportPageIndex?: number;
+  onSelectPassportPage?: (pageIdx: number) => void;
+  onAddPassportPage?: () => void;
+  onDuplicatePassportPage?: (pageIdx: number) => void;
+  onDeletePassportPage?: (pageIdx: number) => void;
+  onReorderPassportPage?: (fromIndex: number, toIndex: number) => void;
+  onDropPassportFiles?: (files: File[], targetPageIndex?: number) => void;
+  onPastePassportImage?: (target: 'direct' | 'auto-studio', targetPageIndex?: number) => void;
+  onAddStampCopy?: (photoId?: string, targetPageIndex?: number) => void;
+  onAddPassportCopy?: (photoId?: string, targetPageIndex?: number) => void;
 }
 
 export const PaperPreview: React.FC<Props> = ({
@@ -217,6 +247,23 @@ export const PaperPreview: React.FC<Props> = ({
   onClearPhotoPrintSlot,
   onMovePhotoPrintSlots,
   onResetPhotoPrintPositions,
+  photos = [],
+  onCropPhoto,
+  onOpenPassportInspector,
+  onCycleCuttingGuide,
+  onReorderDocumentPage,
+  onClearPassportSheet,
+  onDownloadPdf,
+  onDownloadImage,
+  onExportJson,
+  onOpenShortcuts,
+  passportPageCount = 1,
+  activePassportPageIndex = 0,
+  onSelectPassportPage,
+  onAddPassportPage,
+  onDuplicatePassportPage,
+  onDeletePassportPage,
+  onReorderPassportPage,
 }) => {
   const t = translations[lang];
 
@@ -237,6 +284,11 @@ export const PaperPreview: React.FC<Props> = ({
 
   // Multi-page Document view mode: 'all' shows all uploaded pages stacked, 'single' focuses active page
   const [docViewMode, setDocViewMode] = useState<'all' | 'single'>('all');
+
+  // Canva UI controls: sheet lock, floating Position popover, & Page Overview Grid
+  const [isSheetLocked, setIsSheetLocked] = useState<boolean>(false);
+  const [showPositionPopover, setShowPositionPopover] = useState<boolean>(false);
+  const [isPageOverviewOpen, setIsPageOverviewOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const stageEl = paperStageRef.current;
@@ -273,12 +325,40 @@ export const PaperPreview: React.FC<Props> = ({
 
   // Passport Drag & Drop + Right-Click Copy/Paste Context Menu
   const [isPassportSheetDragOver, setIsPassportSheetDragOver] = useState(false);
+  const [dragOverPassportPageIdx, setDragOverPassportPageIdx] = useState<number | null>(null);
   const passportDragCounterRef = useRef(0);
+  const passportPageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const prevPassportPageCountRef = useRef(passportPageCount);
   const [sheetContextMenu, setSheetContextMenu] = useState<{
     x: number;
     y: number;
     itemId?: string;
+    pageIndex?: number;
   } | null>(null);
+
+  const totalPassportPages = useMemo(() => {
+    const maxItemPage = passportItems.reduce(
+      (max, item) => Math.max(max, item.pageIndex ?? 0),
+      0
+    );
+    return Math.max(1, passportPageCount, maxItemPage + 1);
+  }, [passportItems, passportPageCount]);
+
+  useEffect(() => {
+    if (mode !== 'passport') {
+      prevPassportPageCountRef.current = totalPassportPages;
+      return;
+    }
+    if (totalPassportPages > prevPassportPageCountRef.current) {
+      const targetEl = passportPageRefs.current[activePassportPageIndex];
+      if (targetEl) {
+        window.setTimeout(() => {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      }
+    }
+    prevPassportPageCountRef.current = totalPassportPages;
+  }, [mode, totalPassportPages, activePassportPageIndex]);
 
   useEffect(() => {
     if (!sheetContextMenu) return;
@@ -321,14 +401,16 @@ export const PaperPreview: React.FC<Props> = ({
       passportDragCounterRef.current = Math.max(0, passportDragCounterRef.current - 1);
       if (passportDragCounterRef.current === 0) {
         setIsPassportSheetDragOver(false);
+        setDragOverPassportPageIdx(null);
       }
     }
   };
 
-  const handlePassportStageDrop = (e: React.DragEvent) => {
+  const handlePassportStageDrop = (e: React.DragEvent, targetPageIdx?: number) => {
     if (mode !== 'passport') return;
     passportDragCounterRef.current = 0;
     setIsPassportSheetDragOver(false);
+    setDragOverPassportPageIdx(null);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       e.preventDefault();
       e.stopPropagation();
@@ -336,15 +418,22 @@ export const PaperPreview: React.FC<Props> = ({
         (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name)
       );
       if (imageFiles.length > 0) {
-        onDropPassportFiles?.(imageFiles);
+        onDropPassportFiles?.(imageFiles, targetPageIdx ?? activePassportPageIndex);
       }
     }
   };
 
-  const handlePassportContextMenu = (e: React.MouseEvent, itemId?: string) => {
+  const handlePassportContextMenu = (
+    e: React.MouseEvent,
+    itemId?: string,
+    pageIndex?: number
+  ) => {
     if (mode !== 'passport') return;
     e.preventDefault();
     e.stopPropagation();
+    if (typeof pageIndex === 'number') {
+      onSelectPassportPage?.(pageIndex);
+    }
     if (itemId) {
       onSelectItem?.(itemId);
     }
@@ -352,6 +441,7 @@ export const PaperPreview: React.FC<Props> = ({
       x: e.clientX,
       y: e.clientY,
       itemId,
+      pageIndex: pageIndex ?? activePassportPageIndex,
     });
   };
 
@@ -408,7 +498,7 @@ export const PaperPreview: React.FC<Props> = ({
 
   // Dynamic millimeter-exact empty-sheet cutout slots synced to active preset, layout, defaultAlloc & margins
   const emptyPreviewSlots = useMemo(() => {
-    if (mode !== 'passport' || passportItems.length > 0) return [];
+    if (mode !== 'passport') return [];
     return generateEmptyPreviewSlots({
       paper,
       orientation,
@@ -422,7 +512,6 @@ export const PaperPreview: React.FC<Props> = ({
     });
   }, [
     mode,
-    passportItems.length,
     paper,
     orientation,
     margins,
@@ -483,15 +572,17 @@ export const PaperPreview: React.FC<Props> = ({
   } | null>(null);
 
   const getPassportDragTargets = (item: CalculatedItem) => {
-    if (moveMode === 'all' || passportItems.length === 1) {
-      return { isGroup: true, itemsToMove: passportItems };
+    const itemPageIdx = item.pageIndex ?? 0;
+    const samePageItems = passportItems.filter((p) => (p.pageIndex ?? 0) === itemPageIdx);
+    if (moveMode === 'all' || samePageItems.length === 1) {
+      return { isGroup: true, itemsToMove: samePageItems };
     }
     if (markedItemIds.length >= 2 && markedItemIds.includes(item.id)) {
-      const subset = passportItems.filter((p) => markedItemIds.includes(p.id));
+      const subset = samePageItems.filter((p) => markedItemIds.includes(p.id));
       if (subset.length > 0) return { isGroup: subset.length > 1, itemsToMove: subset };
     }
     if (moveMode === 'mark' && markedItemIds.length > 0 && markedItemIds.includes(item.id)) {
-      const subset = passportItems.filter((p) => markedItemIds.includes(p.id));
+      const subset = samePageItems.filter((p) => markedItemIds.includes(p.id));
       if (subset.length > 0) return { isGroup: subset.length > 1, itemsToMove: subset };
     }
     return { isGroup: false, itemsToMove: [item] };
@@ -505,8 +596,11 @@ export const PaperPreview: React.FC<Props> = ({
     e.preventDefault();
     e.stopPropagation();
 
+    onSelectPassportPage?.(item.pageIndex ?? 0);
     onSelectItem?.(item.id);
     onSelectPhoto(item.index % Math.max(1, passportItems.length));
+
+    if (isSheetLocked) return;
 
     const { isGroup, itemsToMove } = getPassportDragTargets(item);
 
@@ -548,6 +642,8 @@ export const PaperPreview: React.FC<Props> = ({
     const touch = e.touches[0];
     onSelectItem?.(item.id);
     onSelectPhoto(item.index % Math.max(1, passportItems.length));
+
+    if (isSheetLocked) return;
 
     const { isGroup, itemsToMove } = getPassportDragTargets(item);
 
@@ -699,19 +795,23 @@ export const PaperPreview: React.FC<Props> = ({
     };
   }, [passportItems, mmToPx, paperWidthMm, paperHeightMm, onMoveItem, onMoveItems]);
 
-  // Active target group for Passport quick align (All / 2+ Marked / Single)
+  // Active target group for Passport quick align (All on active page / 2+ Marked / Single)
   const getPassportAlignTargets = () => {
-    if (passportItems.length === 0) return [];
-    if (moveMode === 'all') return passportItems;
+    const activePageItems = passportItems.filter(
+      (p) => (p.pageIndex ?? 0) === activePassportPageIndex
+    );
+    const pool = activePageItems.length > 0 ? activePageItems : passportItems;
+    if (pool.length === 0) return [];
+    if (moveMode === 'all') return pool;
     if (markedItemIds.length > 0) {
-      const subset = passportItems.filter((p) => markedItemIds.includes(p.id));
+      const subset = pool.filter((p) => markedItemIds.includes(p.id));
       if (subset.length > 0) return subset;
     }
     if (selectedItemId) {
-      const one = passportItems.find((p) => p.id === selectedItemId);
+      const one = pool.find((p) => p.id === selectedItemId);
       if (one) return [one];
     }
-    return passportItems;
+    return pool;
   };
 
   const commitPassportOffsets = (targets: CalculatedItem[], deltaX: number, deltaY: number) => {
@@ -800,7 +900,7 @@ export const PaperPreview: React.FC<Props> = ({
   };
 
   const startPhotoPrintDrag = (clientX: number, clientY: number, slotIndex: number) => {
-    if (!photoPrintGrid || !onMovePhotoPrintSlots) return;
+    if (isSheetLocked || !photoPrintGrid || !onMovePhotoPrintSlots) return;
     const targets = getPpDragTargets(slotIndex);
     if (targets.length === 0) return;
 
@@ -1008,6 +1108,7 @@ export const PaperPreview: React.FC<Props> = ({
     if (side === 'front' || side === 'back') {
       setSelectedLamSide(side);
     }
+    if (isSheetLocked) return;
     const effectiveTarget: 'both' | 'front' | 'back' =
       side === 'both' || lamMoveMode === 'both' ? 'both' : side;
     lamDragRef.current = {
@@ -1236,833 +1337,737 @@ export const PaperPreview: React.FC<Props> = ({
   ).length;
   const otherCount = passportItems.length - passportCount - stampCount;
 
-  const countSummary = () => {
-    if (passportItems.length === 0) {
-      return lang === 'en' ? 'Empty Sheet (No photos)' : 'খালি পেপার (কোনো ছবি নেই)';
+  const countSummaryFor = (itemsList: CalculatedItem[]) => {
+    if (itemsList.length === 0) {
+      return lang === 'en' ? 'Blank Sheet' : 'খালি পেপার';
     }
+    const pCnt = itemsList.filter(
+      (i) => i.preset === 'bd-passport' || i.preset === 'intl-passport' || (i.width === 35 && i.height === 45)
+    ).length;
+    const sCnt = itemsList.filter(
+      (i) => i.preset === 'bd-stamp' || (i.width === 20 && i.height === 25)
+    ).length;
+    const oCnt = itemsList.length - pCnt - sCnt;
     const parts: string[] = [];
     if (lang === 'en') {
-      if (passportCount > 0) parts.push(`${passportCount} Passport`);
-      if (stampCount > 0) parts.push(`${stampCount} Stamp`);
-      if (otherCount > 0) parts.push(`${otherCount} Custom`);
+      if (pCnt > 0) parts.push(`${pCnt} Passport`);
+      if (sCnt > 0) parts.push(`${sCnt} Stamp`);
+      if (oCnt > 0) parts.push(`${oCnt} Custom`);
       return parts.join(' + ');
     }
-    if (passportCount > 0) parts.push(`${passportCount}টি পাসপোর্ট`);
-    if (stampCount > 0) parts.push(`${stampCount}টি স্ট্যাম্প`);
-    if (otherCount > 0) parts.push(`${otherCount}টি কাস্টম`);
+    if (pCnt > 0) parts.push(`${pCnt}টি পাসপোর্ট`);
+    if (sCnt > 0) parts.push(`${sCnt}টি স্ট্যাম্প`);
+    if (oCnt > 0) parts.push(`${oCnt}টি কাস্টম`);
     return parts.join(' + ') + ' ছবি সাজানো';
   };
 
+  const countSummary = () => countSummaryFor(passportItems);
+
+  const activePassportItem = selectedItemId
+    ? passportItems.find((i) => i.id === selectedItemId) || null
+    : null;
+  const activePassportPhotoIdx = activePassportItem
+    ? activePassportItem.index % Math.max(1, photos.length || passportItems.length)
+    : Math.max(0, Math.min(activePhotoIndex, Math.max(0, photos.length - 1)));
+  const totalPagesCount =
+    mode === 'passport'
+      ? totalPassportPages
+      : mode === 'document' && documentSettings && documentSettings.pages.length > 0
+      ? documentSettings.pages.length
+      : 1;
+  const currentPageIndex =
+    mode === 'passport'
+      ? Math.min(activePassportPageIndex + 1, totalPassportPages)
+      : mode === 'document' && documentSettings && documentSettings.pages.length > 0
+      ? Math.min(documentSettings.activePageIndex + 1, documentSettings.pages.length)
+      : 1;
+  const cuttingGuideLabel =
+    cuttingGuide === 'none'
+      ? lang === 'bn'
+        ? 'নেই'
+        : 'Off'
+      : cuttingGuide === 'scissors'
+      ? lang === 'bn'
+        ? 'কাঁচি'
+        : 'Scissors'
+      : cuttingGuide === 'dashed'
+      ? lang === 'bn'
+        ? 'ড্যাশ'
+        : 'Dashed'
+      : lang === 'bn'
+      ? 'সলিড'
+      : 'Solid';
+
   return (
     <div
-      onClick={() => onSelectItem?.(null)}
-      className="relative flex-1 flex flex-col items-center justify-start p-3 sm:p-5 lg:p-6 overflow-auto select-none min-h-full no-print print:hidden"
+      onClick={() => {
+        onSelectItem?.(null);
+        setShowPositionPopover(false);
+      }}
+      className="relative flex-1 flex flex-col overflow-hidden select-none h-full no-print print:hidden"
     >
-      {/* Unified Canvas Top Strip: Paper Metadata + Zoom Controls */}
-      <div className="mb-2.5 lg:mb-3 w-full max-w-5xl rounded-2xl glass-strip px-2.5 py-1.5 lg:px-3.5 lg:py-2 flex flex-col sm:flex-row items-center justify-between gap-1.5 lg:gap-2">
-        <div className="text-[11px] lg:text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center sm:justify-start gap-1.5 lg:gap-2 flex-wrap text-center sm:text-left">
-          <span className="font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
-            {paper.name} · {paperWidthMm} × {paperHeightMm} mm
-          </span>
-          <span aria-hidden="true" className="opacity-35">/</span>
-          <span className="text-blue-600 dark:text-blue-400 font-semibold">
-            {mode === 'passport'
-              ? countSummary()
-              : mode === 'photoprint' && photoPrintGrid && photoPrintSettings
-              ? (() => {
-                  const filled = photoPrintGrid.slots.filter(
-                    (r) => Boolean(photoPrintSettings.slots[r.index])
-                  ).length;
-                  const presetName =
-                    lang === 'bn'
-                      ? PHOTO_PRINT_PRESETS[photoPrintSettings.sizeId]?.shortLabelBn
-                      : PHOTO_PRINT_PRESETS[photoPrintSettings.sizeId]?.shortLabelEn;
-                  return lang === 'bn'
-                    ? `${filled}/${photoPrintGrid.totalSlots} টি ছবি · ${presetName} (${photoPrintGrid.slotWidthMm}×${photoPrintGrid.slotHeightMm} মিমি)`
-                    : `${filled}/${photoPrintGrid.totalSlots} Photos · ${presetName} (${photoPrintGrid.slotWidthMm}×${photoPrintGrid.slotHeightMm} mm)`;
-                })()
-              : mode === 'nid'
-              ? nid.frontImage || nid.backImage
-                ? lang === 'en'
-                  ? 'Smart NID Card'
-                  : 'স্মার্ট এনআইডি কার্ড'
-                : lang === 'en'
-                ? 'Empty NID Sheet'
-                : 'এনআইডি কার্ড (খালি)'
-              : mode === 'lamination' && lamination
-              ? lang === 'en'
-                ? `Fold Pair · Equal ${lamination.cardWidth}×${lamination.cardHeight} mm`
-                : `লেমিনেটিং ভাঁজ · সমান ${lamination.cardWidth}×${lamination.cardHeight} মিমি`
-              : documentSettings && documentSettings.pages.length > 0
-              ? lang === 'en'
-                ? `Page ${Math.min(documentSettings.activePageIndex + 1, documentSettings.pages.length)} of ${documentSettings.pages.length} · Fit to Paper`
-                : `পেজ ${Math.min(documentSettings.activePageIndex + 1, documentSettings.pages.length)} / ${documentSettings.pages.length} · ফিট টু পেপার`
-              : lang === 'en'
-              ? 'Paper Print (Empty)'
-              : 'পেপার প্রিন্ট (খালি)'}
-          </span>
-        </div>
+      {/* Scrollable Canva Drafting Stage */}
+      <div className="relative flex-1 overflow-auto flex flex-col items-center justify-start px-3 pt-3 sm:px-5 sm:pt-4 pb-10">
+        {/* CANVA FLOATING TOP CONTEXTUAL TOOLBAR */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mb-3 rounded-xl glass-strip px-2.5 py-1.5 flex items-center justify-center gap-1 flex-wrap max-w-5xl"
+        >
+          {/* PASSPORT MODE FLOATING BAR (Matches Canva "Edit | Crop | Position | +Passport | +Stamp | Paste") */}
+          {mode === 'passport' && (
+            <>
+              {(photos.length > 0 || passportItems.length > 0) ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onEditPhoto(activePassportPhotoIdx)}
+                    className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                    title={lang === 'bn' ? 'ছবি এডিট ও কালার ঠিক করুন' : 'Edit & Adjust Photo'}
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#7D2AE8] dark:text-violet-400" />
+                    <span>{lang === 'bn' ? 'এডিট' : 'Edit'}</span>
+                  </button>
 
-        {/* Integrated Precision Zoom Bar + Hover Wheel Zoom Toggle */}
-        {setZoom && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setWheelZoomEnabled((v) => !v);
-              }}
-              className={`hidden lg:flex px-2 py-1 rounded-xl text-[11px] font-semibold items-center gap-1 transition cursor-pointer ${
-                wheelZoomEnabled
-                  ? 'glass-tile text-blue-600 dark:text-blue-400 border-blue-400/50'
-                  : 'glass-track text-slate-500 dark:text-slate-400'
-              }`}
-              title={
-                lang === 'en'
-                  ? 'Mouse wheel over page zooms In/Out (click to toggle)'
-                  : 'পেজের ওপর মাউস স্ক্রল করলেই জুম ইন/আউট হবে (চালু/বন্ধ করুন)'
-              }
-            >
-              <Mouse className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">
-                {lang === 'en'
-                  ? wheelZoomEnabled
-                    ? 'Scroll Zoom'
-                    : 'Scroll Off'
-                  : wheelZoomEnabled
-                  ? 'স্ক্রল জুম'
-                  : 'স্ক্রল বন্ধ'}
-              </span>
-            </button>
+                  {onCropPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => onCropPhoto(activePassportPhotoIdx)}
+                      className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                      title={lang === 'bn' ? 'ছবি ক্রপ ও সোজা করুন' : 'Crop & Straighten'}
+                    >
+                      <Scissors className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                      <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
+                    </button>
+                  )}
 
-            <div className="flex items-center gap-0.5 glass-track rounded-xl p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoom((z) => Math.max(0.3, Math.round((z - 0.1) * 100) / 100));
-                }}
-                className="p-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                title={t.zoomOut}
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-2 text-[11px] font-mono font-semibold text-slate-800 dark:text-slate-100 min-w-11 text-center tabular-nums">
-                {Math.round(zoom * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoom((z) => Math.min(2.2, Math.round((z + 0.1) * 100) / 100));
-                }}
-                className="p-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                title={t.zoomIn}
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              {onFitZoom && (
+                  {onOpenPassportInspector && (
+                    <button
+                      type="button"
+                      onClick={onOpenPassportInspector}
+                      className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                      title={lang === 'bn' ? 'অটো ব্যাকগ্রাউন্ড ও আগে/পরে তুলনা' : 'Before / After & Auto BG'}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>{lang === 'bn' ? 'আগে/পরে' : 'Auto BG'}</span>
+                    </button>
+                  )}
+
+                  <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+
+                  {/* Move Mode Pill */}
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setMoveMode('all')}
+                      className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
+                        moveMode === 'all'
+                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                      title={lang === 'bn' ? 'সবগুলো ছবি একসাথে নড়বে' : 'Move all photos together'}
+                    >
+                      <Layers className="w-3 h-3" />
+                      <span>{lang === 'bn' ? `সব (${passportItems.length})` : `All (${passportItems.length})`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMoveMode('mark')}
+                      className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
+                        moveMode === 'mark'
+                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                      title={lang === 'bn' ? '২+ মার্ক করে একসাথে মুভ করুন' : 'Mark 2+ photos'}
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>{lang === 'bn' ? `মার্ক (${markedItemIds.length})` : `Mark (${markedItemIds.length})`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMoveMode('single')}
+                      className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
+                        moveMode === 'single'
+                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                      title={lang === 'bn' ? 'একটি ছবি আলাদাভাবে নড়বে' : 'Move single photo'}
+                    >
+                      <MousePointer className="w-3 h-3" />
+                      <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
+                    </button>
+                  </div>
+
+                  {/* Canva Position Popover Button (Align Top/Center/Bottom, Grid, 2mm Nudge) */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowPositionPopover((v) => !v)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
+                        showPositionPopover
+                          ? 'bg-violet-50 dark:bg-violet-950/50 text-[#7D2AE8] dark:text-violet-300'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
+                      <Move className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'পজিশন' : 'Position'}</span>
+                      <ChevronDown className="w-3 h-3 opacity-60" />
+                    </button>
+
+                    {showPositionPopover && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="glass-dropdown studio-dropdown-enter absolute left-0 mt-2 w-60 rounded-xl p-2.5 z-50 space-y-2.5 text-xs"
+                      >
+                        <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          {lang === 'bn' ? 'পেপারে সারিবদ্ধ করুন' : 'Align to Page'}
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAlignPassportTargets('top')}
+                            className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <ArrowUpToLine className="w-3 h-3 text-[#7D2AE8]" />
+                            <span>{lang === 'bn' ? 'উপরে' : 'Top'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAlignPassportTargets('center')}
+                            className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Target className="w-3 h-3 text-[#7D2AE8]" />
+                            <span>{lang === 'bn' ? 'মাঝে' : 'Center'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAlignPassportTargets('bottom')}
+                            className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <ArrowDownToLine className="w-3 h-3 text-[#7D2AE8]" />
+                            <span>{lang === 'bn' ? 'নিচে' : 'Bottom'}</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            {lang === 'bn' ? '২ মিমি সরান' : 'Nudge (2mm)'}
+                          </span>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleNudge(0, -2)}
+                              className="p-1.5 rounded-lg glass-tile cursor-pointer"
+                              title={lang === 'bn' ? 'উপরে' : 'Up'}
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNudge(0, 2)}
+                              className="p-1.5 rounded-lg glass-tile cursor-pointer"
+                              title={lang === 'bn' ? 'নিচে' : 'Down'}
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNudge(-2, 0)}
+                              className="p-1.5 rounded-lg glass-tile cursor-pointer"
+                              title={lang === 'bn' ? 'বামে' : 'Left'}
+                            >
+                              <ArrowLeft className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNudge(2, 0)}
+                              className="p-1.5 rounded-lg glass-tile cursor-pointer"
+                              title={lang === 'bn' ? 'ডানে' : 'Right'}
+                            >
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {onAutoAlignGrid && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAutoAlignGrid();
+                              setShowPositionPopover(false);
+                            }}
+                            className="w-full py-1.5 px-2.5 rounded-lg bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Auto Align Grid'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                </>
+              ) : (
+                onUploadPassportTrigger && (
+                  <button
+                    type="button"
+                    onClick={onUploadPassportTrigger}
+                    className="px-2.5 py-1 rounded-lg bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{lang === 'bn' ? 'ছবি আপলোড' : 'Upload Photo'}</span>
+                  </button>
+                )
+              )}
+
+              {onAddPassportCopy && (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFitZoom();
-                  }}
-                  className="px-2 py-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 rounded-lg hover:bg-white/75 dark:hover:bg-white/10 transition-colors border-l border-slate-300/60 dark:border-white/10 cursor-pointer"
-                  title={t.zoomFit}
+                  onClick={() => onAddPassportCopy(undefined, activePassportPageIndex)}
+                  className="px-2.5 py-1 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  title={lang === 'en' ? 'Add 1 Passport photo (35x45mm)' : '১টি পাসপোর্ট ছবি যোগ করুন'}
                 >
-                  {lang === 'en' ? 'Fit' : 'ফিট'}
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{lang === 'en' ? 'Passport' : 'পাসপোর্ট'}</span>
                 </button>
               )}
-            </div>
-          </div>
-        )}
-      </div>
 
-      {/* Mode-Specific Interactive Canvas Toolbar */}
-      <div className="mb-2.5 w-full max-w-5xl flex items-center justify-center sm:justify-between gap-2 flex-wrap px-0.5">
-        {/* Lamination Mode Quick Toolbar */}
-        {mode === 'lamination' && lamination && (
-          <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-end">
-            {/* Move Mode Toggle: Move Both Together vs Single */}
-            <div className="flex items-center glass-track p-0.5 rounded-xl text-xs">
-              <button
-                type="button"
-                onClick={() => setLamMoveMode('both')}
-                className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer ${
-                  lamMoveMode === 'both'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'যেকোনো কার্ড টানলে ফ্রন্ট ও ব্যাক একসাথে সরবে' : 'Drag either card to move Front & Back together'}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'দুইটা একসাথে' : 'Move Both'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLamMoveMode('single')}
-                className={`py-1 px-2 rounded-lg font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
-                  lamMoveMode === 'single'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'ফ্রন্ট অথবা ব্যাক আলাদাভাবে সিঙ্গেল টেনে সরান' : 'Move Front or Back independently'}
-              >
-                <MousePointer className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
-              </button>
-            </div>
+              {onAddStampCopy && (
+                <button
+                  type="button"
+                  onClick={() => onAddStampCopy(undefined, activePassportPageIndex)}
+                  className="px-2.5 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  title={lang === 'en' ? 'Add 1 Stamp photo (20x25mm)' : '১টি স্ট্যাম্প ছবি যোগ করুন'}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{lang === 'en' ? 'Stamp' : 'স্ট্যাম্প'}</span>
+                </button>
+              )}
 
-            {onAlignLaminationTopCenter && (
-              <button
-                type="button"
-                onClick={onAlignLaminationTopCenter}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'bn' ? 'উপরে মাঝামাঝি বরাবর বসাবে' : 'Snap Front & Back to Top Center'}
-              >
-                <AlignCenterHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{t.laminationTopCenter}</span>
-              </button>
-            )}
+              {onPastePassportImage && (
+                <button
+                  type="button"
+                  onClick={() => onPastePassportImage('direct', activePassportPageIndex)}
+                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  title={lang === 'bn' ? 'ক্লিপবোর্ড থেকে ছবি পেস্ট করুন (Ctrl+V)' : 'Paste image from clipboard (Ctrl+V)'}
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5 text-[#7D2AE8] dark:text-violet-400" />
+                  <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
+                </button>
+              )}
 
-            {onSnapLaminationLevel && (
-              <button
-                type="button"
-                onClick={onSnapLaminationLevel}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'bn' ? 'ফ্রন্ট ও ব্যাককে পাশাপাশি একদম সমান লাইনে বসাবে' : 'Align Back level next to Front'}
-              >
-                <Columns2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{t.laminationSnapLevel}</span>
-              </button>
-            )}
+              {activePassportItem && onDuplicateItem && (
+                <button
+                  type="button"
+                  onClick={() => onDuplicateItem(activePassportItem.id)}
+                  className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  title={lang === 'bn' ? 'ডুপ্লিকেট (Ctrl+D)' : 'Duplicate (Ctrl+D)'}
+                >
+                  <CopyPlus className="w-3.5 h-3.5" />
+                </button>
+              )}
 
-            {onCenterLaminationPage && (
-              <button
-                type="button"
-                onClick={onCenterLaminationPage}
-                className="py-1 px-2 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'bn' ? 'পেজের মাঝখানে সেন্টার করুন' : 'Center on sheet'}
-              >
-                <Target className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              </button>
-            )}
+              {activePassportItem && onDeleteItem && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteItem(activePassportItem.id)}
+                  className="px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  title={lang === 'bn' ? 'মুছে ফেলুন (Del)' : 'Delete (Del)'}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </>
+          )}
 
-            {/* Micro Nudge Arrows */}
-            <div className="flex items-center glass-tile rounded-xl p-0.5">
-              <button
-                type="button"
-                onClick={() => handleNudgeLamination(0, -2)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি উপরে' : 'Nudge Up 2mm'}
-              >
-                <ArrowUp className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudgeLamination(0, 2)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি নিচে' : 'Nudge Down 2mm'}
-              >
-                <ArrowDown className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudgeLamination(-2, 0)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি বামে' : 'Nudge Left 2mm'}
-              >
-                <ArrowLeft className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudgeLamination(2, 0)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি ডানে' : 'Nudge Right 2mm'}
-              >
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
+          {/* NID MODE FLOATING BAR */}
+          {mode === 'nid' && (
+            <>
+              {onUploadNidFrontTrigger && (
+                <button
+                  type="button"
+                  onClick={onUploadNidFrontTrigger}
+                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{lang === 'bn' ? 'সামনের অংশ' : 'Upload Front'}</span>
+                </button>
+              )}
+              {onUploadNidBackTrigger && (
+                <button
+                  type="button"
+                  onClick={onUploadNidBackTrigger}
+                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{lang === 'bn' ? 'পেছনের অংশ' : 'Upload Back'}</span>
+                </button>
+              )}
+              {nid.frontImage && onEditNidSide && (
+                <button
+                  type="button"
+                  onClick={() => onEditNidSide('front')}
+                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'ফ্রন্ট এডিট' : 'Edit Front'}</span>
+                </button>
+              )}
+              {nid.backImage && onEditNidSide && (
+                <button
+                  type="button"
+                  onClick={() => onEditNidSide('back')}
+                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'ব্যাক এডিট' : 'Edit Back'}</span>
+                </button>
+              )}
+            </>
+          )}
 
-            {onSwapLaminationSides && (
-              <button
-                type="button"
-                onClick={onSwapLaminationSides}
-                className="py-1 px-2 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={t.laminationSwapSides}
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              </button>
-            )}
+          {/* LAMINATION MODE FLOATING BAR */}
+          {mode === 'lamination' && lamination && (
+            <>
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                <button
+                  type="button"
+                  onClick={() => setLamMoveMode('both')}
+                  className={`py-1 px-2.5 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                    lamMoveMode === 'both'
+                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'দুইটা একসাথে' : 'Move Both'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLamMoveMode('single')}
+                  className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                    lamMoveMode === 'single'
+                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <MousePointer className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
+                </button>
+              </div>
+              {onAlignLaminationTopCenter && (
+                <button
+                  type="button"
+                  onClick={onAlignLaminationTopCenter}
+                  className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <AlignCenterHorizontal className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{t.laminationTopCenter}</span>
+                </button>
+              )}
+              {onSnapLaminationLevel && (
+                <button
+                  type="button"
+                  onClick={onSnapLaminationLevel}
+                  className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Columns2 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{t.laminationSnapLevel}</span>
+                </button>
+              )}
+              {onCenterLaminationPage && (
+                <button
+                  type="button"
+                  onClick={onCenterLaminationPage}
+                  className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  title={lang === 'bn' ? 'পেজের মাঝে নিন' : 'Center on sheet'}
+                >
+                  <Target className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                </button>
+              )}
+              {onSwapLaminationSides && (
+                <button
+                  type="button"
+                  onClick={onSwapLaminationSides}
+                  className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  title={t.laminationSwapSides}
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                </button>
+              )}
+              {onToggleLaminationFoldLine && (
+                <button
+                  type="button"
+                  onClick={onToggleLaminationFoldLine}
+                  className={`py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                    lamination.showFoldLine
+                      ? 'bg-[#7D2AE8] text-white'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <Scissors className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'ভাঁজ দাগ' : 'Fold'}</span>
+                </button>
+              )}
+            </>
+          )}
 
-            {onToggleLaminationFoldLine && (
-              <button
-                type="button"
-                onClick={onToggleLaminationFoldLine}
-                className={`py-1 px-2.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
-                  lamination.showFoldLine
-                    ? 'glass-btn-primary text-white'
-                    : 'glass-tile text-slate-700 dark:text-slate-200'
-                }`}
-                title={t.laminationFoldLine}
-              >
-                <Scissors className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'ভাঁজ দাগ' : 'Fold'}</span>
-              </button>
-            )}
-          </div>
-        )}
+          {/* DOCUMENT MODE FLOATING BAR */}
+          {mode === 'document' && documentSettings && (
+            documentSettings.pages.length > 0 ? (
+              <>
+                {documentSettings.pages.length > 1 && (
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('all')}
+                      className={`py-1 px-2.5 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                        docViewMode === 'all'
+                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <LayoutList className="w-3.5 h-3.5" />
+                      <span>{lang === 'en' ? `All (${documentSettings.pages.length})` : `সব (${documentSettings.pages.length})`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('single')}
+                      className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                        docViewMode === 'single'
+                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <Square className="w-3 h-3" />
+                      <span>{lang === 'en' ? 'Single' : 'একটি'}</span>
+                    </button>
+                  </div>
+                )}
 
-        {/* Document Mode Quick Toolbar */}
-        {mode === 'document' && documentSettings && documentSettings.pages.length > 0 && (
-          <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-start">
-              {/* All Pages vs Single Page View Switcher */}
-              {documentSettings.pages.length > 1 && (
-                <div className="flex items-center glass-track p-0.5 rounded-xl text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setDocViewMode('all')}
-                    className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer ${
-                      docViewMode === 'all'
-                        ? 'glass-btn-primary text-white'
-                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <LayoutList className="w-3.5 h-3.5" />
-                    <span>
-                      {lang === 'en'
-                        ? `All Pages (${documentSettings.pages.length})`
-                        : `সব পেজ (${documentSettings.pages.length})`}
+                {documentSettings.pages.length > 1 && docViewMode === 'single' && (
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-xs">
+                    <button
+                      type="button"
+                      disabled={documentSettings.activePageIndex <= 0}
+                      onClick={() => onSelectDocumentPage?.(Math.max(0, documentSettings.activePageIndex - 1))}
+                      className="p-1 rounded hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-2 font-mono font-semibold tabular-nums">
+                      {documentSettings.activePageIndex + 1}/{documentSettings.pages.length}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDocViewMode('single')}
-                    className={`py-1 px-2 rounded-lg font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
-                      docViewMode === 'single'
-                        ? 'glass-btn-primary text-white'
-                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Square className="w-3 h-3" />
-                    <span>{lang === 'en' ? 'Single' : 'একটি'}</span>
-                  </button>
-                </div>
-              )}
+                    <button
+                      type="button"
+                      disabled={documentSettings.activePageIndex >= documentSettings.pages.length - 1}
+                      onClick={() =>
+                        onSelectDocumentPage?.(
+                          Math.min(documentSettings.pages.length - 1, documentSettings.activePageIndex + 1)
+                        )
+                      }
+                      className="p-1 rounded hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
-              {documentSettings.pages.length > 1 && docViewMode === 'single' && (
-                <div className="flex items-center glass-tile rounded-xl p-0.5 text-xs">
-                  <button
-                    type="button"
-                    disabled={documentSettings.activePageIndex <= 0}
-                    onClick={() => onSelectDocumentPage?.(Math.max(0, documentSettings.activePageIndex - 1))}
-                    className="p-1 rounded-lg hover:bg-white/70 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer"
-                    title={lang === 'en' ? 'Previous Page' : 'আগের পেজ'}
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-2 font-mono font-semibold text-slate-700 dark:text-slate-200">
-                    {documentSettings.activePageIndex + 1}/{documentSettings.pages.length}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={documentSettings.activePageIndex >= documentSettings.pages.length - 1}
-                    onClick={() =>
-                      onSelectDocumentPage?.(
-                        Math.min(documentSettings.pages.length - 1, documentSettings.activePageIndex + 1)
-                      )
-                    }
-                    className="p-1 rounded-lg hover:bg-white/70 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer"
-                    title={lang === 'en' ? 'Next Page' : 'পরের পেজ'}
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => onRotateDocumentPage?.(documentSettings.activePageIndex)}
+                  className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{t.rotate90}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onRotateDocumentPage?.(documentSettings.activePageIndex)}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{t.rotate90}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeDocumentFitMode?.(
-                    documentSettings.fitMode === 'contain'
-                      ? 'cover'
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDocumentFitMode?.(
+                      documentSettings.fitMode === 'contain'
+                        ? 'cover'
+                        : documentSettings.fitMode === 'cover'
+                        ? 'stretch'
+                        : 'contain'
+                    )
+                  }
+                  className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>
+                    {documentSettings.fitMode === 'contain'
+                      ? lang === 'en'
+                        ? 'Fit'
+                        : 'ফিট'
                       : documentSettings.fitMode === 'cover'
-                      ? 'stretch'
-                      : 'contain'
-                  )
-                }
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'en' ? 'Cycle Fit / Fill / Stretch' : 'ফিট মোড পরিবর্তন'}
-              >
-                <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>
-                  {documentSettings.fitMode === 'contain'
-                    ? lang === 'en'
-                      ? 'Fit'
-                      : 'ফিট'
-                    : documentSettings.fitMode === 'cover'
-                    ? lang === 'en'
-                      ? 'Fill'
-                      : 'ফিল'
-                    : lang === 'en'
-                    ? 'Stretch'
-                    : 'স্ট্রেচ'}
-                </span>
-              </button>
+                      ? lang === 'en'
+                        ? 'Fill'
+                        : 'ফিল'
+                      : lang === 'en'
+                      ? 'Stretch'
+                      : 'স্ট্রেচ'}
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onToggleDocumentWhiteFilter?.(documentSettings.activePageIndex)}
-                className={`py-1 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
-                  documentSettings.pages[documentSettings.activePageIndex]?.autoWhiteDocument
-                    ? 'glass-btn-emerald text-white border-emerald-400/50'
-                    : 'glass-tile text-slate-800 dark:text-slate-100'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{lang === 'en' ? 'White Paper' : 'সাদা স্ক্যান'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleDocumentWhiteFilter?.(documentSettings.activePageIndex)}
+                  className={`py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                    documentSettings.pages[documentSettings.activePageIndex]?.autoWhiteDocument
+                      ? 'glass-btn-emerald text-white'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{lang === 'en' ? 'White Paper' : 'সাদা স্ক্যান'}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onEditDocumentPage?.(documentSettings.activePageIndex)}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{t.editDocument}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onEditDocumentPage?.(documentSettings.activePageIndex)}
+                  className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <span>{t.editDocument}</span>
+                </button>
 
-              {onUploadDocumentTrigger && (
+                {onUploadDocumentTrigger && (
+                  <button
+                    type="button"
+                    onClick={onUploadDocumentTrigger}
+                    className="py-1 px-2.5 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{lang === 'en' ? 'Add Pages' : 'পেজ যোগ'}</span>
+                  </button>
+                )}
+
+                {onDownloadAllPdf && (
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={onDownloadAllPdf}
+                    className="py-1 px-2.5 rounded-lg glass-btn-emerald text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+                    <span>{lang === 'en' ? `PDF (${documentSettings.pages.length})` : `সব PDF (${documentSettings.pages.length})`}</span>
+                  </button>
+                )}
+                {onPrintAll && (
+                  <button
+                    type="button"
+                    onClick={onPrintAll}
+                    className="py-1 px-2.5 rounded-lg glass-btn-primary text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>{lang === 'en' ? `Print (${documentSettings.pages.length})` : `প্রিন্ট (${documentSettings.pages.length})`}</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              onUploadDocumentTrigger && (
                 <button
                   type="button"
                   onClick={onUploadDocumentTrigger}
-                  className="py-1 px-2.5 rounded-xl glass-tile text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                  className="py-1 px-3 rounded-lg glass-btn-primary text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{lang === 'en' ? 'Add Pages' : 'পেজ যোগ'}</span>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{t.uploadDocument}</span>
                 </button>
-              )}
-            </div>
+              )
+            )
+          )}
 
-            {/* Direct Multi-Page Print All & Save PDF CTA Buttons */}
-            <div className="flex items-center gap-1.5">
-              {onDownloadAllPdf && (
+          {/* PHOTO PRINT FLOATING BAR */}
+          {mode === 'photoprint' && photoPrintSettings && photoPrintGrid && (
+            <>
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
                 <button
                   type="button"
-                  disabled={isExporting}
-                  onClick={onDownloadAllPdf}
-                  className="py-1.5 px-3 rounded-xl glass-btn-emerald text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+                  onClick={() => setPpMoveMode('single')}
+                  className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                    ppMoveMode === 'single'
+                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
                 >
-                  {isExporting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <FileDown className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {lang === 'en'
-                      ? `Save PDF (${documentSettings.pages.length})`
-                      : `সব পেজ PDF (${documentSettings.pages.length})`}
-                  </span>
+                  <MousePointer className="w-3 h-3" />
+                  <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
                 </button>
-              )}
-              {onPrintAll && (
                 <button
                   type="button"
-                  onClick={onPrintAll}
-                  className="py-1.5 px-3 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  onClick={() => setPpMoveMode('mark')}
+                  className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                    ppMoveMode === 'mark'
+                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
                 >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>
-                    {lang === 'en'
-                      ? `Print All (${documentSettings.pages.length})`
-                      : `সব প্রিন্ট (${documentSettings.pages.length})`}
-                  </span>
+                  <Check className="w-3 h-3" />
+                  <span>{lang === 'bn' ? `মার্ক (${markedPpIndices.length})` : `Mark (${markedPpIndices.length})`}</span>
                 </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Quick Toolbar for Photo Print Interactive Moving, Marking, Top/Bottom/Center & Fit */}
-        {mode === 'photoprint' && photoPrintSettings && photoPrintGrid && (
-          <div className="w-full flex items-center gap-1.5 flex-wrap justify-center sm:justify-between">
-            {/* 3-Way Move Scope Switcher: All / Mark (2+) / Single */}
-            <div className="flex items-center glass-track p-0.5 rounded-xl text-xs">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPpMoveMode('single');
-                }}
-                className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
-                  ppMoveMode === 'single'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'যেকোনো ১টি ছবি মাউস দিয়ে আলাদাভাবে সরান' : 'Drag any single photo individually'}
-              >
-                <MousePointer className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPpMoveMode('mark');
-                }}
-                className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
-                  ppMoveMode === 'mark'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? '২টি বা তার বেশি ছবি মার্ক করে একসাথে সরান' : 'Mark 2+ photos and move them together'}
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'bn'
-                    ? `মার্ক (${markedPpIndices.length})`
-                    : `Mark (${markedPpIndices.length})`}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPpMoveMode('all');
-                }}
-                className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
-                  ppMoveMode === 'all'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'সবগুলো ছবি একসাথে মাউস দিয়ে সরান' : 'Move all photos together'}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'bn'
-                    ? `সব একসাথে (${photoPrintGrid.totalSlots})`
-                    : `All (${photoPrintGrid.totalSlots})`}
-                </span>
-              </button>
-            </div>
-
-            {/* Quick Align & Fit Controls: Top / Center / Bottom / Fit / Reset / Nudge */}
-            <div className="flex items-center gap-1.5 flex-wrap justify-center">
-              {markedPpIndices.length > 0 && (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMarkedPpIndices([]);
-                  }}
-                  className="py-1 px-2 rounded-xl glass-tile text-rose-600 dark:text-rose-400 text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
-                  title={lang === 'bn' ? 'মার্ক বাতিল করুন' : 'Clear Marks'}
+                  onClick={() => setPpMoveMode('all')}
+                  className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
+                    ppMoveMode === 'all'
+                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
                 >
-                  {lang === 'bn' ? 'মার্ক মুছুন' : 'Unmark'}
+                  <Layers className="w-3 h-3" />
+                  <span>{lang === 'bn' ? `সব (${photoPrintGrid.totalSlots})` : `All (${photoPrintGrid.totalSlots})`}</span>
                 </button>
-              )}
-
+              </div>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePpAlign('top');
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={lang === 'bn' ? 'পেপারের উপরে নিন' : 'Snap to Top of Paper'}
+                onClick={() => handlePpAlign('top')}
+                className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <ArrowUpToLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <ArrowUpToLine className="w-3.5 h-3.5 text-[#7D2AE8]" />
                 <span>{lang === 'bn' ? 'উপরে' : 'Top'}</span>
               </button>
-
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePpAlign('center');
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={lang === 'bn' ? 'পেপারের মাঝখানে নিন' : 'Center on Paper'}
+                onClick={() => handlePpAlign('center')}
+                className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Target className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <Target className="w-3.5 h-3.5 text-[#7D2AE8]" />
                 <span>{lang === 'bn' ? 'মাঝে' : 'Center'}</span>
               </button>
-
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePpAlign('bottom');
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={lang === 'bn' ? 'পেপারের নিচে নিন' : 'Snap to Bottom of Paper'}
+                onClick={() => handlePpAlign('bottom')}
+                className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <ArrowDownToLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <ArrowDownToLine className="w-3.5 h-3.5 text-[#7D2AE8]" />
                 <span>{lang === 'bn' ? 'নিচে' : 'Bottom'}</span>
               </button>
-
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePpAlign('fit-paper');
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={lang === 'bn' ? 'পেপারে সুন্দরভাবে ফিট করুন' : 'Fit cleanly onto printable sheet'}
+                onClick={() => handlePpAlign('fit-paper')}
+                className="py-1 px-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
                 <span>{lang === 'bn' ? 'ফিট' : 'Fit'}</span>
               </button>
-
               {photoPrintSettings.slotPositions &&
                 Object.keys(photoPrintSettings.slotPositions).length > 0 &&
                 onResetPhotoPrintPositions && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onResetPhotoPrintPositions();
-                    }}
-                    className="py-1 px-2 rounded-xl glass-tile text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                    title={lang === 'bn' ? 'আগের গ্রিড মাপে ফেরত যান' : 'Reset to Default Grid'}
+                    onClick={onResetPhotoPrintPositions}
+                    className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                    <RotateCcw className="w-3 h-3 text-[#7D2AE8]" />
                     <span>{lang === 'bn' ? 'রিসেট' : 'Reset'}</span>
                   </button>
                 )}
-
-              {/* Micro Nudge Buttons */}
-              <div className="flex items-center glass-tile rounded-xl p-0.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNudge(0, -2);
-                  }}
-                  className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                  title={lang === 'bn' ? '২ মিমি উপরে' : 'Nudge Up 2mm'}
-                >
-                  <ArrowUp className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNudge(0, 2);
-                  }}
-                  className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                  title={lang === 'bn' ? '২ মিমি নিচে' : 'Nudge Down 2mm'}
-                >
-                  <ArrowDown className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNudge(-2, 0);
-                  }}
-                  className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                  title={lang === 'bn' ? '২ মিমি বামে' : 'Nudge Left 2mm'}
-                >
-                  <ArrowLeft className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNudge(2, 0);
-                  }}
-                  className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                  title={lang === 'bn' ? '২ মিমি ডানে' : 'Nudge Right 2mm'}
-                >
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Quick Toolbar for Adding Copies & Auto-Aligning in Passport Mode */}
-        {mode === 'passport' && passportItems.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-end">
-            {/* Move Mode Toggle: Move All / Mark (2+) / Single Photo */}
-            <div className="flex items-center glass-track p-0.5 rounded-xl text-xs">
-              <button
-                type="button"
-                onClick={() => setMoveMode('all')}
-                className={`py-1 px-2.5 rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
-                  moveMode === 'all'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'যেকোনো একটি ছবি মাউস দিয়ে টানলে সবগুলো ছবি একসাথে নড়বে' : 'Dragging any photo moves all photos together'}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? `সব (${passportItems.length})` : `All (${passportItems.length})`}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMoveMode('mark')}
-                className={`py-1 px-2 rounded-lg font-bold text-xs flex items-center gap-1 transition cursor-pointer ${
-                  moveMode === 'mark'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? '২টি বা বেশি ছবি মার্ক করে একসাথে মুভ করুন' : 'Mark 2+ photos and move together'}
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? `মার্ক (${markedItemIds.length})` : `Mark (${markedItemIds.length})`}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMoveMode('single')}
-                className={`py-1 px-2 rounded-lg font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
-                  moveMode === 'single'
-                    ? 'glass-btn-primary text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title={lang === 'bn' ? 'শুধুমাত্র সিলেক্ট করা ছবিটি একা নড়বে' : 'Move only one selected photo'}
-              >
-                <MousePointer className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'সিঙ্গেল' : 'Single'}</span>
-              </button>
-            </div>
-
-            {/* Quick Top / Center / Bottom on Sheet */}
-            <button
-              type="button"
-              onClick={() => handleAlignPassportTargets('top')}
-              className="py-1 px-2 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              title={lang === 'bn' ? 'পেপারের উপরে নিন' : 'Align to Top'}
-            >
-              <ArrowUpToLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{lang === 'bn' ? 'উপরে' : 'Top'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlignPassportTargets('center')}
-              className="py-1 px-2 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              title={lang === 'bn' ? 'সব ছবি পেপারের মাঝে নিখুঁতভাবে সেন্টারিং করুন' : 'Center photos on sheet'}
-            >
-              <Target className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{lang === 'bn' ? 'মাঝে' : 'Center'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlignPassportTargets('bottom')}
-              className="py-1 px-2 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              title={lang === 'bn' ? 'পেপারের নিচে নিন' : 'Align to Bottom'}
-            >
-              <ArrowDownToLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{lang === 'bn' ? 'নিচে' : 'Bottom'}</span>
-            </button>
-
-            {/* Micro Nudge Buttons */}
-            <div className="flex items-center glass-tile rounded-xl p-0.5">
-              <button
-                type="button"
-                onClick={() => handleNudge(0, -2)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি উপরে সরান' : 'Nudge Up 2mm'}
-              >
-                <ArrowUp className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudge(0, 2)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি নিচে সরান' : 'Nudge Down 2mm'}
-              >
-                <ArrowDown className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudge(-2, 0)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি বামে সরান' : 'Nudge Left 2mm'}
-              >
-                <ArrowLeft className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNudge(2, 0)}
-                className="p-1 hover:bg-white/70 dark:hover:bg-white/10 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
-                title={lang === 'bn' ? '২ মিমি ডানে সরান' : 'Nudge Right 2mm'}
-              >
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            {onAddPassportCopy && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddPassportCopy();
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'en' ? 'Add 1 Passport photo (35x45mm) to sheet' : 'পেপারে ১টি পাসপোর্ট সাইজ ছবি (৩৫ × ৪৫ মিমি) যোগ করুন'}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{lang === 'en' ? '+ Passport' : '+ পাসপোর্ট'}</span>
-              </button>
-            )}
-            {onAddStampCopy && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddStampCopy();
-                }}
-                className="py-1 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 backdrop-blur-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'en' ? 'Add 1 Stamp photo (20x25mm) to sheet' : 'পেপারে ১টি স্ট্যাম্প সাইজ ছবি (২০ × ২৫ মিমি) যোগ করুন'}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{lang === 'en' ? '+ Stamp' : '+ স্ট্যাম্প'}</span>
-              </button>
-            )}
-            {onAutoAlignGrid && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAutoAlignGrid();
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'bn' ? 'সব ছবি গ্রিড লাইনে সোজা করে সারিবদ্ধ করুন' : 'Align all photos into neat rows'}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{lang === 'bn' ? 'গ্রিডে সাজান' : 'Align Grid'}</span>
-              </button>
-            )}
-            {onPastePassportImage && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPastePassportImage('direct');
-                }}
-                className="py-1 px-2.5 rounded-xl glass-tile text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                title={lang === 'bn' ? 'ক্লিপবোর্ড থেকে ছবি পেস্ট করুন (Ctrl+V)' : 'Paste image from clipboard (Ctrl+V)'}
-              >
-                <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+            </>
+          )}
+        </div>
 
       {/* Inline Copy / Paste Notification Toast */}
       {mode === 'passport' && clipboardNotice && (
@@ -2107,67 +2112,15 @@ export const PaperPreview: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Movement instruction tip */}
-      {mode === 'passport' && passportItems.length > 0 && (
-        <div
-          className={`mb-3 text-[11px] rounded-xl glass-banner px-3 py-1.5 flex items-center gap-1.5 sm:gap-2 max-w-5xl w-full justify-between flex-wrap transition ${
-            moveMode === 'all'
-              ? 'text-slate-800 dark:text-slate-100'
-              : 'text-slate-700 dark:text-slate-200'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Move className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-            <span>
-              {moveMode === 'all' ? (
-                <>
-                  <strong className="text-blue-700 dark:text-blue-300">
-                    {lang === 'bn' ? 'সব একসাথে মুভ:' : 'Move All Active:'}
-                  </strong>{' '}
-                  {lang === 'bn'
-                    ? 'মাউস দিয়ে যেকোনো ছবিতে ড্র্যাগ করুন—সবগুলো ছবি একসাথে সরবে।'
-                    : 'Drag any photo with mouse to move all photos together on paper.'}
-                </>
-              ) : moveMode === 'mark' || markedItemIds.length >= 2 ? (
-                <>
-                  <strong className="text-emerald-700 dark:text-emerald-300">
-                    {lang === 'bn' ? `মার্ক মুভ (${markedItemIds.length}টি):` : `Marked Group (${markedItemIds.length}):`}
-                  </strong>{' '}
-                  {lang === 'bn'
-                    ? 'একাধিক ছবিতে ক্লিক বা Shift+ক্লিক করে মার্ক করুন, তারপর ড্র্যাগ করে একসাথে সরান।'
-                    : 'Click or Shift+Click 2+ photos to mark them, then drag any marked photo together.'}
-                </>
-              ) : (
-                <>
-                  <strong className="text-slate-900 dark:text-white">
-                    {lang === 'bn' ? 'সিঙ্গেল মুভ:' : 'Single Move:'}
-                  </strong>{' '}
-                  {lang === 'bn'
-                    ? 'মাউস দিয়ে একটি ছবি আলাদাভাবে সরান (Shift+ক্লিক দিয়ে ২+ মার্ক করুন)।'
-                    : 'Drag one photo independently (Shift+Click to mark 2+ together).'}
-                </>
-              )}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] opacity-75 font-mono hidden md:inline">
-              {lang === 'bn' ? 'কীবোর্ড: ← → ↑ ↓ · মাউস হুইল: জুম' : 'Keys: ← → ↑ ↓ · Wheel: Zoom'}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setMoveMode(moveMode === 'all' ? 'mark' : moveMode === 'mark' ? 'single' : 'all')
-              }
-              className="text-[10px] font-bold underline cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-800"
-            >
-              {moveMode === 'all'
-                ? (lang === 'bn' ? '২+ মার্ক করে সরাতে চান?' : 'Switch to Mark 2+?')
-                : moveMode === 'mark'
-                ? (lang === 'bn' ? 'সিঙ্গেল ছবি সরাতে চান?' : 'Switch to Single?')
-                : (lang === 'bn' ? 'সব ছবি একসাথে সরাতে চান?' : 'Switch to Move All?')}
-            </button>
-          </div>
+      {/* Movement instruction tip — kept hidden in Canva minimalist stage unless Photo Print */}
+      {mode === 'passport' && isSheetLocked && (
+        <div className="mb-2.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center gap-2">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {lang === 'bn'
+              ? 'শীট লক করা আছে — ড্র্যাগ করতে চাইলে পেজের উপরে লক আইকনে ক্লিক করে আনলক করুন।'
+              : 'Sheet is locked — click the Lock icon above the page to unlock dragging.'}
+          </span>
         </div>
       )}
 
@@ -2266,7 +2219,7 @@ export const PaperPreview: React.FC<Props> = ({
         documentSettings &&
         documentSettings.pages.length > 1 &&
         docViewMode === 'all' ? (
-          /* MULTI-PAGE STACKED DOCUMENT PREVIEW (All Uploaded Pages) */
+          /* MULTI-PAGE STACKED DOCUMENT PREVIEW (All Uploaded Pages with Canva Page Header Strip) */
           <div className="flex flex-col items-center gap-6">
             {documentSettings.pages.map((docPage, idx) => {
               const isActive = idx === documentSettings.activePageIndex;
@@ -2287,28 +2240,51 @@ export const PaperPreview: React.FC<Props> = ({
                     e.stopPropagation();
                     onSelectDocumentPage?.(idx);
                   }}
-                  className="flex flex-col items-center gap-2"
+                  className="flex flex-col items-center gap-1.5"
                 >
-                  {/* Liquid Glass Per-Page Header Strip */}
+                  {/* Canva Per-Page Header Strip */}
                   <div
-                    className="w-full flex items-center justify-between gap-2 glass-strip rounded-xl px-3 py-1.5 text-xs"
-                    style={{ width: `${sheetWidthPx + 20}px`, maxWidth: '92vw' }}
+                    className="w-full flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 px-0.5"
+                    style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`px-2 py-0.5 rounded-lg font-mono font-bold text-[11px] shrink-0 ${
-                          isActive
-                            ? 'glass-btn-primary text-white'
-                            : 'glass-track text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        #{idx + 1} / {documentSettings.pages.length}
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-bold text-slate-900 dark:text-white shrink-0">
+                        {lang === 'bn' ? `পেজ ${idx + 1}` : `Page ${idx + 1}`}
                       </span>
-                      <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-400">-</span>
+                      <span className="truncate text-slate-600 dark:text-slate-300 font-medium">
                         {docPage.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {onReorderDocumentPage && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReorderDocumentPage(idx, idx - 1);
+                            }}
+                            className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                            title={lang === 'en' ? 'Move page up' : 'উপরে তুলুন'}
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === documentSettings.pages.length - 1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReorderDocumentPage(idx, idx + 1);
+                            }}
+                            className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                            title={lang === 'en' ? 'Move page down' : 'নিচে নামান'}
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -2316,10 +2292,10 @@ export const PaperPreview: React.FC<Props> = ({
                           onSelectDocumentPage?.(idx);
                           onRotateDocumentPage?.(idx);
                         }}
-                        className="p-1 rounded-lg glass-tile text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         title={t.rotate90}
                       >
-                        <RotateCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <RotateCw className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -2328,10 +2304,10 @@ export const PaperPreview: React.FC<Props> = ({
                           onSelectDocumentPage?.(idx);
                           onToggleDocumentWhiteFilter?.(idx);
                         }}
-                        className={`p-1 rounded-lg transition cursor-pointer ${
+                        className={`p-1 rounded-md transition cursor-pointer ${
                           docPage.autoWhiteDocument
-                            ? 'glass-btn-emerald text-white'
-                            : 'glass-tile text-slate-700 dark:text-slate-200'
+                            ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                            : 'hover:bg-black/8 dark:hover:bg-white/10'
                         }`}
                         title={lang === 'en' ? 'Clean White Paper' : 'সাদা স্ক্যান'}
                       >
@@ -2344,10 +2320,10 @@ export const PaperPreview: React.FC<Props> = ({
                           onSelectDocumentPage?.(idx);
                           onEditDocumentPage?.(idx);
                         }}
-                        className="p-1 rounded-lg glass-tile text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         title={t.editDocument}
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       {onRemoveDocumentPage && (
                         <button
@@ -2356,23 +2332,36 @@ export const PaperPreview: React.FC<Props> = ({
                             e.stopPropagation();
                             onRemoveDocumentPage(idx);
                           }}
-                          className="p-1 rounded-lg glass-tile text-red-500 hover:bg-red-500/15 cursor-pointer"
-                          title={lang === 'en' ? 'Remove Page' : 'পেজ মুছুন'}
+                          className="p-1 rounded-md hover:bg-rose-500/15 text-slate-600 dark:text-slate-300 hover:text-rose-600 cursor-pointer"
+                          title={lang === 'en' ? 'Delete page' : 'পেজ মুছুন'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onUploadDocumentTrigger && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUploadDocumentTrigger();
+                          }}
+                          className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          title={lang === 'en' ? 'Add page' : 'নতুন পেজ যোগ'}
+                        >
+                          <FilePlus2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Liquid Glass Bezel + Crisp White Printable Paper Sheet */}
+                  {/* Crisp White Printable Paper Sheet with Canva Violet Selection Border */}
                   <div
-                    className={`glass-stage p-2 sm:p-2.5 rounded-2xl transition-all ${
-                      isActive ? 'ring-2 ring-blue-500/70' : ''
+                    className={`glass-stage transition-all ${
+                      isActive ? 'ring-2 ring-[#8B3DFF]' : 'hover:ring-1 hover:ring-[#8B3DFF]/50'
                     }`}
                   >
                     <div
-                      className="relative bg-white shadow-md transition-all duration-150 border border-slate-300/80 overflow-hidden rounded-xs"
+                      className="relative bg-white transition-all duration-150 overflow-hidden"
                       style={{
                         width: `${sheetWidthPx}px`,
                         height: `${sheetHeightPx}px`,
@@ -2462,468 +2451,741 @@ export const PaperPreview: React.FC<Props> = ({
               );
             })}
           </div>
-        ) : (
-          <div className={`glass-stage p-2.5 sm:p-3 rounded-2xl transition ${mode === 'passport' && isPassportSheetDragOver ? 'ring-2 ring-blue-500 bg-blue-500/10' : ''}`}>
-            <div
-              className="relative bg-white shadow-md transition-all duration-150 border border-slate-300/80 overflow-hidden rounded-xs"
-              style={{
-                width: `${sheetWidthPx}px`,
-                height: `${sheetHeightPx}px`,
-                minWidth: `${sheetWidthPx}px`,
-                minHeight: `${sheetHeightPx}px`,
-                filter:
-                  colorProfile === 'bw'
-                    ? 'grayscale(100%)'
-                    : colorProfile === 'cmyk'
-                    ? 'saturate(0.85) contrast(1.05)'
-                    : 'none',
-              }}
-            >
-          {mode === 'passport' && isPassportSheetDragOver && (
-            <div className="absolute inset-2 z-50 rounded-xl border-2 border-dashed border-blue-600 bg-blue-500/15 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg">
-                <Upload className="w-6 h-6" />
-              </div>
-              <span className="px-3.5 py-1.5 rounded-xl bg-white/95 text-blue-700 font-bold text-xs sm:text-sm shadow">
-                {lang === 'bn'
-                  ? 'ছবি এখানে ছাড়ুন — সরাসরি পেপারে বসবে'
-                  : 'Drop image(s) here to place onto sheet'}
-              </span>
-            </div>
-          )}
-          {/* Printable Margin Guidelines (subtle dashed boundary) */}
-          <div
-            className="absolute border border-dashed border-blue-400/25 pointer-events-none"
-            style={
-              mode === 'document' && documentSettings
-                ? {
-                    top: `${documentSettings.marginMm * mmToPx}px`,
-                    left: `${documentSettings.marginMm * mmToPx}px`,
-                    right: `${documentSettings.marginMm * mmToPx}px`,
-                    bottom: `${documentSettings.marginMm * mmToPx}px`,
-                  }
-                : mode === 'photoprint' && photoPrintSettings
-                ? {
-                    top: `${photoPrintSettings.marginMm * mmToPx}px`,
-                    left: `${photoPrintSettings.marginMm * mmToPx}px`,
-                    right: `${photoPrintSettings.marginMm * mmToPx}px`,
-                    bottom: `${photoPrintSettings.marginMm * mmToPx}px`,
-                  }
-                : {
-                  top: `${margins.top * mmToPx}px`,
-                  left: `${(
-                    passportItems.length > 0
-                      ? Math.min(margins.left, Math.min(...passportItems.map((p) => p.x)))
-                      : emptyPreviewSlots.length > 0
-                      ? Math.min(margins.left, Math.min(...emptyPreviewSlots.map((p) => p.x)))
-                      : margins.left
-                  ) * mmToPx}px`,
-                  right: `${(
-                    passportItems.length > 0
-                      ? Math.min(
-                          margins.right,
-                          Math.max(0, paperWidthMm - Math.max(...passportItems.map((p) => p.x + p.width)))
-                        )
-                      : emptyPreviewSlots.length > 0
-                      ? Math.min(
-                          margins.right,
-                          Math.max(
-                            0,
-                            paperWidthMm - Math.max(...emptyPreviewSlots.map((p) => p.x + p.width))
-                          )
-                        )
-                      : margins.right
-                  ) * mmToPx}px`,
-                  bottom: `${margins.bottom * mmToPx}px`,
-                }
-            }
-          />
+        ) : mode === 'passport' ? (
+          /* MULTI-PAGE STACKED PASSPORT PREVIEW (Canva Stacked Pages with Add / Duplicate / Delete / Scroll) */
+          <div className="flex flex-col items-center gap-6">
+            {Array.from({ length: totalPassportPages }, (_, pageIdx) => {
+              const pageItems = passportItems.filter((item) => (item.pageIndex ?? 0) === pageIdx);
+              const isActivePage = pageIdx === activePassportPageIndex;
+              const pageBounds =
+                pageItems.length > 0
+                  ? {
+                      x: Math.min(...pageItems.map((p) => p.x)),
+                      y: Math.min(...pageItems.map((p) => p.y)),
+                      width:
+                        Math.max(...pageItems.map((p) => p.x + p.width)) -
+                        Math.min(...pageItems.map((p) => p.x)),
+                      height:
+                        Math.max(...pageItems.map((p) => p.y + p.height)) -
+                        Math.min(...pageItems.map((p) => p.y)),
+                    }
+                  : null;
 
-          {/* ======================================================== */}
-          {/* 1. PASSPORT MODE CONTENT                                 */}
-          {/* ======================================================== */}
-          {mode === 'passport' && (
-            <>
-              {passportItems.length === 0 ? (
-                /* Empty Sheet State (Dynamic preset-synced cutout preview) */
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                  {/* Millimeter-accurate Cutout Preview Slots */}
-                  {emptyPreviewSlots.map((slot, idx) => {
-                    const slotWpx = slot.width * mmToPx;
-                    const slotHpx = slot.height * mmToPx;
-                    const isCoupleSlot = slot.preset === 'couple';
-                    const showDimsLabel = slotWpx >= 66 && slotHpx >= 78;
-                    const showSilhouette = slotWpx >= 42 && slotHpx >= 50;
-                    const fmtDim = (v: number) =>
-                      Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+              const leftMarginHighlightMm =
+                pageItems.length > 0
+                  ? Math.min(margins.left, Math.min(...pageItems.map((p) => p.x)))
+                  : emptyPreviewSlots.length > 0
+                  ? Math.min(margins.left, Math.min(...emptyPreviewSlots.map((p) => p.x)))
+                  : margins.left;
+              const rightMarginHighlightMm =
+                pageItems.length > 0
+                  ? Math.min(
+                      margins.right,
+                      Math.max(0, paperWidthMm - Math.max(...pageItems.map((p) => p.x + p.width)))
+                    )
+                  : emptyPreviewSlots.length > 0
+                  ? Math.min(
+                      margins.right,
+                      Math.max(0, paperWidthMm - Math.max(...emptyPreviewSlots.map((p) => p.x + p.width)))
+                    )
+                  : margins.right;
 
-                    return (
-                      <div
-                        key={slot.id}
-                        className="absolute border border-dashed border-slate-400/75 bg-slate-50/55 rounded-xs flex flex-col items-center justify-center text-slate-400 pointer-events-none overflow-hidden select-none"
-                        style={{
-                          left: `${slot.x * mmToPx}px`,
-                          top: `${slot.y * mmToPx}px`,
-                          width: `${slotWpx}px`,
-                          height: `${slotHpx}px`,
-                        }}
+              return (
+                <div
+                  key={`passport-sheet-page-${pageIdx}`}
+                  ref={(el) => {
+                    passportPageRefs.current[pageIdx] = el;
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectPassportPage?.(pageIdx);
+                    onSelectItem?.(null);
+                    setShowPositionPopover(false);
+                  }}
+                  onDragEnter={(e) => {
+                    handlePassportStageDragEnter(e);
+                    setDragOverPassportPageIdx(pageIdx);
+                  }}
+                  onDragOver={(e) => {
+                    handlePassportStageDragOver(e);
+                    if (dragOverPassportPageIdx !== pageIdx) setDragOverPassportPageIdx(pageIdx);
+                  }}
+                  onDrop={(e) => handlePassportStageDrop(e, pageIdx)}
+                  onContextMenu={(e) => handlePassportContextMenu(e, undefined, pageIdx)}
+                  className="flex flex-col items-center gap-1.5"
+                >
+                  {/* CANVA PAGE HEADER STRIP DIRECTLY ABOVE THIS SHEET */}
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectPassportPage?.(pageIdx);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 px-0.5"
+                    style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`font-bold shrink-0 ${
+                          isActivePage ? 'text-[#7D2AE8] dark:text-violet-300' : 'text-slate-900 dark:text-white'
+                        }`}
                       >
-                        {showSilhouette && (
-                          <div
-                            className={`flex items-center justify-center opacity-35 ${
-                              isCoupleSlot ? 'rotate-90' : ''
-                            }`}
-                          >
-                            {isCoupleSlot ? (
-                              <svg
-                                viewBox="0 0 64 46"
-                                className="w-8 h-6 text-slate-500"
-                                fill="currentColor"
-                                aria-hidden="true"
-                              >
-                                <circle cx="20" cy="14" r="6.5" />
-                                <path d="M8 38c0-7.2 5.4-12 12-12s12 4.8 12 12H8z" />
-                                <circle cx="44" cy="15.5" r="6" />
-                                <path d="M33 38c0-6.6 4.9-11 11-11s11 4.4 11 11H33z" />
-                              </svg>
-                            ) : (
-                              <svg
-                                viewBox="0 0 40 44"
-                                className="w-6 h-7 text-slate-500"
-                                fill="currentColor"
-                                aria-hidden="true"
-                              >
-                                <circle cx="20" cy="14" r="7" />
-                                <path d="M6 39c0-7.8 6.2-13.5 14-13.5S34 31.2 34 39H6z" />
-                              </svg>
-                            )}
-                          </div>
-                        )}
-                        <span className="text-[10px] font-mono font-semibold tabular-nums text-slate-500/85 leading-tight mt-0.5">
-                          #{idx + 1}
-                        </span>
-                        {showDimsLabel && (
-                          <span className="text-[9px] font-mono tabular-nums text-slate-400 leading-tight">
-                            {fmtDim(slot.width)}×{fmtDim(slot.height)} mm
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
+                        {lang === 'bn' ? `পেজ ${pageIdx + 1}` : `Page ${pageIdx + 1}`}
+                      </span>
+                      <span className="text-slate-400">-</span>
+                      <span className="truncate text-slate-600 dark:text-slate-300 font-medium tabular-nums">
+                        {paper.name} ({paperWidthMm}×{paperHeightMm}mm) · {countSummaryFor(pageItems)}
+                      </span>
+                    </div>
 
-                  <div className="relative z-10 max-w-md p-6 rounded-2xl glass-card text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-400/30 text-blue-600 flex items-center justify-center mx-auto">
-                      <Camera className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                        {lang === 'en' ? 'No photos selected yet' : 'কোনো ছবি নির্বাচন করা হয়নি'}
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                        {lang === 'en'
-                          ? 'Upload from the left panel, drag & drop photos onto this sheet, or right-click / press Ctrl+V to paste directly.'
-                          : 'বাম পাশ থেকে আপলোড করুন, এই পেজে ছবি ড্র্যাগ করে ছাড়ুন অথবা রাইট-ক্লিক / Ctrl+V দিয়ে পেস্ট করুন।'}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-center gap-2 flex-wrap">
-                      {onUploadPassportTrigger && (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {totalPassportPages > 1 && onReorderPassportPage && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={pageIdx === 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReorderPassportPage(pageIdx, pageIdx - 1);
+                            }}
+                            className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                            title={lang === 'en' ? 'Move page up' : 'উপরে তুলুন'}
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pageIdx === totalPassportPages - 1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReorderPassportPage(pageIdx, pageIdx + 1);
+                            }}
+                            className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                            title={lang === 'en' ? 'Move page down' : 'নিচে নামান'}
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+
+                      {onCycleCuttingGuide && (
                         <button
                           type="button"
-                          onClick={onUploadPassportTrigger}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-btn-primary text-white font-semibold text-xs transition cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCycleCuttingGuide();
+                          }}
+                          className={`p-1 rounded-md transition cursor-pointer ${
+                            cuttingGuide !== 'none'
+                              ? 'text-[#7D2AE8] dark:text-violet-300 bg-violet-500/10'
+                              : 'hover:bg-black/8 dark:hover:bg-white/10'
+                          }`}
+                          title={
+                            lang === 'bn'
+                              ? `কাটিং গাইডলাইন (${cuttingGuideLabel}) — পরিবর্তন করতে ক্লিক করুন`
+                              : `Cutting Guides (${cuttingGuideLabel}) — click to cycle`
+                          }
                         >
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>{lang === 'en' ? 'Upload Photos' : 'ছবি আপলোড করুন'}</span>
+                          {cuttingGuide === 'none' ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       )}
-                      {onPastePassportImage && (
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsSheetLocked((v) => !v);
+                        }}
+                        className={`p-1 rounded-md transition cursor-pointer ${
+                          isSheetLocked
+                            ? 'text-amber-600 dark:text-amber-400 bg-amber-500/15'
+                            : 'hover:bg-black/8 dark:hover:bg-white/10'
+                        }`}
+                        title={
+                          isSheetLocked
+                            ? lang === 'bn'
+                              ? 'শীট আনলক করুন'
+                              : 'Unlock Sheet Dragging'
+                            : lang === 'bn'
+                            ? 'শীট লক করুন (যাতে ছবি না সরে)'
+                            : 'Lock Sheet Position'
+                        }
+                      >
+                        {isSheetLocked ? (
+                          <Lock className="w-3.5 h-3.5" />
+                        ) : (
+                          <Unlock className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {/* Duplicate Page */}
+                      {onDuplicatePassportPage && (
                         <button
                           type="button"
-                          onClick={() => onPastePassportImage('direct')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white/90 hover:border-blue-500 hover:bg-blue-50/70 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDuplicatePassportPage(pageIdx);
+                          }}
+                          className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          title={lang === 'bn' ? 'পেইজ ডুপ্লিকেট করুন' : 'Duplicate page'}
                         >
-                          <ClipboardPaste className="w-3.5 h-3.5 text-blue-600" />
-                          <span>
-                            {lang === 'en'
-                              ? hasCopiedPhoto
-                                ? 'Paste Copied Photo'
-                                : 'Paste Photo (Ctrl+V)'
-                              : hasCopiedPhoto
-                              ? 'কপি করা ছবি পেস্ট'
-                              : 'ছবি পেস্ট (Ctrl+V)'}
-                          </span>
+                          <CopyPlus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      {/* Delete Page / Clear Page */}
+                      {(totalPassportPages > 1 || pageItems.length > 0) &&
+                        (onDeletePassportPage || onClearPassportSheet) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (onDeletePassportPage) {
+                                onDeletePassportPage(pageIdx);
+                              } else {
+                                onClearPassportSheet?.();
+                              }
+                            }}
+                            className="p-1 rounded-md hover:bg-rose-500/15 hover:text-rose-600 cursor-pointer"
+                            title={
+                              totalPassportPages > 1
+                                ? lang === 'bn'
+                                  ? 'পেইজটি মুছুন'
+                                  : 'Delete page'
+                                : lang === 'bn'
+                                ? 'শীট খালি করুন'
+                                : 'Clear sheet'
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                      {/* Add New Page */}
+                      {onAddPassportPage && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddPassportPage();
+                          }}
+                          className="p-1 rounded-md hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          title={lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add new page'}
+                        >
+                          <FilePlus2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
-                </div>
-              ) : (
-                <>
-                  {/* Group Boundary Highlight when Move All is active */}
-                  {moveMode === 'all' && passportItems.length > 1 && groupBounds && (
+
+                  {/* Crisp White Printable Paper Sheet */}
+                  <div
+                    className={`glass-stage transition ${
+                      isPassportSheetDragOver &&
+                      (dragOverPassportPageIdx === pageIdx ||
+                        (dragOverPassportPageIdx === null && isActivePage))
+                        ? 'ring-2 ring-[#8B3DFF] bg-violet-500/10'
+                        : isActivePage
+                        ? 'ring-2 ring-[#8B3DFF]'
+                        : 'hover:ring-1 hover:ring-[#8B3DFF]/50'
+                    }`}
+                  >
                     <div
-                      onMouseDown={(e) => {
-                        if (passportItems.length > 0) {
-                          handleMouseDownItem(e, passportItems[0]);
-                        }
-                      }}
-                      className={`absolute rounded-xs transition-all duration-75 cursor-grab ${
-                        isDraggingAll
-                          ? 'border-2 border-dashed border-blue-600 bg-blue-500/10 cursor-grabbing z-30'
-                          : 'border-2 border-dashed border-blue-400/80 hover:border-blue-600 hover:bg-blue-400/5 z-20'
-                      }`}
+                      className="relative bg-white transition-all duration-150 overflow-hidden"
                       style={{
-                        left: `${Math.max(0, groupBounds.x - 1.5) * mmToPx}px`,
-                        top: `${Math.max(0, groupBounds.y - 1.5) * mmToPx}px`,
-                        width: `${(groupBounds.width + 3) * mmToPx}px`,
-                        height: `${(groupBounds.height + 3) * mmToPx}px`,
+                        width: `${sheetWidthPx}px`,
+                        height: `${sheetHeightPx}px`,
+                        minWidth: `${sheetWidthPx}px`,
+                        minHeight: `${sheetHeightPx}px`,
+                        filter:
+                          colorProfile === 'bw'
+                            ? 'grayscale(100%)'
+                            : colorProfile === 'cmyk'
+                            ? 'saturate(0.85) contrast(1.05)'
+                            : 'none',
                       }}
-                      title={lang === 'bn' ? 'মাউস চেপে ধরে সব ছবি একসাথে সরান' : 'Drag to move all photos together'}
                     >
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap select-none pointer-events-none">
-                        <Move className="w-3 h-3" />
-                        <span>
-                          {lang === 'bn'
-                            ? `সব ছবি একসাথে নড়বে (${passportItems.length}টি)`
-                            : `Move All Together (${passportItems.length})`}
-                        </span>
-                      </div>
-                    </div>
-                  )}
+                      {isPassportSheetDragOver &&
+                        (dragOverPassportPageIdx === pageIdx ||
+                          (dragOverPassportPageIdx === null && isActivePage)) && (
+                          <div className="absolute inset-2 z-50 rounded-xl border-2 border-dashed border-[#8B3DFF] bg-violet-500/10 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
+                            <div className="w-12 h-12 rounded-2xl bg-[#7D2AE8] text-white flex items-center justify-center shadow-lg">
+                              <Upload className="w-6 h-6" />
+                            </div>
+                            <span className="px-3.5 py-1.5 rounded-xl bg-white/95 text-[#7D2AE8] font-bold text-xs sm:text-sm shadow">
+                              {lang === 'bn'
+                                ? `পেইজ ${pageIdx + 1}-এ ছবি ছাড়ুন`
+                                : `Drop image(s) onto Page ${pageIdx + 1}`}
+                            </span>
+                          </div>
+                        )}
 
-                  {/* Rendered Draggable & Movable Photos on Sheet */}
-                  {passportItems.map((item, idx) => {
-                    const isSelected = selectedItemId === item.id;
-                    const isMarked = markedItemIds.includes(item.id);
-                    const isDragging = draggingItemId === item.id || isDraggingAll;
-                    const isStamp = item.width <= 25 || item.preset === 'bd-stamp';
-
-                    return (
+                      {/* Printable Margin Guidelines (subtle dashed boundary) */}
                       <div
-                        key={item.id || `${item.photo.id}-${idx}`}
-                        onMouseDown={(e) => handleMouseDownItem(e, item)}
-                        onTouchStart={(e) => handleTouchStartItem(e, item)}
-                        onContextMenu={(e) => handlePassportContextMenu(e, item.id)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (e.shiftKey || e.ctrlKey || e.metaKey || moveMode === 'mark') {
-                            toggleMarkPassportItem(item.id);
-                            return;
-                          }
-                          onSelectItem?.(item.id);
-                          onSelectPhoto(item.index % passportItems.length);
-                        }}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          onEditPhoto(item.index % passportItems.length);
-                        }}
-                        className={`absolute group select-none transition-shadow ${
-                          isDraggingAll
-                            ? 'cursor-grabbing shadow-xl ring-2 ring-blue-600 opacity-95 z-30'
-                            : isDragging
-                            ? 'cursor-grabbing shadow-2xl z-40 ring-2 ring-blue-600 opacity-95'
-                            : isMarked
-                            ? 'cursor-grab ring-2 ring-emerald-500 shadow-md z-30'
-                            : moveMode === 'all'
-                            ? 'cursor-grab hover:ring-2 hover:ring-blue-500 hover:shadow-md z-20'
-                            : isSelected
-                            ? 'cursor-grab ring-2 ring-blue-500 shadow-lg z-30'
-                            : 'cursor-grab hover:ring-1 hover:ring-blue-400/80 hover:shadow-xs z-10'
-                        }`}
+                        className="absolute border border-dashed border-blue-400/25 pointer-events-none"
                         style={{
-                          left: `${item.x * mmToPx}px`,
-                          top: `${item.y * mmToPx}px`,
-                          width: `${item.width * mmToPx}px`,
-                          height: `${item.height * mmToPx}px`,
+                          top: `${margins.top * mmToPx}px`,
+                          left: `${leftMarginHighlightMm * mmToPx}px`,
+                          right: `${rightMarginHighlightMm * mmToPx}px`,
+                          bottom: `${margins.bottom * mmToPx}px`,
                         }}
-                        title={
-                          moveMode === 'all'
-                            ? (lang === 'bn' ? 'মাউস দিয়ে টানুন, সব ছবি একসাথে পেপারের যেকোনো জায়গায় সরবে' : 'Drag with mouse to move all photos together')
-                            : (lang === 'bn' ? 'মাউস দিয়ে টেনে এই ছবিটি সরান' : 'Drag to move this photo')
-                        }
-                      >
-                      {/* Quick Corner Mark Toggle */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleMarkPassportItem(item.id);
-                        }}
-                        className={`absolute top-0.5 right-0.5 w-4 h-4 rounded flex items-center justify-center transition z-30 cursor-pointer ${
-                          isMarked
-                            ? 'bg-emerald-600 text-white shadow-xs opacity-100'
-                            : 'bg-black/60 text-white/90 opacity-0 group-hover:opacity-100 hover:bg-emerald-600'
-                        }`}
-                        title={lang === 'bn' ? 'মার্ক করুন (একসাথে মুভ)' : 'Mark to move together'}
-                      >
-                        <Check className="w-2.5 h-2.5" />
-                      </button>
-                      <img
-                        src={item.photo.processedSrc || item.photo.originalSrc}
-                        alt="Photo"
-                        className="w-full h-full object-cover pointer-events-none select-none block"
                       />
 
-                      {/* Bleed outline */}
-                      {bleedArea > 0 && (
-                        <div
-                          className="absolute border border-red-400/60 pointer-events-none"
-                          style={{
-                            inset: `-${bleedArea * mmToPx}px`,
-                          }}
-                        />
-                      )}
+                      {pageItems.length === 0 ? (
+                        /* Clean Empty Sheet (ONLY selected photo size cutout frames at top — zero center modal card) */
+                        <div className="absolute inset-0">
+                          {emptyPreviewSlots.map((slot, idx) => {
+                            const slotWpx = slot.width * mmToPx;
+                            const slotHpx = slot.height * mmToPx;
+                            const isCoupleSlot = slot.preset === 'couple';
+                            const showDimsLabel = slotWpx >= 42 && slotHpx >= 50;
+                            const showSilhouette = slotWpx >= 42 && slotHpx >= 50;
+                            const fmtDim = (v: number) =>
+                              Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
 
-                      {/* Cutting guide markings */}
-                      {cuttingGuide === 'scissors' && (
+                            return (
+                              <button
+                                key={`${pageIdx}-${slot.id}`}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectPassportPage?.(pageIdx);
+                                  onUploadPassportTrigger?.();
+                                }}
+                                title={
+                                  lang === 'bn'
+                                    ? 'ক্লিক করে ছবি আপলোড করুন, অথবা পেইজে ছবি পেস্ট/ড্র্যাগ করুন'
+                                    : 'Click to upload photo, or paste / drag & drop onto this sheet'
+                                }
+                                className="absolute border border-dashed border-slate-400/75 hover:border-[#8B3DFF] bg-slate-50/55 hover:bg-violet-50/40 rounded-xs flex flex-col items-center justify-center text-slate-400 overflow-hidden select-none cursor-pointer transition"
+                                style={{
+                                  left: `${slot.x * mmToPx}px`,
+                                  top: `${slot.y * mmToPx}px`,
+                                  width: `${slotWpx}px`,
+                                  height: `${slotHpx}px`,
+                                }}
+                              >
+                                {showSilhouette && (
+                                  <div
+                                    className={`flex items-center justify-center opacity-35 ${
+                                      isCoupleSlot ? 'rotate-90' : ''
+                                    }`}
+                                  >
+                                    {isCoupleSlot ? (
+                                      <svg
+                                        viewBox="0 0 64 46"
+                                        className="w-8 h-6 text-slate-500"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                      >
+                                        <circle cx="20" cy="14" r="6.5" />
+                                        <path d="M8 38c0-7.2 5.4-12 12-12s12 4.8 12 12H8z" />
+                                        <circle cx="44" cy="15.5" r="6" />
+                                        <path d="M33 38c0-6.6 4.9-11 11-11s11 4.4 11 11H33z" />
+                                      </svg>
+                                    ) : (
+                                      <svg
+                                        viewBox="0 0 40 44"
+                                        className="w-6 h-7 text-slate-500"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                      >
+                                        <circle cx="20" cy="14" r="7" />
+                                        <path d="M6 39c0-7.8 6.2-13.5 14-13.5S34 31.2 34 39H6z" />
+                                      </svg>
+                                    )}
+                                  </div>
+                                )}
+                                <span className="text-[10px] font-mono font-semibold tabular-nums text-slate-500/85 leading-tight mt-0.5">
+                                  #{idx + 1}
+                                </span>
+                                {showDimsLabel && (
+                                  <span
+                                    className={`${
+                                      slotWpx < 64 ? 'text-[8px]' : 'text-[9px]'
+                                    } font-mono tabular-nums text-slate-400 leading-tight px-0.5`}
+                                  >
+                                    {fmtDim(slot.width)}×{fmtDim(slot.height)} mm
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
                         <>
-                          <div className="absolute inset-0 border border-dotted border-slate-400/80 pointer-events-none" />
-                          <span className="absolute -top-2.5 -left-2 text-[8px] text-slate-500 font-sans pointer-events-none select-none">
-                            ✂
-                          </span>
-                        </>
-                      )}
-                      {cuttingGuide === 'dashed' && (
-                        <div className="absolute inset-0 border border-dashed border-slate-400/80 pointer-events-none" />
-                      )}
-                      {cuttingGuide === 'solid' && (
-                        <div className="absolute inset-0 border border-solid border-slate-300 pointer-events-none" />
-                      )}
-
-                      {/* Size Type Badge in Corner */}
-                      <span className="absolute top-0.5 left-0.5 bg-black/70 text-white text-[8px] font-mono px-1 rounded pointer-events-none opacity-80 group-hover:opacity-100">
-                        {isStamp ? (lang === 'en' ? 'Stamp' : 'স্ট্যাম্প') : (lang === 'en' ? 'Passport' : 'পাসপোর্ট')}
-                      </span>
-
-                      {/* Floating Interactive Toolbar for Selected Photo */}
-                      {isSelected && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute -top-9 left-1/2 -translate-x-1/2 glass-hud text-white rounded-xl px-1.5 py-1 flex items-center gap-1 z-50 text-[10px] whitespace-nowrap animate-in fade-in zoom-in-95 duration-100"
-                        >
-                          {/* Size toggle */}
-                          {onToggleItemSize && (
-                            <button
-                              type="button"
-                              onClick={() => onToggleItemSize(item.id, isStamp ? 'bd-passport' : 'bd-stamp')}
-                              className="px-1.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium transition cursor-pointer"
+                          {/* Group Boundary Highlight when Move All is active */}
+                          {moveMode === 'all' && pageItems.length > 1 && pageBounds && (
+                            <div
+                              onMouseDown={(e) => {
+                                if (pageItems.length > 0) {
+                                  handleMouseDownItem(e, pageItems[0]);
+                                }
+                              }}
+                              className={`absolute rounded-xs transition-all duration-75 cursor-grab ${
+                                isDraggingAll && isActivePage
+                                  ? 'border-2 border-dashed border-[#8B3DFF] bg-violet-500/10 cursor-grabbing z-30'
+                                  : 'border-2 border-dashed border-blue-400/80 hover:border-[#8B3DFF] hover:bg-violet-400/5 z-20'
+                              }`}
+                              style={{
+                                left: `${Math.max(0, pageBounds.x - 1.5) * mmToPx}px`,
+                                top: `${Math.max(0, pageBounds.y - 1.5) * mmToPx}px`,
+                                width: `${(pageBounds.width + 3) * mmToPx}px`,
+                                height: `${(pageBounds.height + 3) * mmToPx}px`,
+                              }}
                               title={
-                                isStamp
-                                  ? (lang === 'en' ? 'Change to Passport size (35 × 45 mm)' : 'পাসপোর্ট সাইজে পরিবর্তন (৩৫ × ৪৫ মিমি)')
-                                  : (lang === 'en' ? 'Change to Stamp size (20 × 25 mm)' : 'স্ট্যাম্প সাইজে পরিবর্তন (২০ × ২৫ মিমি)')
+                                lang === 'bn'
+                                  ? 'মাউস চেপে ধরে এই পেজের সব ছবি একসাথে সরান'
+                                  : 'Drag to move all photos on this page together'
                               }
                             >
-                              {isStamp ? (lang === 'en' ? '➡️ Passport' : '➡️ পাসপোর্ট') : (lang === 'en' ? '➡️ Stamp' : '➡️ স্ট্যাম্প')}
-                            </button>
-                          )}
-
-                          {/* Quick Nudge Buttons */}
-                          {onNudgeItem && (
-                            <div className="flex items-center gap-0.5 border-l border-slate-700 pl-1">
-                              <button
-                                type="button"
-                                onClick={() => onNudgeItem(item.id, -1, 0)}
-                                className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                                title={lang === 'en' ? 'Nudge Left (←)' : 'বামে সরান (←)'}
-                              >
-                                ◀
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onNudgeItem(item.id, 1, 0)}
-                                className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                                title={lang === 'en' ? 'Nudge Right (→)' : 'ডানে সরান (→)'}
-                              >
-                                ▶
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onNudgeItem(item.id, 0, -1)}
-                                className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                                title={lang === 'en' ? 'Nudge Up (↑)' : 'উপরে সরান (↑)'}
-                              >
-                                ▲
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onNudgeItem(item.id, 0, 1)}
-                                className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                                title={lang === 'en' ? 'Nudge Down (↓)' : 'নিচে সরান (↓)'}
-                              >
-                                ▼
-                              </button>
+                              <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-[#7D2AE8] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap select-none pointer-events-none">
+                                <Move className="w-3 h-3" />
+                                <span>
+                                  {lang === 'bn'
+                                    ? `সব ছবি একসাথে নড়বে (${pageItems.length}টি)`
+                                    : `Move All Together (${pageItems.length})`}
+                                </span>
+                              </div>
                             </div>
                           )}
 
-                          {/* Cycle Photo (if multiple photos available) */}
-                          {onCycleItemPhoto && (
-                            <button
-                              type="button"
-                              onClick={() => onCycleItemPhoto(item.id)}
-                              className="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                              title={lang === 'en' ? 'Switch photo (next person)' : 'ছবি পরিবর্তন করুন (পরবর্তী ব্যক্তি)'}
-                            >
-                              <RefreshCw className="w-3 h-3" />
-                            </button>
-                          )}
+                          {/* Rendered Draggable & Movable Photos on This Sheet */}
+                          {pageItems.map((item, idx) => {
+                            const isSelected = selectedItemId === item.id;
+                            const isMarked = markedItemIds.includes(item.id);
+                            const isDragging =
+                              draggingItemId === item.id || (isDraggingAll && isActivePage);
+                            const isStamp = item.width <= 25 || item.preset === 'bd-stamp';
 
-                          {/* Duplicate */}
-                          {onDuplicateItem && (
-                            <button
-                              type="button"
-                              onClick={() => onDuplicateItem(item.id)}
-                              className="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
-                              title={lang === 'en' ? 'Duplicate (Ctrl+D)' : 'কপি করুন (Ctrl+D)'}
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          )}
+                            return (
+                              <div
+                                key={item.id || `${item.photo.id}-${idx}`}
+                                onMouseDown={(e) => handleMouseDownItem(e, item)}
+                                onTouchStart={(e) => handleTouchStartItem(e, item)}
+                                onContextMenu={(e) =>
+                                  handlePassportContextMenu(e, item.id, pageIdx)
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectPassportPage?.(pageIdx);
+                                  if (e.shiftKey || e.ctrlKey || e.metaKey || moveMode === 'mark') {
+                                    toggleMarkPassportItem(item.id);
+                                    return;
+                                  }
+                                  onSelectItem?.(item.id);
+                                  onSelectPhoto(item.index % Math.max(1, passportItems.length));
+                                }}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  onEditPhoto(item.index % Math.max(1, passportItems.length));
+                                }}
+                                className={`absolute group select-none transition-shadow ${
+                                  isDraggingAll && isActivePage
+                                    ? 'cursor-grabbing shadow-xl ring-2 ring-[#8B3DFF] opacity-95 z-30'
+                                    : isDragging
+                                    ? 'cursor-grabbing shadow-2xl z-40 ring-2 ring-[#8B3DFF] opacity-95'
+                                    : isMarked
+                                    ? 'cursor-grab ring-2 ring-emerald-500 shadow-md z-30'
+                                    : moveMode === 'all'
+                                    ? 'cursor-grab hover:ring-2 hover:ring-[#8B3DFF] hover:shadow-md z-20'
+                                    : isSelected
+                                    ? 'cursor-grab ring-2 ring-[#8B3DFF] shadow-lg z-30'
+                                    : 'cursor-grab hover:ring-1 hover:ring-[#8B3DFF]/80 hover:shadow-xs z-10'
+                                }`}
+                                style={{
+                                  left: `${item.x * mmToPx}px`,
+                                  top: `${item.y * mmToPx}px`,
+                                  width: `${item.width * mmToPx}px`,
+                                  height: `${item.height * mmToPx}px`,
+                                }}
+                                title={
+                                  moveMode === 'all'
+                                    ? lang === 'bn'
+                                      ? 'মাউস দিয়ে টানুন, সব ছবি একসাথে পেপারের যেকোনো জায়গায় সরবে'
+                                      : 'Drag with mouse to move all photos together'
+                                    : lang === 'bn'
+                                    ? 'মাউস দিয়ে টেনে এই ছবিটি সরান'
+                                    : 'Drag to move this photo'
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleMarkPassportItem(item.id);
+                                  }}
+                                  className={`absolute top-0.5 right-0.5 w-4 h-4 rounded flex items-center justify-center transition z-30 cursor-pointer ${
+                                    isMarked
+                                      ? 'bg-emerald-600 text-white shadow-xs opacity-100'
+                                      : 'bg-black/60 text-white/90 opacity-0 group-hover:opacity-100 hover:bg-emerald-600'
+                                  }`}
+                                  title={lang === 'bn' ? 'মার্ক করুন (একসাথে মুভ)' : 'Mark to move together'}
+                                >
+                                  <Check className="w-2.5 h-2.5" />
+                                </button>
+                                <img
+                                  src={item.photo.processedSrc || item.photo.originalSrc}
+                                  alt="Photo"
+                                  className="w-full h-full object-cover pointer-events-none select-none block"
+                                />
 
-                          {/* Delete */}
-                          {onDeleteItem && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteItem(item.id)}
-                              className="p-1 hover:bg-red-600 rounded text-red-400 hover:text-white"
-                              title={lang === 'en' ? 'Delete (Delete)' : 'মুছুন (Delete)'}
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          )}
-                        </div>
+                                {bleedArea > 0 && (
+                                  <div
+                                    className="absolute border border-red-400/60 pointer-events-none"
+                                    style={{
+                                      inset: `-${bleedArea * mmToPx}px`,
+                                    }}
+                                  />
+                                )}
+
+                                {cuttingGuide === 'scissors' && (
+                                  <>
+                                    <div className="absolute inset-0 border border-dotted border-slate-400/80 pointer-events-none" />
+                                    <span className="absolute -top-2.5 -left-2 text-[8px] text-slate-500 font-sans pointer-events-none select-none">
+                                      ✂
+                                    </span>
+                                  </>
+                                )}
+                                {cuttingGuide === 'dashed' && (
+                                  <div className="absolute inset-0 border border-dashed border-slate-400/80 pointer-events-none" />
+                                )}
+                                {cuttingGuide === 'solid' && (
+                                  <div className="absolute inset-0 border border-solid border-slate-300 pointer-events-none" />
+                                )}
+
+                                <span className="absolute top-0.5 left-0.5 bg-black/70 text-white text-[8px] font-mono px-1 rounded pointer-events-none opacity-80 group-hover:opacity-100">
+                                  {isStamp
+                                    ? lang === 'en'
+                                      ? 'Stamp'
+                                      : 'স্ট্যাম্প'
+                                    : lang === 'en'
+                                    ? 'Passport'
+                                    : 'পাসপোর্ট'}
+                                </span>
+
+                                {isSelected && (
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute -top-9 left-1/2 -translate-x-1/2 glass-hud text-white rounded-xl px-1.5 py-1 flex items-center gap-1 z-50 text-[10px] whitespace-nowrap animate-in fade-in zoom-in-95 duration-100"
+                                  >
+                                    {onToggleItemSize && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onToggleItemSize(
+                                            item.id,
+                                            isStamp ? 'bd-passport' : 'bd-stamp'
+                                          )
+                                        }
+                                        className="px-1.5 py-0.5 rounded bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white font-medium transition cursor-pointer"
+                                        title={
+                                          isStamp
+                                            ? lang === 'en'
+                                              ? 'Change to Passport size (35 × 45 mm)'
+                                              : 'পাসপোর্ট সাইজে পরিবর্তন (৩৫ × ৪৫ মিমি)'
+                                            : lang === 'en'
+                                            ? 'Change to Stamp size (20 × 25 mm)'
+                                            : 'স্ট্যাম্প সাইজে পরিবর্তন (২০ × ২৫ মিমি)'
+                                        }
+                                      >
+                                        {isStamp
+                                          ? lang === 'en'
+                                            ? '➡️ Passport'
+                                            : '➡️ পাসপোর্ট'
+                                          : lang === 'en'
+                                          ? '➡️ Stamp'
+                                          : '➡️ স্ট্যাম্প'}
+                                      </button>
+                                    )}
+
+                                    {onNudgeItem && (
+                                      <div className="flex items-center gap-0.5 border-l border-slate-700 pl-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => onNudgeItem(item.id, -1, 0)}
+                                          className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                          title={lang === 'en' ? 'Nudge Left (←)' : 'বামে সরান (←)'}
+                                        >
+                                          ◀
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => onNudgeItem(item.id, 1, 0)}
+                                          className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                          title={lang === 'en' ? 'Nudge Right (→)' : 'ডানে সরান (→)'}
+                                        >
+                                          ▶
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => onNudgeItem(item.id, 0, -1)}
+                                          className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                          title={lang === 'en' ? 'Nudge Up (↑)' : 'উপরে সরান (↑)'}
+                                        >
+                                          ▲
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => onNudgeItem(item.id, 0, 1)}
+                                          className="p-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                          title={lang === 'en' ? 'Nudge Down (↓)' : 'নিচে সরান (↓)'}
+                                        >
+                                          ▼
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {onCycleItemPhoto && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onCycleItemPhoto(item.id)}
+                                        className="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                        title={
+                                          lang === 'en'
+                                            ? 'Switch photo (next person)'
+                                            : 'ছবি পরিবর্তন করুন (পরবর্তী ব্যক্তি)'
+                                        }
+                                      >
+                                        <RefreshCw className="w-3 h-3" />
+                                      </button>
+                                    )}
+
+                                    {onDuplicateItem && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onDuplicateItem(item.id)}
+                                        className="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white"
+                                        title={lang === 'en' ? 'Duplicate (Ctrl+D)' : 'কপি করুন (Ctrl+D)'}
+                                      >
+                                        <Copy className="w-3 h-3" />
+                                      </button>
+                                    )}
+
+                                    {onDeleteItem && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onDeleteItem(item.id)}
+                                        className="p-1 hover:bg-red-600 rounded text-red-400 hover:text-white"
+                                        title={lang === 'en' ? 'Delete (Delete)' : 'মুছুন (Delete)'}
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                                {isDragging && (
+                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-[#7D2AE8] text-white text-[9px] font-mono px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap z-50">
+                                    {item.x} × {item.y} {lang === 'en' ? 'mm' : 'মিমি'}
+                                  </div>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEditPhoto(item.index % Math.max(1, passportItems.length));
+                                  }}
+                                  className="absolute bottom-1 right-1 p-1 bg-black/75 hover:bg-[#7D2AE8] text-white rounded opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                                  title={lang === 'en' ? 'Edit Adjustments / Crop' : 'ছবি এডিট করুন'}
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </>
                       )}
-
-                      {/* Live Coordinates Pill while dragging */}
-                      {isDragging && (
-                        <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-mono px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap z-50">
-                          {item.x} × {item.y} {lang === 'en' ? 'mm' : 'মিমি'}
-                        </div>
-                      )}
-
-                      {/* Edit Badge in Bottom-Right */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditPhoto(item.index % passportItems.length);
-                        }}
-                        className="absolute bottom-1 right-1 p-1 bg-black/75 hover:bg-blue-600 text-white rounded opacity-0 group-hover:opacity-100 transition cursor-pointer"
-                        title={lang === 'en' ? 'Edit Adjustments / Crop' : 'ছবি এডিট করুন'}
-                      >
-                        <Edit3 className="w-3 h-3" />
-                      </button>
                     </div>
-                  );
-                })}
-              </>
-            )}
-          </>
-        )}
+                  </div>
+                </div>
+              );
+            })}
 
-          {/* ======================================================== */}
-          {/* 2. NID MODE CONTENT                                      */}
-          {/* ======================================================== */}
-          {mode === 'nid' && (
+            {/* Canva-Style "+ Add page" Button Below Last Passport Sheet */}
+            {onAddPassportPage && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddPassportPage();
+                }}
+                style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
+                className="py-2.5 px-4 rounded-xl bg-white/85 dark:bg-slate-900/85 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#7D2AE8] dark:hover:text-violet-300 shadow-xs flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add page'}</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-1.5">
+            {/* Single-Sheet Canva Header Strip (NID / Lamination / Single Doc / Photo Print) */}
+            <div
+              className="w-full flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 px-0.5"
+              style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold text-[#7D2AE8] dark:text-violet-300 shrink-0">
+                  {lang === 'bn' ? 'পেজ ১' : 'Page 1'}
+                </span>
+                <span className="text-slate-400">-</span>
+                <span className="truncate text-slate-600 dark:text-slate-300 font-medium tabular-nums">
+                  {paper.name} ({paperWidthMm}×{paperHeightMm}mm) ·{' '}
+                  {mode === 'nid'
+                    ? lang === 'bn'
+                      ? 'এনআইডি কার্ড'
+                      : 'NID Card'
+                    : mode === 'lamination'
+                    ? lang === 'bn'
+                      ? 'লেমিনেটিং আইডি'
+                      : 'Laminate ID'
+                    : mode === 'photoprint'
+                    ? lang === 'bn'
+                      ? 'ছবি প্রিন্ট'
+                      : 'Photo Print'
+                    : lang === 'bn'
+                    ? 'পেপার প্রিন্ট'
+                    : 'Paper Print'}
+                </span>
+              </div>
+            </div>
+
+            <div className="glass-stage transition ring-2 ring-[#8B3DFF]">
+              <div
+                className="relative bg-white transition-all duration-150 overflow-hidden"
+                style={{
+                  width: `${sheetWidthPx}px`,
+                  height: `${sheetHeightPx}px`,
+                  minWidth: `${sheetWidthPx}px`,
+                  minHeight: `${sheetHeightPx}px`,
+                  filter:
+                    colorProfile === 'bw'
+                      ? 'grayscale(100%)'
+                      : colorProfile === 'cmyk'
+                      ? 'saturate(0.85) contrast(1.05)'
+                      : 'none',
+                }}
+              >
+                {/* Printable Margin Guidelines (subtle dashed boundary) */}
+                <div
+                  className="absolute border border-dashed border-blue-400/25 pointer-events-none"
+                  style={{
+                    top: `${margins.top * mmToPx}px`,
+                    left: `${margins.left * mmToPx}px`,
+                    right: `${margins.right * mmToPx}px`,
+                    bottom: `${margins.bottom * mmToPx}px`,
+                  }}
+                />
+
+                {/* ======================================================== */}
+                {/* 2. NID MODE CONTENT                                      */}
+                {/* ======================================================== */}
+                {mode === 'nid' && (
             (() => {
               const cardWpx = (nid.cardWidth || 85.6) * mmToPx;
               const cardHpx = (nid.cardHeight || 53.98) * mmToPx;
@@ -3790,10 +4052,416 @@ export const PaperPreview: React.FC<Props> = ({
           )}
             </div>
           </div>
+          </div>
         )}
+        </div>
       </div>
 
-      {/* Custom Right-Click Copy/Paste & Sheet Context Menu in Passport Mode */}
+      {/* CANVA BOTTOM CANVAS CONTROL BAR (Shortcuts / Quick Export / Zoom Slider / Pages 1/N / Grid Overview) */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="hidden lg:flex items-center justify-between gap-3 h-10 px-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 text-xs text-slate-700 dark:text-slate-200"
+      >
+        {/* Left: Shortcuts, Scroll Zoom, & Quick Sheet Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              className="px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
+              <span>{lang === 'bn' ? 'শর্টকাট' : 'Shortcuts'}</span>
+            </button>
+          )}
+
+          {setZoom && (
+            <button
+              type="button"
+              onClick={() => setWheelZoomEnabled((v) => !v)}
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition ${
+                wheelZoomEnabled
+                  ? 'bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300'
+                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500'
+              }`}
+              title={
+                lang === 'en'
+                  ? 'Mouse wheel over page zooms In/Out'
+                  : 'পেজের ওপর মাউস স্ক্রল করলেই জুম ইন/আউট হবে'
+              }
+            >
+              <Mouse className="w-3.5 h-3.5" />
+              <span>{wheelZoomEnabled ? (lang === 'bn' ? 'স্ক্রল জুম' : 'Scroll Zoom') : (lang === 'bn' ? 'স্ক্রল বন্ধ' : 'Scroll Off')}</span>
+            </button>
+          )}
+
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+
+          {onDownloadImage && (
+            <>
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => onDownloadImage('jpeg')}
+                className="px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+              >
+                JPG
+              </button>
+              {mode === 'photoprint' && (
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => onDownloadImage('png')}
+                  className="px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  PNG
+                </button>
+              )}
+            </>
+          )}
+          {onDownloadPdf && (
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={onDownloadPdf}
+              className="px-2 py-1 rounded-md hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+            >
+              PDF
+            </button>
+          )}
+          {onExportJson && (
+            <button
+              type="button"
+              onClick={onExportJson}
+              className="px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+              title={lang === 'bn' ? 'ব্যাকআপ সেভ করুন (JSON)' : 'Save Project Backup (JSON)'}
+            >
+              <Save className="w-3 h-3 text-slate-500" />
+              <span>{lang === 'bn' ? 'সেভ' : 'Save'}</span>
+            </button>
+          )}
+          {onPrintAll && (
+            <button
+              type="button"
+              onClick={onPrintAll}
+              className="px-2.5 py-1 rounded-md bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Printer className="w-3 h-3" />
+              <span>{lang === 'bn' ? 'প্রিন্ট' : 'Print'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Right: Exact Canva Zoom Slider + Numeric % + Fit + Pages 1/N + Grid Overview */}
+        <div className="flex items-center gap-3 shrink-0">
+          {setZoom && (
+            <div className="flex items-center gap-2">
+              <input
+                type="range"
+                min="0.3"
+                max="2.2"
+                step="0.02"
+                value={zoom}
+                onChange={(e) => setZoom(() => Number(e.target.value))}
+                aria-label={lang === 'bn' ? 'ক্যানভাস জুম' : 'Canvas Zoom'}
+                className="w-28 h-1.5 canva-zoom-slider cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => setZoom(() => 1)}
+                className="text-xs font-semibold font-mono tabular-nums min-w-10 text-right hover:text-[#7D2AE8] cursor-pointer"
+                title={lang === 'bn' ? '১০০% জুমে রিসেট করুন' : 'Reset Zoom to 100%'}
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              {onFitZoom && (
+                <button
+                  type="button"
+                  onClick={onFitZoom}
+                  className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  title={t.zoomFit}
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+
+          <button
+            type="button"
+            onClick={() => setIsPageOverviewOpen((v) => !v)}
+            className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-2 cursor-pointer transition ${
+              isPageOverviewOpen
+                ? 'bg-violet-50 dark:bg-violet-950/50 text-[#7D2AE8] dark:text-violet-300'
+                : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+            title={lang === 'bn' ? 'পেজ ও শীট ওভারভিউ দেখুন' : 'Open Page & Sheet Overview'}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{lang === 'bn' ? 'পেজ' : 'Pages'}</span>
+            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {currentPageIndex} / {totalPagesCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsPageOverviewOpen((v) => !v)}
+            className={`p-1.5 rounded-md cursor-pointer transition ${
+              isPageOverviewOpen
+                ? 'bg-[#7D2AE8] text-white'
+                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+            title={lang === 'bn' ? 'গ্রিড ওভারভিউ (সব পেজ/ছবি)' : 'Grid Page Overview'}
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* CANVA PAGE & SHEET OVERVIEW MODAL OVERLAY */}
+      {isPageOverviewOpen && (
+        <div
+          onClick={() => setIsPageOverviewOpen(false)}
+          className="fixed inset-0 z-[140] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 studio-modal-backdrop"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-modal studio-modal-enter w-full max-w-4xl max-h-[84vh] rounded-2xl overflow-hidden flex flex-col text-slate-800 dark:text-slate-100"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <LayoutGrid className="w-4 h-4 text-[#7D2AE8]" />
+                  <span>{lang === 'bn' ? 'পেজ এবং শীট ওভারভিউ' : 'Page & Sheet Overview'}</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  {paper.name} ({paperWidthMm} × {paperHeightMm} mm) ·{' '}
+                  {mode === 'passport'
+                    ? countSummary()
+                    : mode === 'document' && documentSettings
+                    ? `${documentSettings.pages.length} ${lang === 'bn' ? 'টি পেজ' : 'pages'}`
+                    : mode === 'photoprint' && photoPrintGrid
+                    ? `${photoPrintGrid.totalSlots} ${lang === 'bn' ? 'টি স্লট' : 'slots'}`
+                    : mode.toUpperCase()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPageOverviewOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 bg-[#EBECF0]/60 dark:bg-slate-950/60">
+              {mode === 'passport' && (
+                <>
+                  {/* Sheet Page Cards (1..N) */}
+                  {Array.from({ length: totalPassportPages }, (_, pIdx) => {
+                    const pItems = passportItems.filter((item) => (item.pageIndex ?? 0) === pIdx);
+                    const isCurr = pIdx === activePassportPageIndex;
+                    return (
+                      <div
+                        key={`overview-passport-page-${pIdx}`}
+                        onClick={() => {
+                          onSelectPassportPage?.(pIdx);
+                          setIsPageOverviewOpen(false);
+                          window.setTimeout(() => {
+                            passportPageRefs.current[pIdx]?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'center',
+                            });
+                          }, 50);
+                        }}
+                        className={`rounded-xl border-2 bg-white dark:bg-slate-900 p-3 shadow-sm cursor-pointer flex flex-col justify-between gap-2 ${
+                          isCurr
+                            ? 'border-[#8B3DFF]'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF]/60'
+                        }`}
+                      >
+                        <div className="aspect-[3/4] rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 flex flex-wrap gap-1 content-start overflow-hidden">
+                          {pItems.length > 0 ? (
+                            pItems.slice(0, 12).map((item, i) => (
+                              <img
+                                key={item.id || i}
+                                src={item.photo.processedSrc || item.photo.originalSrc}
+                                alt=""
+                                className="w-7 h-9 object-cover rounded-xs border border-slate-200"
+                              />
+                            ))
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[11px] text-slate-400 text-center">
+                              {lang === 'bn' ? 'খালি পেপার' : 'Blank Sheet'}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">
+                            {lang === 'bn' ? `প্রিন্ট শীট (পেজ ${pIdx + 1})` : `Print Sheet (Page ${pIdx + 1})`}
+                          </div>
+                          <div className="text-[11px] text-[#7D2AE8] dark:text-violet-300 font-semibold">
+                            {countSummaryFor(pItems)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Add New Page Card */}
+                  {onAddPassportPage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddPassportPage();
+                        setIsPageOverviewOpen(false);
+                      }}
+                      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#8B3DFF] bg-white/70 dark:bg-slate-900/70 p-3 cursor-pointer flex flex-col items-center justify-center gap-2 min-h-[160px] text-slate-500 hover:text-[#7D2AE8] transition"
+                    >
+                      <Plus className="w-6 h-6" />
+                      <span className="text-xs font-bold">
+                        {lang === 'bn' ? 'নতুন পেইজ যোগ' : 'Add page'}
+                      </span>
+                    </button>
+                  )}
+
+                  {/* Uploaded Photo Cards */}
+                  {photos.map((p, idx) => (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        onSelectPhoto(idx);
+                        setIsPageOverviewOpen(false);
+                      }}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
+                    >
+                      <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
+                        <img
+                          src={p.processedSrc || p.originalSrc}
+                          alt={p.fileName || `Photo ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold truncate">
+                          {p.fileName || (lang === 'bn' ? `ছবি ${idx + 1}` : `Photo ${idx + 1}`)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsPageOverviewOpen(false);
+                            onEditPhoto(idx);
+                          }}
+                          className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-[#7D2AE8] cursor-pointer"
+                          title={lang === 'bn' ? 'এডিট' : 'Edit'}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+
+              {mode === 'document' && documentSettings?.pages.map((docPage, idx) => (
+                <div
+                  key={docPage.id}
+                  onClick={() => {
+                    onSelectDocumentPage?.(idx);
+                    setIsPageOverviewOpen(false);
+                  }}
+                  className={`rounded-xl border-2 bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2 ${
+                    idx === documentSettings.activePageIndex
+                      ? 'border-[#8B3DFF]'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF]/60'
+                  }`}
+                >
+                  <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
+                    <img
+                      src={docPage.processedSrc || docPage.originalSrc}
+                      alt={docPage.name}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="text-xs font-bold truncate">
+                    #{idx + 1} · {docPage.name}
+                  </div>
+                </div>
+              ))}
+
+              {mode === 'photoprint' && photoPrintGrid && photoPrintSettings && photoPrintGrid.slots.map((rect) => {
+                const slot = photoPrintSettings.slots[rect.index];
+                return (
+                  <div
+                    key={rect.index}
+                    onClick={() => {
+                      setIsPageOverviewOpen(false);
+                      onUploadPhotoPrintSlot?.(rect.index);
+                    }}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
+                  >
+                    <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                      {slot ? (
+                        <img src={slot.imageSrc} alt={slot.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-xs text-slate-400">#{rect.index + 1}</span>
+                      )}
+                    </div>
+                    <div className="text-xs font-bold truncate">
+                      {lang === 'bn' ? `স্লট #${rect.index + 1}` : `Slot #${rect.index + 1}`} · {rect.width}×{rect.height}mm
+                    </div>
+                  </div>
+                );
+              })}
+
+              {(mode === 'nid' || mode === 'lamination') && (
+                <>
+                  <div
+                    onClick={() => setIsPageOverviewOpen(false)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer space-y-2"
+                  >
+                    <div className="aspect-[16/10] rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
+                      {(mode === 'nid' ? nid.processedFrontImage || nid.frontImage : lamination?.processedFrontImage || lamination?.frontImage) ? (
+                        <img
+                          src={(mode === 'nid' ? nid.processedFrontImage || nid.frontImage : lamination?.processedFrontImage || lamination?.frontImage) || undefined}
+                          alt="Front"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-400">{lang === 'bn' ? 'ফ্রন্ট খালি' : 'Front Empty'}</span>
+                      )}
+                    </div>
+                    <div className="text-xs font-bold">{lang === 'bn' ? 'সামনের অংশ (Front)' : 'Front Side'}</div>
+                  </div>
+                  <div
+                    onClick={() => setIsPageOverviewOpen(false)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer space-y-2"
+                  >
+                    <div className="aspect-[16/10] rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
+                      {(mode === 'nid' ? nid.processedBackImage || nid.backImage : lamination?.processedBackImage || lamination?.backImage) ? (
+                        <img
+                          src={(mode === 'nid' ? nid.processedBackImage || nid.backImage : lamination?.processedBackImage || lamination?.backImage) || undefined}
+                          alt="Back"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-400">{lang === 'bn' ? 'ব্যাক খালি' : 'Back Empty'}</span>
+                      )}
+                    </div>
+                    <div className="text-xs font-bold">{lang === 'bn' ? 'পেছনের অংশ (Back)' : 'Back Side'}</div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Canva-Styled Right-Click Copy/Paste & Sheet Context Menu in Passport Mode */}
       {mode === 'passport' && sheetContextMenu && (() => {
         const targetItem = sheetContextMenu.itemId
           ? passportItems.find((p) => p.id === sheetContextMenu.itemId) || null
@@ -3807,10 +4475,10 @@ export const PaperPreview: React.FC<Props> = ({
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
-            className="fixed z-[130] min-w-[238px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl p-1.5 text-xs text-slate-800 dark:text-slate-100"
+            className="fixed z-[130] w-[268px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl py-1.5 px-1.5 text-xs text-slate-800 dark:text-slate-100"
             style={{
-              left: `${Math.max(8, Math.min(sheetContextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 252))}px`,
-              top: `${Math.max(8, Math.min(sheetContextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 310))}px`,
+              left: `${Math.max(8, Math.min(sheetContextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 280))}px`,
+              top: `${Math.max(8, Math.min(sheetContextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 360))}px`,
             }}
           >
             {targetItem && onCopyPassportPhoto && (
@@ -3823,44 +4491,14 @@ export const PaperPreview: React.FC<Props> = ({
                     targetItem.photo.fileName
                   );
                 }}
-                className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{lang === 'bn' ? 'এই ছবি কপি করুন' : 'Copy Photo'}</span>
+                <span className="flex items-center gap-2.5">
+                  <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+                <span className="text-[11px] font-mono text-slate-400">Ctrl+C</span>
               </button>
-            )}
-
-            {onPastePassportImage && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSheetContextMenu(null);
-                    onPastePassportImage('direct');
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSheetContextMenu(null);
-                    onPastePassportImage('auto-studio');
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-2 text-left font-medium cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ + ব্যাকগ্রাউন্ড)' : 'Paste via Auto Studio (Crop & BG)'}</span>
-                </button>
-              </>
             )}
 
             {!targetItem && passportItems.length > 0 && onCopyPassportPhoto && (
@@ -3870,32 +4508,103 @@ export const PaperPreview: React.FC<Props> = ({
                   setSheetContextMenu(null);
                   onCopyPassportPhoto();
                 }}
-                className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{lang === 'bn' ? 'চলমান ছবি কপি করুন' : 'Copy Active Photo'}</span>
+                <span className="flex items-center gap-2.5">
+                  <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'চলমান ছবি কপি করুন' : 'Copy'}</span>
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+                <span className="text-[11px] font-mono text-slate-400">Ctrl+C</span>
               </button>
             )}
 
-            {targetItem && (
+            {onPastePassportImage && (
               <>
-                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
-                {onDuplicateItem && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSheetContextMenu(null);
-                      onDuplicateItem(targetItem.id);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{lang === 'bn' ? 'আরও ১টি ডুপ্লিকেট কপি' : 'Duplicate Slot (+1)'}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
+                    setSheetContextMenu(null);
+                    onPastePassportImage('direct', targetP);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ClipboardPaste className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                    <span>{lang === 'bn' ? 'পেস্ট করুন (সরাসরি শীটে)' : 'Paste'}</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">Ctrl+V</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
+                    setSheetContextMenu(null);
+                    onPastePassportImage('auto-studio', targetP);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ+BG)' : 'Paste via Auto Studio'}</span>
+                </button>
+              </>
+            )}
+
+            {targetItem && onDuplicateItem && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onDuplicateItem(targetItem.id);
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <CopyPlus className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'ডুপ্লিকেট (+১ কপি)' : 'Duplicate copy'}</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">Ctrl+D</span>
+              </button>
+            )}
+
+            {!targetItem && onDuplicatePassportPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
+                  setSheetContextMenu(null);
+                  onDuplicatePassportPage(targetP);
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <CopyPlus className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'পেইজ ডুপ্লিকেট করুন' : 'Duplicate page'}</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">Ctrl+D</span>
+              </button>
+            )}
+
+            {onAddPassportPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onAddPassportPage();
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <FilePlus2 className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                  <span>{lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add page'}</span>
+                </span>
+              </button>
+            )}
+
+            <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+
+            {targetItem ? (
+              <>
                 {onToggleItemSize && (
                   <button
                     type="button"
@@ -3903,9 +4612,9 @@ export const PaperPreview: React.FC<Props> = ({
                       setSheetContextMenu(null);
                       onToggleItemSize(targetItem.id, isTargetStamp ? 'bd-passport' : 'bd-stamp');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                    <ArrowLeftRight className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                     <span>
                       {isTargetStamp
                         ? lang === 'bn'
@@ -3923,82 +4632,149 @@ export const PaperPreview: React.FC<Props> = ({
                     setSheetContextMenu(null);
                     onEditPhoto(targetItem.index % Math.max(1, passportItems.length));
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                  <Edit3 className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                   <span>{lang === 'bn' ? 'ছবি এডিট করুন' : 'Edit Photo'}</span>
                 </button>
-                {onDeleteItem && (
+                {onCropPhoto && (
                   <button
                     type="button"
                     onClick={() => {
                       setSheetContextMenu(null);
-                      onDeleteItem(targetItem.id);
+                      onCropPhoto(targetItem.index % Math.max(1, photos.length || passportItems.length));
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 text-left font-medium cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'এই কপি মুছে ফেলুন' : 'Delete Copy'}</span>
+                    <Scissors className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                    <span>{lang === 'bn' ? 'ক্রপ ও সোজা করুন' : 'Crop & Straighten'}</span>
                   </button>
                 )}
               </>
-            )}
-
-            {!targetItem && (
+            ) : (
               <>
-                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
                 {onUploadPassportTrigger && (
                   <button
                     type="button"
                     onClick={() => {
+                      const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
                       setSheetContextMenu(null);
+                      onSelectPassportPage?.(targetP);
                       onUploadPassportTrigger();
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                    <span>{lang === 'bn' ? 'ডিভাইস থেকে ছবি আপলোড' : 'Upload Photo(s)...'}</span>
+                    <Upload className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                    <span>{lang === 'bn' ? 'ছবি আপলোড করুন...' : 'Upload Photo(s)...'}</span>
                   </button>
                 )}
                 {passportItems.length > 0 && onAddPassportCopy && (
                   <button
                     type="button"
                     onClick={() => {
+                      const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
                       setSheetContextMenu(null);
-                      onAddPassportCopy();
+                      onAddPassportCopy(undefined, targetP);
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{lang === 'bn' ? '+ ১টি পাসপোর্ট কপি যোগ' : '+ Add Passport Copy'}</span>
+                    <Plus className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                    <span>{lang === 'bn' ? '+ ১টি পাসপোর্ট কপি যোগ' : 'Add Passport Copy (+1)'}</span>
                   </button>
                 )}
                 {passportItems.length > 0 && onAddStampCopy && (
                   <button
                     type="button"
                     onClick={() => {
+                      const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
                       setSheetContextMenu(null);
-                      onAddStampCopy();
+                      onAddStampCopy(undefined, targetP);
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{lang === 'bn' ? '+ ১টি স্ট্যাম্প কপি যোগ' : '+ Add Stamp Copy'}</span>
+                    <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>{lang === 'bn' ? '+ ১টি স্ট্যাম্প কপি যোগ' : 'Add Stamp Copy (+1)'}</span>
                   </button>
                 )}
-                {passportItems.length > 0 && onAutoAlignGrid && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSheetContextMenu(null);
-                      onAutoAlignGrid();
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Align Grid'}</span>
-                  </button>
-                )}
+              </>
+            )}
+
+            <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setSheetContextMenu(null);
+                setIsSheetLocked((v) => !v);
+              }}
+              className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
+            >
+              {isSheetLocked ? (
+                <Unlock className="w-4 h-4 text-amber-600" />
+              ) : (
+                <Lock className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+              )}
+              <span>
+                {isSheetLocked
+                  ? lang === 'bn'
+                    ? 'শীট আনলক করুন'
+                    : 'Unlock sheet'
+                  : lang === 'bn'
+                  ? 'শীট লক করুন'
+                  : 'Lock sheet'}
+              </span>
+            </button>
+
+            {onCycleCuttingGuide && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onCycleCuttingGuide();
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Eye className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <span>{lang === 'bn' ? 'কাটিং গাইডলাইন' : 'Guides'}</span>
+                </span>
+                <span className="text-[11px] font-semibold text-[#7D2AE8] dark:text-violet-300">
+                  {cuttingGuideLabel}
+                </span>
+              </button>
+            )}
+
+            {passportItems.length > 0 && onAutoAlignGrid && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetContextMenu(null);
+                  onAutoAlignGrid();
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Align Grid'}</span>
+              </button>
+            )}
+
+            {targetItem && onDeleteItem && (
+              <>
+                <div className="my-1 border-t border-slate-200 dark:border-slate-700/80" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetContextMenu(null);
+                    onDeleteItem(targetItem.id);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Trash2 className="w-4 h-4" />
+                    <span>{lang === 'bn' ? 'মুছে ফেলুন' : 'Delete'}</span>
+                  </span>
+                  <span className="text-[11px] font-mono opacity-75">Del</span>
+                </button>
               </>
             )}
           </div>

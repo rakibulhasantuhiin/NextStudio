@@ -29,7 +29,15 @@ export interface RenderSheetOptions {
   dpi: PrintQuality;
   // Passport items
   photos?: StudioPhotoItem[];
-  itemPositions?: { x: number; y: number; width: number; height: number; photo: StudioPhotoItem }[];
+  itemPositions?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    photo: StudioPhotoItem;
+    pageIndex?: number;
+  }[];
+  passportPageCount?: number;
   // NID items
   nid?: NIDCardSettings;
   // Lamination Side-by-Side ID Card items
@@ -544,6 +552,28 @@ export async function exportToPdf(options: RenderSheetOptions, filename: string)
     }
     pdf.save(filename);
     return;
+  }
+
+  if (options.mode === 'passport') {
+    const allItems = options.itemPositions || [];
+    const maxPageIdx = allItems.reduce((max, item) => Math.max(max, item.pageIndex ?? 0), 0);
+    const totalPages = Math.max(1, options.passportPageCount || 1, maxPageIdx + 1);
+    if (totalPages > 1) {
+      for (let i = 0; i < totalPages; i++) {
+        if (i > 0) {
+          pdf.addPage([sheetWidthMm, sheetHeightMm], isLandscape ? 'landscape' : 'portrait');
+        }
+        const pageItems = allItems.filter((item) => (item.pageIndex ?? 0) === i);
+        const pageCanvas = await generateHighResSheetCanvas({
+          ...options,
+          itemPositions: pageItems,
+        });
+        const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
+        pdf.addImage(imgData, 'JPEG', 0, 0, sheetWidthMm, sheetHeightMm, undefined, 'FAST');
+      }
+      pdf.save(filename);
+      return;
+    }
   }
 
   const canvas = await generateHighResSheetCanvas(options);

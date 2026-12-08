@@ -154,6 +154,7 @@ export interface PlacedSheetItem {
   height: number; // mm
   preset: PhotoPresetType;
   customPositioned?: boolean;
+  pageIndex?: number; // 0-based page index for multi-page sheets
 }
 
 export interface NIDCardSettings {

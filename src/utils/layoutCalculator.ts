@@ -21,6 +21,7 @@ export interface CalculatedItem {
   index: number;
   preset?: PhotoPresetType;
   customPositioned?: boolean;
+  pageIndex?: number;
 }
 
 /**
@@ -453,6 +454,7 @@ export function addPhotoToSheet(options: {
     height,
     preset,
     customPositioned: true,
+    pageIndex: existingItems[0]?.pageIndex ?? 0,
   };
 
   return [...existingItems, newItem];
@@ -476,56 +478,70 @@ export function autoAlignPlacedItems(
   const maxContentRight = paperWidth - minSafeMargin;
   const printableWidth = Math.max(10, paperWidth - margins.left - margins.right);
 
-  let currentY = margins.top;
-  let currentX = margins.left;
-  let rowMaxHeight = 0;
-
-  type PackedRowItem = {
-    item: PlacedSheetItem;
-    x: number;
-    y: number;
-  };
-  const rows: PackedRowItem[][] = [];
-  let currentRow: PackedRowItem[] = [];
-
+  // Group by pageIndex so multi-page sheets align each page independently
+  const pageGroups = new Map<number, PlacedSheetItem[]>();
   for (const item of items) {
-    if (currentX + item.width > maxContentRight && currentRow.length > 0) {
-      rows.push(currentRow);
-      currentRow = [];
-      currentY += rowMaxHeight + margins.rowGap;
-      currentX = margins.left;
-      rowMaxHeight = 0;
-    }
-
-    currentRow.push({ item, x: currentX, y: currentY });
-    currentX += item.width + margins.colGap;
-    if (item.height > rowMaxHeight) {
-      rowMaxHeight = item.height;
-    }
-  }
-  if (currentRow.length > 0) {
-    rows.push(currentRow);
+    const pIdx = item.pageIndex ?? 0;
+    const list = pageGroups.get(pIdx) || [];
+    list.push(item);
+    pageGroups.set(pIdx, list);
   }
 
-  // Symmetrically center each packed row inside printable bounds so there is no lopsided right gap
   const aligned: PlacedSheetItem[] = [];
-  for (const row of rows) {
-    const rowMinX = row[0].x;
-    const last = row[row.length - 1];
-    const rowWidth = last.x + last.item.width - rowMinX;
-    const targetStartX =
-      rowWidth <= printableWidth
-        ? margins.left + (printableWidth - rowWidth) / 2
-        : Math.max(minSafeMargin, (paperWidth - rowWidth) / 2);
-    const shiftX = targetStartX - rowMinX;
+  const sortedPageIndices = Array.from(pageGroups.keys()).sort((a, b) => a - b);
 
-    for (const entry of row) {
-      aligned.push({
-        ...entry.item,
-        x: Math.round((entry.x + shiftX) * 10) / 10,
-        y: Math.round(entry.y * 10) / 10,
-        customPositioned: false,
-      });
+  for (const pIdx of sortedPageIndices) {
+    const pageItems = pageGroups.get(pIdx) || [];
+    let currentY = margins.top;
+    let currentX = margins.left;
+    let rowMaxHeight = 0;
+
+    type PackedRowItem = {
+      item: PlacedSheetItem;
+      x: number;
+      y: number;
+    };
+    const rows: PackedRowItem[][] = [];
+    let currentRow: PackedRowItem[] = [];
+
+    for (const item of pageItems) {
+      if (currentX + item.width > maxContentRight && currentRow.length > 0) {
+        rows.push(currentRow);
+        currentRow = [];
+        currentY += rowMaxHeight + margins.rowGap;
+        currentX = margins.left;
+        rowMaxHeight = 0;
+      }
+
+      currentRow.push({ item, x: currentX, y: currentY });
+      currentX += item.width + margins.colGap;
+      if (item.height > rowMaxHeight) {
+        rowMaxHeight = item.height;
+      }
+    }
+    if (currentRow.length > 0) {
+      rows.push(currentRow);
+    }
+
+    for (const row of rows) {
+      const rowMinX = row[0].x;
+      const last = row[row.length - 1];
+      const rowWidth = last.x + last.item.width - rowMinX;
+      const targetStartX =
+        rowWidth <= printableWidth
+          ? margins.left + (printableWidth - rowWidth) / 2
+          : Math.max(minSafeMargin, (paperWidth - rowWidth) / 2);
+      const shiftX = targetStartX - rowMinX;
+
+      for (const entry of row) {
+        aligned.push({
+          ...entry.item,
+          x: Math.round((entry.x + shiftX) * 10) / 10,
+          y: Math.round(entry.y * 10) / 10,
+          customPositioned: false,
+          pageIndex: entry.item.pageIndex ?? pIdx,
+        });
+      }
     }
   }
 
@@ -582,6 +598,7 @@ export function calculatePhotoPositions(options: {
         index,
         preset: item.preset,
         customPositioned: item.customPositioned,
+        pageIndex: item.pageIndex ?? 0,
       };
     });
   }
@@ -613,6 +630,7 @@ export function calculatePhotoPositions(options: {
       index,
       preset: item.preset,
       customPositioned: item.customPositioned,
+      pageIndex: item.pageIndex ?? 0,
     };
   });
 }

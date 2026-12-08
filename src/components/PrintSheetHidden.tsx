@@ -32,6 +32,7 @@ interface Props {
   bleedArea: number;
   colorProfile: 'srgb' | 'cmyk' | 'bw';
   passportItems: CalculatedItem[];
+  passportPageCount?: number;
   nid: NIDCardSettings;
   lamination?: LaminationCardSettings;
   documentSettings?: DocumentPrintSettings;
@@ -49,6 +50,7 @@ export const PrintSheetHidden: React.FC<Props> = ({
   bleedArea,
   colorProfile,
   passportItems,
+  passportPageCount = 1,
   nid,
   lamination,
   documentSettings,
@@ -84,40 +86,28 @@ export const PrintSheetHidden: React.FC<Props> = ({
       : paper.height;
   const docPages = mode === 'document' ? documentSettings?.pages || [] : [];
   const isMultiDoc = mode === 'document' && docPages.length > 0;
-  const isFlowPrint = isMultiDoc || mode === 'cv' || mode === 'readydocs';
+  const maxPassportPageIdx = passportItems.reduce(
+    (max, item) => Math.max(max, item.pageIndex ?? 0),
+    0
+  );
+  const totalPassportPages = Math.max(1, passportPageCount || 1, maxPassportPageIdx + 1);
+  const isMultiPassport = mode === 'passport' && totalPassportPages > 1;
+  const isFlowPrint = isMultiDoc || isMultiPassport || mode === 'cv' || mode === 'readydocs';
 
-  return (
+  const renderPassportItem = (item: CalculatedItem, idx: number) => (
     <div
-      id="print-sheet-root"
-      className="print-only-container hidden print:block"
+      key={item.id || idx}
       style={{
-        width: `${paperWidthMm}mm`,
-        height: isFlowPrint ? 'auto' : `${Math.max(10, paperHeightMm - 0.3)}mm`,
-        position: 'relative',
-        backgroundColor: '#ffffff',
-        background: '#ffffff',
+        position: 'absolute',
+        left: `${item.x}mm`,
+        top: `${item.y}mm`,
+        width: `${item.width}mm`,
+        height: `${item.height}mm`,
+        boxSizing: 'border-box',
         boxShadow: 'none',
         border: 'none',
-        outline: 'none',
-        overflow: isFlowPrint ? 'visible' : 'hidden',
       }}
     >
-      {/* 1. Passport Mode Items */}
-      {mode === 'passport' &&
-        passportItems.map((item, idx) => (
-          <div
-            key={idx}
-            style={{
-              position: 'absolute',
-              left: `${item.x}mm`,
-              top: `${item.y}mm`,
-              width: `${item.width}mm`,
-              height: `${item.height}mm`,
-              boxSizing: 'border-box',
-              boxShadow: 'none',
-              border: 'none',
-            }}
-          >
             <img
               src={item.photo.processedSrc || item.photo.originalSrc}
               alt=""
@@ -275,10 +265,55 @@ export const PrintSheetHidden: React.FC<Props> = ({
                     background: '#64748b',
                   }}
                 />
-              </>
-            )}
-          </div>
-        ))}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      id="print-sheet-root"
+      className="print-only-container hidden print:block"
+      style={{
+        width: `${paperWidthMm}mm`,
+        height: isFlowPrint ? 'auto' : `${Math.max(10, paperHeightMm - 0.3)}mm`,
+        position: 'relative',
+        backgroundColor: '#ffffff',
+        background: '#ffffff',
+        boxShadow: 'none',
+        border: 'none',
+        outline: 'none',
+        overflow: isFlowPrint ? 'visible' : 'hidden',
+      }}
+    >
+      {/* 1. Passport Mode Items (Single or Multi-Page) */}
+      {mode === 'passport' &&
+        (isMultiPassport
+          ? Array.from({ length: totalPassportPages }, (_, pIdx) => {
+              const pageItems = passportItems.filter((item) => (item.pageIndex ?? 0) === pIdx);
+              return (
+                <div
+                  key={`passport-print-page-${pIdx}`}
+                  className="print-page"
+                  style={{
+                    width: `${paperWidthMm}mm`,
+                    height: `${Math.max(10, paperHeightMm - 0.3)}mm`,
+                    position: 'relative',
+                    backgroundColor: '#ffffff',
+                    background: '#ffffff',
+                    boxShadow: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    overflow: 'hidden',
+                    pageBreakAfter: pIdx < totalPassportPages - 1 ? 'always' : 'auto',
+                    breakAfter: pIdx < totalPassportPages - 1 ? 'page' : 'auto',
+                  }}
+                >
+                  {pageItems.map((item, idx) => renderPassportItem(item, idx))}
+                </div>
+              );
+            })
+          : passportItems.map((item, idx) => renderPassportItem(item, idx)))}
 
       {/* 2. NID Mode Items */}
       {mode === 'nid' &&

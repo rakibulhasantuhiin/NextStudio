@@ -125,6 +125,8 @@ interface Props {
   onNudgeItem?: (id: string, deltaX: number, deltaY: number) => void;
   onDuplicateItem?: (id: string) => void;
   onDeleteItem?: (id: string) => void;
+  controlledTab?: 'photos' | 'layout' | 'paper';
+  onControlledTabChange?: (tab: 'photos' | 'layout' | 'paper') => void;
 }
 
 type PassportTab = 'photos' | 'layout' | 'paper';
@@ -208,8 +210,15 @@ export const PassportControls: React.FC<Props> = ({
   onNudgeItem,
   onDuplicateItem,
   onDeleteItem,
+  controlledTab,
+  onControlledTabChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<PassportTab>('photos');
+  const [internalTab, setInternalTab] = useState<PassportTab>('photos');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: PassportTab) => {
+    setInternalTab(tab);
+    onControlledTabChange?.(tab);
+  };
   const [showServiceSwitcher, setShowServiceSwitcher] = useState<boolean>(false);
   const [pendingBoyFile, setPendingBoyFile] = useState<File | null>(null);
   const [pendingGirlFile, setPendingGirlFile] = useState<File | null>(null);

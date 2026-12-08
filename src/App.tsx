@@ -6,12 +6,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  CreditCard,
   Edit3,
   FileDown,
-  ImageDown,
+  Files,
+  FileText,
+  Image as ImageIcon,
+  Layers,
   LayoutGrid,
   Printer,
-  Save,
+  ScrollText,
   SlidersHorizontal,
 } from 'lucide-react';
 import { CvControls } from './components/CvStudio/CvControls';
@@ -304,6 +312,8 @@ export default function App() {
   // Placed items on the paper sheet (enables drag-and-drop, nudging, mixed passport & stamp sizes)
   const [placedItems, setPlacedItems] = useState<PlacedSheetItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [passportPageCount, setPassportPageCount] = useState<number>(1);
+  const [activePassportPageIndex, setActivePassportPageIndex] = useState<number>(0);
 
   // NID State - Starts completely empty (no dummy cards)
   const [nid, setNid] = useState<NIDCardSettings>({
@@ -429,6 +439,13 @@ export default function App() {
         }
         if (saved.placedItems && saved.placedItems.length > 0) {
           setPlacedItems(saved.placedItems);
+          const maxSavedPage = saved.placedItems.reduce(
+            (max, item) => Math.max(max, item.pageIndex ?? 0),
+            0
+          );
+          if (maxSavedPage > 0) {
+            setPassportPageCount(maxSavedPage + 1);
+          }
         }
         if (saved.selectedItemId) {
           setSelectedItemId(saved.selectedItemId);
@@ -1248,8 +1265,15 @@ export default function App() {
     const rawItems: PlacedSheetItem[] = [];
     const stampW = 20;
     const stampH = 25;
+    const photoPageMap = new Map<string, number>();
+    for (const item of placedItems) {
+      if (!photoPageMap.has(item.photoId)) {
+        photoPageMap.set(item.photoId, item.pageIndex ?? 0);
+      }
+    }
 
     for (const p of targetPhotos) {
+      const targetPage = photoPageMap.get(p.id) ?? 0;
       const alloc = allocationsMap[p.id] || {
         sizeMode: targetPreset === 'bd-stamp' ? 'stamp' : 'passport',
         passportCount: targetPreset === 'bd-stamp' ? 0 : 4,
@@ -1267,6 +1291,7 @@ export default function App() {
           width: passW,
           height: passH,
           preset: passPreset,
+          pageIndex: targetPage,
         });
       }
       for (let i = 0; i < stampCount; i++) {
@@ -1278,6 +1303,7 @@ export default function App() {
           width: stampW,
           height: stampH,
           preset: 'bd-stamp',
+          pageIndex: targetPage,
         });
       }
     }
@@ -1478,13 +1504,14 @@ export default function App() {
 
   const handlePastePassportImages = async (
     target: 'direct' | 'auto-studio' = 'direct',
-    explicitFiles?: File[]
+    explicitFiles?: File[],
+    targetPageIndex?: number
   ) => {
     const routeFiles = async (filesToLoad: File[]) => {
       if (target === 'auto-studio') {
         await handleSmartUploadFiles(filesToLoad);
       } else {
-        await handleDirectUploadFiles(filesToLoad);
+        await handleDirectUploadFiles(filesToLoad, targetPageIndex);
       }
       showClipboardNotice(
         'success',
@@ -1568,10 +1595,11 @@ export default function App() {
   const handlePastePassportImagesRef = useRef(handlePastePassportImages);
   handlePastePassportImagesRef.current = handlePastePassportImages;
 
-  // Direct Upload -> No editing, no crop modal, no BG removal; place directly on Print Sheet
-  const handleDirectUploadFiles = async (files: File[]) => {
+  // Direct Upload -> No editing, no crop modal, no BG removal; place directly on Print Sheet (supports targetPageIndex)
+  const handleDirectUploadFiles = async (files: File[], targetPageIndex?: number) => {
     if (!files || files.length === 0) return;
 
+    const targetPage = Math.max(0, targetPageIndex ?? activePassportPageIndex);
     setAiError(null);
     setIsUploading(true);
 
@@ -1611,7 +1639,82 @@ export default function App() {
         setActivePhotoIndex(photos.length);
         setPassportStageView('sheet');
         setMobileTab('preview');
-        syncPlacedItemsFromAllocations(nextPhotos, nextAllocs, targetPreset);
+        setActivePassportPageIndex(targetPage);
+        if (targetPage >= passportPageCount) {
+          setPassportPageCount(targetPage + 1);
+        }
+
+        const passW =
+          targetPreset === 'bd-stamp'
+            ? 35
+            : targetPreset === 'custom'
+            ? customPhotoWidth
+            : PHOTO_PRESETS[targetPreset]?.width || 35;
+        const passH =
+          targetPreset === 'bd-stamp'
+            ? 45
+            : targetPreset === 'custom'
+            ? customPhotoHeight
+            : PHOTO_PRESETS[targetPreset]?.height || 45;
+        const passPreset: PhotoPresetType = targetPreset === 'bd-stamp' ? 'bd-passport' : targetPreset;
+
+        const baseExisting: PlacedSheetItem[] =
+          placedItems.length > 0
+            ? placedItems
+            : passportItems.map((p) => ({
+                id: p.id,
+                photoId: p.photoId,
+                x: p.x,
+                y: p.y,
+                width: p.width,
+                height: p.height,
+                preset: p.preset || targetPreset,
+                customPositioned: p.customPositioned,
+                pageIndex: p.pageIndex ?? 0,
+              }));
+
+        const otherPagesItems = baseExisting.filter((i) => (i.pageIndex ?? 0) !== targetPage);
+        const samePageItems = baseExisting.filter((i) => (i.pageIndex ?? 0) === targetPage);
+        const newPageItems: PlacedSheetItem[] = [];
+
+        for (const p of newlyCreated) {
+          const alloc = nextAllocs[p.id];
+          const passCount = alloc.sizeMode === 'stamp' ? 0 : Math.max(0, alloc.passportCount);
+          const stampCount = alloc.sizeMode === 'passport' ? 0 : Math.max(0, alloc.stampCount);
+
+          for (let i = 0; i < passCount; i++) {
+            newPageItems.push({
+              id: `placed-p-${p.id}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+              photoId: p.id,
+              x: 0,
+              y: 0,
+              width: passW,
+              height: passH,
+              preset: passPreset,
+              pageIndex: targetPage,
+            });
+          }
+          for (let i = 0; i < stampCount; i++) {
+            newPageItems.push({
+              id: `placed-s-${p.id}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+              photoId: p.id,
+              x: 0,
+              y: 0,
+              width: 20,
+              height: 25,
+              preset: 'bd-stamp',
+              pageIndex: targetPage,
+            });
+          }
+        }
+
+        const alignedTargetPage = autoAlignPlacedItems(
+          [...samePageItems, ...newPageItems],
+          currentPaper,
+          orientation,
+          margins
+        );
+        setPlacedItems([...otherPagesItems, ...alignedTargetPage]);
       }
     } catch (err) {
       setAiError(
@@ -2246,7 +2349,7 @@ export default function App() {
   // Direct Upload Fallback (for PaperPreview empty sheet click-to-upload)
   const handleUploadPhotos = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    await handleDirectUploadFiles(Array.from(files));
+    await handleDirectUploadFiles(Array.from(files), activePassportPageIndex);
   };
 
   // Remove photo from studio & sheet
@@ -2314,8 +2417,15 @@ export default function App() {
     if (!useLayoutChanged && Object.keys(photoAllocations).length > 0) {
       const nextAllocs: Record<string, PhotoCopyAllocation> = { ...photoAllocations };
       const rawItems: PlacedSheetItem[] = [];
+      const photoPageMap = new Map<string, number>();
+      for (const item of placedItems) {
+        if (!photoPageMap.has(item.photoId)) {
+          photoPageMap.set(item.photoId, item.pageIndex ?? 0);
+        }
+      }
 
       for (const p of photos) {
+        const targetPage = photoPageMap.get(p.id) ?? 0;
         let alloc = nextAllocs[p.id];
         if (!alloc) continue;
 
@@ -2350,6 +2460,7 @@ export default function App() {
             width: passW,
             height: passH,
             preset: passPreset,
+            pageIndex: targetPage,
           });
         }
         for (let i = 0; i < sCount; i++) {
@@ -2361,6 +2472,7 @@ export default function App() {
             width: 20,
             height: 25,
             preset: 'bd-stamp',
+            pageIndex: targetPage,
           });
         }
       }
@@ -2542,6 +2654,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       return base.map((item) =>
         item.id === id ? { ...item, x: newX, y: newY, customPositioned: true } : item
@@ -2562,6 +2675,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       return base.map((item) => {
         const u = updateMap.get(item.id);
@@ -2582,6 +2696,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       const isLandscape = orientation === 'landscape';
       const paperWidthMm = isLandscape ? currentPaper.height : currentPaper.width;
@@ -2608,6 +2723,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       const isLandscape = orientation === 'landscape';
       const paperWidthMm = isLandscape ? currentPaper.height : currentPaper.width;
@@ -2646,6 +2762,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       const newWidth = targetPreset === 'bd-stamp' ? 20 : 35;
       const newHeight = targetPreset === 'bd-stamp' ? 25 : 45;
@@ -2675,6 +2792,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       const target = base.find((i) => i.id === id);
       if (!target) return base;
@@ -2684,6 +2802,7 @@ export default function App() {
         x: Math.round((target.x + 5) * 10) / 10,
         y: Math.round((target.y + 5) * 10) / 10,
         customPositioned: true,
+        pageIndex: target.pageIndex ?? 0,
       };
       setSelectedItemId(newItem.id);
       return [...base, newItem];
@@ -2696,10 +2815,11 @@ export default function App() {
     if (selectedItemId === id) setSelectedItemId(null);
   };
 
-  // Add 1 Stamp copy (20x25 mm) to the sheet
-  const handleAddStampCopy = (photoId?: string) => {
+  // Add 1 Stamp copy (20x25 mm) to the sheet (supports targetPageIndex)
+  const handleAddStampCopy = (photoId?: string, targetPageIndex?: number) => {
     if (photos.length === 0) return;
     const targetPhotoId = photoId || photos[activePhotoIndex]?.id || photos[0]?.id;
+    const usePageIdx = targetPageIndex ?? activePassportPageIndex;
     setPlacedItems((prev) => {
       const base = prev.length > 0 ? prev : passportItems.map((p) => ({
         id: p.id,
@@ -2710,9 +2830,12 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
-      const updated = addPhotoToSheet({
-        existingItems: base,
+      const samePageItems = base.filter((i) => (i.pageIndex ?? 0) === usePageIdx);
+      const otherPageItems = base.filter((i) => (i.pageIndex ?? 0) !== usePageIdx);
+      const updatedPage = addPhotoToSheet({
+        existingItems: samePageItems,
         photoId: targetPhotoId,
         preset: 'bd-stamp',
         paper: currentPaper,
@@ -2721,16 +2844,20 @@ export default function App() {
         customWidth: 20,
         customHeight: 25,
       });
-      const last = updated[updated.length - 1];
-      if (last) setSelectedItemId(last.id);
-      return updated;
+      const last = updatedPage[updatedPage.length - 1];
+      if (last) {
+        last.pageIndex = usePageIdx;
+        setSelectedItemId(last.id);
+      }
+      return [...otherPageItems, ...updatedPage];
     });
   };
 
-  // Add 1 Passport copy (35x45 mm) to the sheet
-  const handleAddPassportCopy = (photoId?: string) => {
+  // Add 1 Passport copy (35x45 mm) to the sheet (supports targetPageIndex)
+  const handleAddPassportCopy = (photoId?: string, targetPageIndex?: number) => {
     if (photos.length === 0) return;
     const targetPhotoId = photoId || photos[activePhotoIndex]?.id || photos[0]?.id;
+    const usePageIdx = targetPageIndex ?? activePassportPageIndex;
     setPlacedItems((prev) => {
       const base = prev.length > 0 ? prev : passportItems.map((p) => ({
         id: p.id,
@@ -2741,9 +2868,12 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
-      const updated = addPhotoToSheet({
-        existingItems: base,
+      const samePageItems = base.filter((i) => (i.pageIndex ?? 0) === usePageIdx);
+      const otherPageItems = base.filter((i) => (i.pageIndex ?? 0) !== usePageIdx);
+      const updatedPage = addPhotoToSheet({
+        existingItems: samePageItems,
         photoId: targetPhotoId,
         preset: 'bd-passport',
         paper: currentPaper,
@@ -2752,13 +2882,16 @@ export default function App() {
         customWidth: effectivePhotoWidth,
         customHeight: effectivePhotoHeight,
       });
-      const last = updated[updated.length - 1];
-      if (last) setSelectedItemId(last.id);
-      return updated;
+      const last = updatedPage[updatedPage.length - 1];
+      if (last) {
+        last.pageIndex = usePageIdx;
+        setSelectedItemId(last.id);
+      }
+      return [...otherPageItems, ...updatedPage];
     });
   };
 
-  // Auto-align all placed items into clean grid rows
+  // Auto-align all placed items into clean grid rows (per page)
   const handleAutoAlignGrid = () => {
     setPlacedItems((prev) => {
       const base = prev.length > 0 ? prev : passportItems.map((p) => ({
@@ -2770,6 +2903,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       return autoAlignPlacedItems(base, currentPaper, orientation, margins);
     });
@@ -2835,6 +2969,7 @@ export default function App() {
         height: p.height,
         preset: p.preset || photoPreset,
         customPositioned: p.customPositioned,
+        pageIndex: p.pageIndex ?? 0,
       }));
       return base.map((item) => {
         if (item.id !== itemId) return item;
@@ -3659,6 +3794,7 @@ export default function App() {
           dpi: printQuality,
           photos,
           itemPositions: passportItems,
+          passportPageCount,
           nid,
           lamination,
           documentSettings: effectiveDocSettings,
@@ -3855,6 +3991,8 @@ export default function App() {
     setActivePhotoIndex(0);
     setPlacedItems([]);
     setSelectedItemId(null);
+    setPassportPageCount(1);
+    setActivePassportPageIndex(0);
     setDocumentSettings(DEFAULT_DOCUMENT_SETTINGS);
     setPhotoPrintSettings(DEFAULT_PHOTO_PRINT_SETTINGS);
     setLamination(DEFAULT_LAMINATION_SETTINGS);
@@ -3893,6 +4031,197 @@ export default function App() {
   };
 
   const [mobileTab, setMobileTab] = useState<'preview' | 'controls'>('preview');
+  const [isCanvaDrawerOpen, setIsCanvaDrawerOpen] = useState<boolean>(true);
+  const [passportInspectorTab, setPassportInspectorTab] = useState<'photos' | 'layout' | 'paper'>('photos');
+
+  const handleCycleCuttingGuide = () => {
+    setCuttingGuide((prev) =>
+      prev === 'none'
+        ? 'scissors'
+        : prev === 'scissors'
+        ? 'dashed'
+        : prev === 'dashed'
+        ? 'solid'
+        : 'none'
+    );
+  };
+
+  const handleClearPassportSheet = () => {
+    setPhotos([]);
+    setPhotoAllocations({});
+    setPlacedItems([]);
+    setSelectedItemId(null);
+    setPassportPageCount(1);
+    setActivePassportPageIndex(0);
+  };
+
+  const handleAddPassportPage = () => {
+    setPassportPageCount((prevCount) => {
+      const nextIdx = prevCount;
+      setActivePassportPageIndex(nextIdx);
+      return prevCount + 1;
+    });
+    setPassportStageView('sheet');
+  };
+
+  const handleDuplicatePassportPage = (pageIdx: number) => {
+    const base: PlacedSheetItem[] =
+      placedItems.length > 0
+        ? placedItems
+        : passportItems.map((p) => ({
+            id: p.id,
+            photoId: p.photoId,
+            x: p.x,
+            y: p.y,
+            width: p.width,
+            height: p.height,
+            preset: p.preset || photoPreset,
+            customPositioned: p.customPositioned,
+            pageIndex: p.pageIndex ?? 0,
+          }));
+    const updated: PlacedSheetItem[] = [];
+    for (const item of base) {
+      const pIdx = item.pageIndex ?? 0;
+      if (pIdx < pageIdx) {
+        updated.push(item);
+      } else if (pIdx === pageIdx) {
+        updated.push(item);
+        updated.push({
+          ...item,
+          id: `placed-dup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          pageIndex: pageIdx + 1,
+        });
+      } else {
+        updated.push({ ...item, pageIndex: pIdx + 1 });
+      }
+    }
+    setPlacedItems(updated);
+    setPassportPageCount((c) => c + 1);
+    setActivePassportPageIndex(pageIdx + 1);
+  };
+
+  const handleDeletePassportPage = (pageIdx: number) => {
+    if (passportPageCount <= 1) {
+      handleClearPassportSheet();
+      return;
+    }
+    const base: PlacedSheetItem[] =
+      placedItems.length > 0
+        ? placedItems
+        : passportItems.map((p) => ({
+            id: p.id,
+            photoId: p.photoId,
+            x: p.x,
+            y: p.y,
+            width: p.width,
+            height: p.height,
+            preset: p.preset || photoPreset,
+            customPositioned: p.customPositioned,
+            pageIndex: p.pageIndex ?? 0,
+          }));
+    const updated = base
+      .filter((item) => (item.pageIndex ?? 0) !== pageIdx)
+      .map((item) => {
+        const pIdx = item.pageIndex ?? 0;
+        return pIdx > pageIdx ? { ...item, pageIndex: pIdx - 1 } : item;
+      });
+    const nextCount = Math.max(1, passportPageCount - 1);
+    setPlacedItems(updated);
+    setPassportPageCount(nextCount);
+    setActivePassportPageIndex((prev) =>
+      Math.max(0, Math.min(prev > pageIdx ? prev - 1 : prev, nextCount - 1))
+    );
+  };
+
+  const handleReorderPassportPage = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      toIdx < 0 ||
+      toIdx >= passportPageCount ||
+      fromIdx < 0 ||
+      fromIdx >= passportPageCount
+    ) {
+      return;
+    }
+    const base: PlacedSheetItem[] =
+      placedItems.length > 0
+        ? placedItems
+        : passportItems.map((p) => ({
+            id: p.id,
+            photoId: p.photoId,
+            x: p.x,
+            y: p.y,
+            width: p.width,
+            height: p.height,
+            preset: p.preset || photoPreset,
+            customPositioned: p.customPositioned,
+            pageIndex: p.pageIndex ?? 0,
+          }));
+    const updated = base.map((item) => {
+      const pIdx = item.pageIndex ?? 0;
+      if (pIdx === fromIdx) return { ...item, pageIndex: toIdx };
+      if (pIdx === toIdx) return { ...item, pageIndex: fromIdx };
+      return item;
+    });
+    setPlacedItems(updated);
+    setActivePassportPageIndex(toIdx);
+  };
+
+  const leftRailServices: {
+    id: StudioMode;
+    icon: React.ReactNode;
+    labelEn: string;
+    labelBn: string;
+  }[] = [
+    {
+      id: 'passport',
+      icon: <Camera className="w-5 h-5 shrink-0" />,
+      labelEn: 'Passport',
+      labelBn: 'পাসপোর্ট',
+    },
+    {
+      id: 'photoprint',
+      icon: <ImageIcon className="w-5 h-5 shrink-0" />,
+      labelEn: 'Photo Print',
+      labelBn: 'ছবি প্রিন্ট',
+    },
+    {
+      id: 'nid',
+      icon: <CreditCard className="w-5 h-5 shrink-0" />,
+      labelEn: 'NID Card',
+      labelBn: 'এনআইডি',
+    },
+    {
+      id: 'lamination',
+      icon: <Columns2 className="w-5 h-5 shrink-0" />,
+      labelEn: 'Laminate ID',
+      labelBn: 'লেমিনেটিং',
+    },
+    {
+      id: 'document',
+      icon: <FileText className="w-5 h-5 shrink-0" />,
+      labelEn: 'Paper Print',
+      labelBn: 'পেপার প্রিন্ট',
+    },
+    {
+      id: 'cv',
+      icon: <ScrollText className="w-5 h-5 shrink-0" />,
+      labelEn: 'CV Maker',
+      labelBn: 'সিভি তৈরি',
+    },
+    {
+      id: 'readydocs',
+      icon: <Files className="w-5 h-5 shrink-0" />,
+      labelEn: 'Ready Docs',
+      labelBn: 'রেডি কাগজ',
+    },
+    {
+      id: 'tools',
+      icon: <Layers className="w-5 h-5 shrink-0" />,
+      labelEn: 'Image & PDF Tools',
+      labelBn: 'ছবি ও PDF',
+    },
+  ];
 
   return (
     <div className="min-h-screen studio-ambient-bg text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
@@ -3923,6 +4252,12 @@ export default function App() {
           canRedo={historyMeta.canRedo}
           onUndo={handleUndo}
           onRedo={handleRedo}
+          onResizeClick={() => {
+            if (mode === 'tools') setMode('passport');
+            setIsCanvaDrawerOpen(true);
+            setPassportInspectorTab('paper');
+            setMobileTab('controls');
+          }}
         />
 
         {/* Mobile Tab Switcher Bar (Visible only on < lg screens for print/document modes) */}
@@ -4001,16 +4336,83 @@ export default function App() {
         )}
 
         {/* 2. Main Desktop Workstation Shell */}
-        {mode === 'tools' ? (
-          <main key="tools-workspace" className="no-print flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
-            <ToolsWorkspace lang={lang} initialTool={toolsInitialTool} />
-          </main>
-        ) : (
-        <main className="no-print flex-1 flex flex-col lg:flex-row overflow-hidden w-full pb-24 lg:pb-0">
-          {/* Left Floating Liquid Glass Studio Inspector Panel */}
+        <main className="no-print flex-1 flex flex-col lg:flex-row overflow-hidden w-full pb-24 lg:pb-0 relative">
+          {/* Left Vertical Corner Service Rail (Desktop - Serial Order of All 8 Studio Services) */}
+          <nav
+            aria-label={lang === 'bn' ? 'স্টুডিও সার্ভিস নেভিগেশন' : 'Studio Services Navigation'}
+            className="hidden lg:flex w-[84px] shrink-0 flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 py-2 px-1.5 select-none z-20 lg:h-[calc(100vh-3.25rem)] overflow-y-auto"
+          >
+            <div className="flex flex-col items-center gap-1">
+              {leftRailServices.map((service) => {
+                const isActive = mode === service.id;
+                return (
+                  <button
+                    key={service.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(service.id);
+                      setMobileTab('preview');
+                      if (service.id !== 'tools') {
+                        setIsCanvaDrawerOpen(true);
+                      }
+                    }}
+                    className={`w-full py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${
+                      isActive
+                        ? 'bg-violet-50 dark:bg-violet-950/60 text-[#7D2AE8] dark:text-violet-300 ring-1 ring-violet-200/80 dark:ring-violet-800/70 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                    title={lang === 'bn' ? service.labelBn : service.labelEn}
+                  >
+                    {service.icon}
+                    <span className="text-[10px] font-semibold leading-tight break-words w-full">
+                      {lang === 'bn' ? service.labelBn : service.labelEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {mode !== 'tools' && (
+              <div className="flex flex-col items-center pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsCanvaDrawerOpen((v) => !v)}
+                  className="w-full py-1.5 px-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition cursor-pointer"
+                  title={
+                    isCanvaDrawerOpen
+                      ? lang === 'bn'
+                        ? 'প্যানেল লুকান'
+                        : 'Collapse Panel'
+                      : lang === 'bn'
+                      ? 'প্যানেল দেখান'
+                      : 'Expand Panel'
+                  }
+                >
+                  {isCanvaDrawerOpen ? (
+                    <ChevronLeft className="w-4 h-4" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            )}
+          </nav>
+
+          {mode === 'tools' ? (
+            <div key="tools-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
+              <ToolsWorkspace lang={lang} initialTool={toolsInitialTool} />
+            </div>
+          ) : (
+            <>
+
+          {/* Canva Collapsible Studio Inspector Drawer */}
           <aside
-            className={`w-full lg:w-[392px] xl:w-[424px] shrink-0 glass-panel lg:my-3 lg:ml-3 lg:rounded-2xl p-3.5 sm:p-5 overflow-y-auto lg:h-[calc(100vh-5rem)] transition-colors ${
+            className={`w-full shrink-0 glass-panel overflow-y-auto overflow-x-hidden lg:h-[calc(100vh-3.25rem)] transition-all duration-200 ${
               mobileTab === 'preview' ? 'hidden lg:block' : 'block'
+            } ${
+              isCanvaDrawerOpen
+                ? 'lg:w-[376px] xl:w-[404px] border-r border-slate-200 dark:border-slate-800 p-3.5 sm:p-4'
+                : 'lg:w-0 lg:p-0 lg:border-r-0 lg:overflow-hidden'
             }`}
           >
           <div key={mode} className="studio-panel-enter">
@@ -4027,6 +4429,10 @@ export default function App() {
               onOpenEditor={(idx) => setEditingPhotoIndex(idx)}
               onOpenCropModal={(idx) => setCroppingPhotoIndex(idx)}
               onOpenWebcam={() => setIsWebcamOpen(true)}
+              controlledTab={passportInspectorTab}
+              onControlledTabChange={(tab) => {
+                setPassportInspectorTab(tab);
+              }}
               coupleMode={coupleUploadMode}
               setCoupleMode={handleSetCoupleUploadMode}
               autoBgRemove={autoBgRemove}
@@ -4253,12 +4659,34 @@ export default function App() {
           </div>
         </aside>
 
-        {/* Right Area: Architectural Studio Drafting Stage */}
+        {/* Right Area: Canva Drafting Canvas Stage */}
         <section
-          className={`flex-1 studio-desk-grid flex flex-col overflow-hidden lg:h-[calc(100vh-3.5rem)] ${
+          className={`flex-1 studio-desk-grid flex flex-col overflow-hidden relative lg:h-[calc(100vh-3.25rem)] ${
             mobileTab === 'controls' ? 'hidden lg:flex' : 'flex'
           }`}
         >
+          {/* Canva Drawer Edge Collapse/Expand Tab (Desktop) */}
+          <button
+            type="button"
+            onClick={() => setIsCanvaDrawerOpen((v) => !v)}
+            className="hidden lg:flex items-center justify-center w-4 h-12 rounded-r-lg bg-white dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-[#7D2AE8] shadow-sm absolute left-0 top-1/2 -translate-y-1/2 z-30 cursor-pointer transition"
+            title={
+              isCanvaDrawerOpen
+                ? lang === 'bn'
+                  ? 'সাইড প্যানেল লুকান'
+                  : 'Collapse Sidebar'
+                : lang === 'bn'
+                ? 'সাইড প্যানেল দেখান'
+                : 'Expand Sidebar'
+            }
+          >
+            {isCanvaDrawerOpen ? (
+              <ChevronLeft className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5" />
+            )}
+          </button>
+
           {mode === 'cv' ? (
             <div key="stage-cv" className="flex-1 overflow-auto studio-stage-enter">
               <CvWorkspace
@@ -4297,14 +4725,14 @@ export default function App() {
             <>
               {/* Passport Mode Dual-Stage View Switcher (Before/After Inspector vs Print Sheet) */}
               {mode === 'passport' && (photos.length > 0 || isAiGenerating) && (
-                <div className="px-4 py-2.5 border-b border-slate-200/70 dark:border-white/10 bg-white/75 dark:bg-slate-900/60 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap shrink-0">
-                  <div className="inline-flex rounded-xl p-1 bg-slate-200/75 dark:bg-slate-800/80 gap-1">
+                <div className="px-4 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap shrink-0">
+                  <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 gap-1">
                     <button
                       type="button"
                       onClick={() => setPassportStageView('inspector')}
                       className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'inspector'
-                          ? 'text-blue-600 dark:text-blue-400'
+                          ? 'text-[#7D2AE8] dark:text-violet-300'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                     >
@@ -4326,7 +4754,7 @@ export default function App() {
                       onClick={() => setPassportStageView('sheet')}
                       className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'sheet'
-                          ? 'text-blue-600 dark:text-blue-400'
+                          ? 'text-[#7D2AE8] dark:text-violet-300'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                     >
@@ -4358,7 +4786,7 @@ export default function App() {
                           onClick={() => setActivePhotoIndex(idx)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer shrink-0 ${
                             idx === activePhotoIndex
-                              ? 'bg-blue-600 border-blue-600 text-white'
+                              ? 'bg-[#7D2AE8] border-[#7D2AE8] text-white'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                           }`}
                         >
@@ -4375,16 +4803,14 @@ export default function App() {
                 </div>
               )}
 
-              {/* Scrollable Workspace Content */}
-              <div className="flex-1 overflow-auto">
+              {/* Workspace Content (Inspector scrolls; PaperPreview owns scrollable stage + pinned Canva bottom bar) */}
+              {mode === 'passport' &&
+              passportStageView === 'inspector' &&
+              (photos.length > 0 || isAiGenerating) ? (
                 <div
-                  key={mode === 'passport' ? `${mode}-${passportStageView}` : mode}
-                  className="studio-stage-enter min-h-full"
+                  key={`${mode}-inspector`}
+                  className="flex-1 overflow-auto studio-stage-enter p-4 sm:p-6"
                 >
-                {mode === 'passport' &&
-                passportStageView === 'inspector' &&
-                (photos.length > 0 || isAiGenerating) ? (
-                  <div className="p-4 sm:p-6">
                     <BeforeAfterInspector
                       lang={lang}
                       photo={photos[activePhotoIndex] || photos[0] || null}
@@ -4398,7 +4824,11 @@ export default function App() {
                       onViewPrintSheet={() => setPassportStageView('sheet')}
                     />
                   </div>
-                ) : (
+              ) : (
+                <div
+                  key={mode === 'passport' ? `${mode}-sheet` : mode}
+                  className="flex-1 overflow-hidden flex flex-col studio-stage-enter"
+                >
                   <PaperPreview
                     mode={mode}
                     lang={lang}
@@ -4434,16 +4864,27 @@ export default function App() {
                     onToggleItemSize={handleToggleItemSize}
                     onDuplicateItem={handleDuplicateItem}
                     onDeleteItem={handleDeleteItem}
-                    onAddStampCopy={() => handleAddStampCopy()}
-                    onAddPassportCopy={() => handleAddPassportCopy()}
+                    onAddStampCopy={handleAddStampCopy}
+                    onAddPassportCopy={handleAddPassportCopy}
                     onAutoAlignGrid={handleAutoAlignGrid}
                     onCycleItemPhoto={handleCycleItemPhoto}
                     defaultPhotoAlloc={defaultPhotoAlloc}
-                    onDropPassportFiles={(files) => void handleDirectUploadFiles(files)}
-                    onPastePassportImage={(target) => void handlePastePassportImages(target)}
+                    onDropPassportFiles={(files, targetPageIdx) =>
+                      void handleDirectUploadFiles(files, targetPageIdx)
+                    }
+                    onPastePassportImage={(target, targetPageIdx) =>
+                      void handlePastePassportImages(target, undefined, targetPageIdx)
+                    }
                     onCopyPassportPhoto={(src, name) => void handleCopyPassportPhoto(src, name)}
                     hasCopiedPhoto={Boolean(copiedPassportPhoto)}
                     clipboardNotice={clipboardNotice}
+                    passportPageCount={passportPageCount}
+                    activePassportPageIndex={activePassportPageIndex}
+                    onSelectPassportPage={setActivePassportPageIndex}
+                    onAddPassportPage={handleAddPassportPage}
+                    onDuplicatePassportPage={handleDuplicatePassportPage}
+                    onDeletePassportPage={handleDeletePassportPage}
+                    onReorderPassportPage={handleReorderPassportPage}
                     documentSettings={documentSettings}
                     onUploadDocumentTrigger={() => documentUploadInputRef.current?.click()}
                     onRotateDocumentPage={handleRotateDocumentPage}
@@ -4479,67 +4920,27 @@ export default function App() {
                     onClearPhotoPrintSlot={handleClearPhotoPrintSlot}
                     onMovePhotoPrintSlots={handleMovePhotoPrintSlots}
                     onResetPhotoPrintPositions={handleResetPhotoPrintPositions}
+                    photos={photos}
+                    onCropPhoto={(idx) => setCroppingPhotoIndex(idx)}
+                    onOpenPassportInspector={() => setPassportStageView('inspector')}
+                    onCycleCuttingGuide={handleCycleCuttingGuide}
+                    onReorderDocumentPage={(fromIndex, toIndex) =>
+                      handleReorderDocumentPage(fromIndex, toIndex < fromIndex ? 'up' : 'down')
+                    }
+                    onClearPassportSheet={handleClearPassportSheet}
+                    onDownloadPdf={() => void handleDownloadPdf()}
+                    onDownloadImage={(fmt) => void handleDownloadImage(fmt)}
+                    onExportJson={handleExportBackup}
+                    onOpenShortcuts={() => setIsShortcutsOpen(true)}
                   />
-                )}
-                </div>
-              </div>
-
-              {/* Persistent Desktop Bottom-Right Export Action Bar (JPG / PNG / PDF / Save / Print) */}
-              {((mode === 'passport' && photos.length > 0) ||
-                (mode === 'photoprint' && photoPrintSettings.slots.some(Boolean))) && (
-                <div className="hidden lg:flex items-center justify-end gap-2 px-5 py-2.5 border-t border-slate-200/80 dark:border-white/10 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md shrink-0">
-                  {mode === 'photoprint' && (
-                    <button
-                      type="button"
-                      disabled={isExporting}
-                      onClick={() => void handleDownloadImage('png')}
-                      className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
-                    >
-                      <ImageDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>PNG</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => void handleDownloadImage('jpeg')}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
-                  >
-                    <ImageDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>JPG</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => void handleDownloadPdf()}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
-                  >
-                    <FileDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportBackup}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer transition"
-                  >
-                    <Save className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                    <span>{lang === 'bn' ? 'সেভ' : 'Save'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDirectPrint}
-                    className="px-5 py-2 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md shadow-blue-600/20"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'প্রিন্ট' : 'Print'}</span>
-                  </button>
                 </div>
               )}
             </>
           )}
         </section>
+          </>
+          )}
       </main>
-      )}
 
       {/* Hidden File Inputs for Canvas Direct Click-to-Upload */}
       <input
@@ -5008,6 +5409,7 @@ export default function App() {
         bleedArea={bleedArea}
         colorProfile={colorProfile}
         passportItems={passportItems}
+        passportPageCount={passportPageCount}
         nid={nid}
         lamination={lamination}
         documentSettings={documentSettings}
