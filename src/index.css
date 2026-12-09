@@ -561,3 +561,50 @@
   }
 }
 
+/* ==========================================================================
+   CUSTOM STUDIO 100% OFFLINE CANVA-STYLE ELEMENT ANIMATIONS
+   ========================================================================== */
+@keyframes customFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes customRise {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes customPop {
+  0% { opacity: 0; transform: scale(0.65); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes customSlide {
+  from { opacity: 0; transform: translate3d(-36px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes customBounce {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+@keyframes customPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes customFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -6px, 0) rotate(1.2deg); }
+}
+@keyframes customSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.custom-anim-fade { animation: customFade 0.7s ease-out both; }
+.custom-anim-rise { animation: customRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.custom-anim-pop { animation: customPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.custom-anim-slide { animation: customSlide 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.custom-anim-bounce { animation: customBounce 1.8s ease-in-out infinite; }
+.custom-anim-pulse { animation: customPulse 1.8s ease-in-out infinite; }
+.custom-anim-float { animation: customFloat 2.6s ease-in-out infinite; }
+.custom-anim-spin { animation: customSpin 6s linear infinite; }
+
+

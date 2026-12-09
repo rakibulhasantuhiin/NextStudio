@@ -1,0 +1,1185 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  Film,
+  Image as ImageIcon,
+  Layers,
+  Maximize2,
+  Palette,
+  Pipette,
+  Plus,
+  RotateCcw,
+  Search,
+  Shapes,
+  Sparkles,
+  Trash2,
+  Type,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  CustomAnimationType,
+  CustomCanvasElement,
+  CustomColorTarget,
+  CustomSidebarTab,
+  CustomStudioState,
+  CustomTextEffectType,
+} from '../../types';
+import {
+  CUSTOM_ANIMATED_ELEMENTS,
+  CUSTOM_CANVAS_PRESETS,
+  CUSTOM_FRAMES,
+  CUSTOM_GRADIENT_COLORS,
+  CUSTOM_GRAPHICS,
+  CUSTOM_SHAPES,
+  CUSTOM_SOLID_COLORS,
+} from '../../utils/customStudioData';
+import { CustomGraphicSvg, CustomShapeSvg } from './CustomElementRenderer';
+
+interface CustomStudioSidebarProps {
+  lang: 'bn' | 'en';
+  state: CustomStudioState;
+  activeTab: CustomSidebarTab;
+  setActiveTab: (tab: CustomSidebarTab) => void;
+  colorTarget: CustomColorTarget;
+  onCloseColorPicker: () => void;
+  onApplyColor: (color: string) => void;
+  onStartEyedropper: () => void;
+  isEyedropperActive: boolean;
+  onAddShape: (shapeId: string) => void;
+  onAddGraphic: (graphicId: string, anim?: CustomAnimationType) => void;
+  onAddFrame: (frameId: string) => void;
+  onAddText: (opts: {
+    text: string;
+    fontSize: number;
+    fontWeight?: 'normal' | 'bold';
+    isPageNumber?: boolean;
+    textEffect?: CustomTextEffectType;
+    effectColor?: string;
+    color?: string;
+  }) => void;
+  onPlaceAsset: (assetId: string) => void;
+  onUploadMediaFiles: (files: FileList | File[]) => void;
+  onDeleteAsset: (assetId: string) => void;
+  onUploadFontFile: (files: FileList | File[]) => void;
+  onDeleteCustomFont: (fontId: string) => void;
+  onApplyPreset: (presetId: string) => void;
+  onApplyCustomCanvasSize: (wPx: number, hPx: number) => void;
+  onOpenPageBgPicker: () => void;
+  onResetCustomStudio: () => void;
+}
+
+export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
+  lang,
+  state,
+  activeTab,
+  setActiveTab,
+  colorTarget,
+  onCloseColorPicker,
+  onApplyColor,
+  onStartEyedropper,
+  isEyedropperActive,
+  onAddShape,
+  onAddGraphic,
+  onAddFrame,
+  onAddText,
+  onPlaceAsset,
+  onUploadMediaFiles,
+  onDeleteAsset,
+  onUploadFontFile,
+  onDeleteCustomFont,
+  onApplyPreset,
+  onApplyCustomCanvasSize,
+  onOpenPageBgPicker,
+  onResetCustomStudio,
+}) => {
+  const [elementSearch, setElementSearch] = useState('');
+  const [elementCategory, setElementCategory] = useState<
+    'all' | 'shapes' | 'graphics' | 'animations' | 'frames'
+  >('all');
+  const [uploadFilter, setUploadFilter] = useState<'all' | 'image' | 'video'>('all');
+  const [colorSearch, setColorSearch] = useState('');
+  const [customWInput, setCustomWInput] = useState(state.canvasWidthPx);
+  const [customHInput, setCustomHInput] = useState(state.canvasHeightPx);
+
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const fontInputRef = useRef<HTMLInputElement>(null);
+
+  const activePage =
+    state.pages.find((p) => p.id === state.activePageId) || state.pages[0];
+
+  // Collect unique colors currently used across the design
+  const designColors = useMemo(() => {
+    const set = new Set<string>();
+    for (const page of state.pages) {
+      if (page.background && !page.background.startsWith('linear-gradient')) {
+        set.add(page.background.toUpperCase());
+      }
+      for (const el of page.elements) {
+        if (el.color && !el.color.startsWith('linear-gradient')) set.add(el.color.toUpperCase());
+        if (el.fill && !el.fill.startsWith('linear-gradient')) set.add(el.fill.toUpperCase());
+        if (el.strokeColor && el.strokeWidth) set.add(el.strokeColor.toUpperCase());
+      }
+    }
+    return Array.from(set).slice(0, 12);
+  }, [state.pages]);
+
+  const activeTargetCurrentColor = useMemo(() => {
+    if (!colorTarget) return '#000000';
+    if (colorTarget.kind === 'page-bg') {
+      const p = state.pages.find((pg) => pg.id === colorTarget.pageId);
+      return p?.background || '#FFFFFF';
+    }
+    const el: CustomCanvasElement | undefined = activePage?.elements.find(
+      (e) => e.id === colorTarget.elementId
+    );
+    if (!el) return '#000000';
+    if (colorTarget.kind === 'text') return el.color || '#000000';
+    if (colorTarget.kind === 'fill') return el.fill || '#94A3B8';
+    if (colorTarget.kind === 'stroke') return el.strokeColor || '#0F172A';
+    return el.effectColor || '#7D2AE8';
+  }, [colorTarget, state.pages, activePage]);
+
+  const filteredSolidColors = useMemo(() => {
+    const q = colorSearch.trim().toLowerCase();
+    if (!q) return CUSTOM_SOLID_COLORS;
+    return CUSTOM_SOLID_COLORS.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.hex.toLowerCase().includes(q)
+    );
+  }, [colorSearch]);
+
+  const filteredGradients = useMemo(() => {
+    const q = colorSearch.trim().toLowerCase();
+    if (!q) return CUSTOM_GRADIENT_COLORS;
+    return CUSTOM_GRADIENT_COLORS.filter((g) => g.name.toLowerCase().includes(q));
+  }, [colorSearch]);
+
+  const photoAssetsWithColors = useMemo(
+    () =>
+      state.uploadedAssets.filter(
+        (a) => a.kind === 'image' && a.extractedColors && a.extractedColors.length > 0
+      ),
+    [state.uploadedAssets]
+  );
+
+  const searchQ = elementSearch.trim().toLowerCase();
+  const filteredShapes = useMemo(
+    () =>
+      CUSTOM_SHAPES.filter(
+        (s) =>
+          !searchQ ||
+          s.labelEn.toLowerCase().includes(searchQ) ||
+          s.labelBn.includes(searchQ) ||
+          s.keywords.includes(searchQ)
+      ),
+    [searchQ]
+  );
+  const filteredGraphics = useMemo(
+    () =>
+      CUSTOM_GRAPHICS.filter(
+        (g) =>
+          !searchQ ||
+          g.labelEn.toLowerCase().includes(searchQ) ||
+          g.labelBn.includes(searchQ) ||
+          g.keywords.includes(searchQ)
+      ),
+    [searchQ]
+  );
+  const filteredFrames = useMemo(
+    () =>
+      CUSTOM_FRAMES.filter(
+        (f) =>
+          !searchQ ||
+          f.labelEn.toLowerCase().includes(searchQ) ||
+          f.labelBn.includes(searchQ)
+      ),
+    [searchQ]
+  );
+
+  const subTabs: {
+    id: CustomSidebarTab;
+    icon: React.ReactNode;
+    labelEn: string;
+    labelBn: string;
+  }[] = [
+    { id: 'elements', icon: <Shapes className="w-4 h-4" />, labelEn: 'Elements', labelBn: 'এলিমেন্টস' },
+    { id: 'text', icon: <Type className="w-4 h-4" />, labelEn: 'Text', labelBn: 'টেক্সট' },
+    { id: 'uploads', icon: <Upload className="w-4 h-4" />, labelEn: 'Uploads', labelBn: 'আপলোড' },
+    { id: 'design', icon: <Maximize2 className="w-4 h-4" />, labelEn: 'Size & BG', labelBn: 'সাইজ/BG' },
+  ];
+
+  // Canva-style Color Picker Drawer view (matches screenshot 5)
+  if (colorTarget) {
+    const title =
+      colorTarget.kind === 'text'
+        ? lang === 'bn'
+          ? 'টেক্সট কালার'
+          : 'Text color'
+        : colorTarget.kind === 'fill'
+        ? lang === 'bn'
+          ? 'শেপ / ফিল কালার'
+          : 'Fill color'
+        : colorTarget.kind === 'stroke'
+        ? lang === 'bn'
+          ? 'বর্ডার কালার'
+          : 'Border color'
+        : colorTarget.kind === 'effect'
+        ? lang === 'bn'
+          ? 'ইফেক্ট কালার'
+          : 'Effect color'
+        : lang === 'bn'
+        ? 'পেজ ব্যাকগ্রাউন্ড'
+        : 'Page background';
+
+    const allowsGradient = colorTarget.kind === 'fill' || colorTarget.kind === 'page-bg';
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+          <h3 className="text-sm font-bold text-slate-800 dark:text-white">{title}</h3>
+          <button
+            type="button"
+            onClick={onCloseColorPicker}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+            aria-label="Close color panel"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Search input */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={colorSearch}
+            onChange={(e) => setColorSearch(e.target.value)}
+            placeholder={lang === 'bn' ? 'রঙ খুঁজুন যেমন "blue" বা "#00c4cc"' : 'Try "blue" or "#00c4cc"'}
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl glass-input text-slate-800 dark:text-slate-100"
+          />
+        </div>
+
+        {/* Document / Custom Picker + Eyedropper + Active Swatch */}
+        <div>
+          <div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
+            {lang === 'bn' ? 'কাস্টম রঙ ও আইড্রপার' : 'Colors in this design'}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              title={lang === 'bn' ? 'নতুন কাস্টম রঙ' : 'Add a new color'}
+              className="w-9 h-9 rounded-full cursor-pointer flex items-center justify-center relative overflow-hidden border border-slate-300 dark:border-slate-600 shadow-xs hover:scale-105 transition"
+              style={{
+                background:
+                  'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)',
+              }}
+            >
+              <span className="w-5 h-5 rounded-full bg-white text-slate-800 flex items-center justify-center shadow-xs">
+                <Plus className="w-3.5 h-3.5" />
+              </span>
+              <input
+                type="color"
+                value={
+                  activeTargetCurrentColor.startsWith('#')
+                    ? activeTargetCurrentColor
+                    : '#7D2AE8'
+                }
+                onChange={(e) => onApplyColor(e.target.value)}
+                className="sr-only"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={onStartEyedropper}
+              title={lang === 'bn' ? 'ডিজাইন থেকে রঙ তুলে নিন' : 'Pick a color from design (Eyedropper)'}
+              className={`w-9 h-9 rounded-full flex items-center justify-center border transition cursor-pointer ${
+                isEyedropperActive
+                  ? 'border-[#7D2AE8] bg-violet-100 text-[#7D2AE8] ring-2 ring-violet-400'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#7D2AE8]'
+              }`}
+            >
+              <Pipette className="w-4 h-4" />
+            </button>
+
+            {designColors.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => onApplyColor(hex)}
+                title={hex}
+                className={`w-9 h-9 rounded-full border transition hover:scale-105 cursor-pointer ${
+                  activeTargetCurrentColor.toUpperCase() === hex
+                    ? 'ring-2 ring-[#7D2AE8] ring-offset-2 border-white'
+                    : 'border-slate-300 dark:border-slate-600'
+                }`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+          {isEyedropperActive && (
+            <p className="mt-2 text-[11px] font-medium text-[#7D2AE8] dark:text-violet-300">
+              {lang === 'bn'
+                ? 'ক্যানভাসের যেকোনো ছবি বা রঙের উপর ক্লিক করে রঙ নিন।'
+                : 'Click anywhere on the canvas/photo to sample its color.'}
+            </p>
+          )}
+        </div>
+
+        {/* Auto-Extracted Photo Colors */}
+        {photoAssetsWithColors.length > 0 && (
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
+              <span>{lang === 'bn' ? 'ছবি থেকে রঙ' : 'Photo colors'}</span>
+            </div>
+            <div className="space-y-2">
+              {photoAssetsWithColors.slice(0, 4).map((asset) => (
+                <div key={asset.id} className="flex items-center gap-2">
+                  <img
+                    src={asset.src}
+                    alt=""
+                    className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                  />
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(asset.extractedColors || []).map((hex) => (
+                      <button
+                        key={`${asset.id}-${hex}`}
+                        type="button"
+                        onClick={() => onApplyColor(hex)}
+                        title={hex}
+                        className="w-7 h-7 rounded-full border border-slate-200 dark:border-slate-600 hover:scale-105 transition cursor-pointer"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Default Solid Colors */}
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+            <Palette className="w-3.5 h-3.5 text-slate-400" />
+            <span>{lang === 'bn' ? 'সলিড কালার' : 'Default solid colors'}</span>
+          </div>
+          <div className="grid grid-cols-7 gap-2">
+            {filteredSolidColors.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                onClick={() => onApplyColor(c.hex)}
+                title={`${c.name} (${c.hex})`}
+                className={`w-8 h-8 rounded-full border transition hover:scale-110 cursor-pointer ${
+                  activeTargetCurrentColor.toUpperCase() === c.hex
+                    ? 'ring-2 ring-[#7D2AE8] ring-offset-1 border-white'
+                    : 'border-slate-300 dark:border-slate-600'
+                }`}
+                style={{ backgroundColor: c.hex }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Default Gradient Colors */}
+        {allowsGradient && (
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+              <span>{lang === 'bn' ? 'গ্রেডিয়েন্ট কালার' : 'Default gradient colors'}</span>
+            </div>
+            <div className="grid grid-cols-6 gap-2">
+              {filteredGradients.map((g) => (
+                <button
+                  key={g.value}
+                  type="button"
+                  onClick={() => onApplyColor(g.value)}
+                  title={g.name}
+                  className={`w-9 h-9 rounded-full border transition hover:scale-110 cursor-pointer ${
+                    activeTargetCurrentColor === g.value
+                      ? 'ring-2 ring-[#7D2AE8] ring-offset-1 border-white'
+                      : 'border-slate-300 dark:border-slate-600'
+                  }`}
+                  style={{ background: g.value }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3.5">
+      {/* Hidden File Inputs */}
+      <input
+        ref={mediaInputRef}
+        type="file"
+        multiple
+        accept="image/*,video/*"
+        onChange={(e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            onUploadMediaFiles(e.target.files);
+            e.target.value = '';
+          }
+        }}
+        className="hidden"
+      />
+      <input
+        ref={fontInputRef}
+        type="file"
+        multiple
+        accept=".ttf,.otf,.woff,.woff2"
+        onChange={(e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            onUploadFontFile(e.target.files);
+            e.target.value = '';
+          }
+        }}
+        className="hidden"
+      />
+
+      {/* Sub-navigation Tabs (Elements | Text | Uploads | Size & BG) */}
+      <div className="grid grid-cols-4 gap-1 glass-track p-1 rounded-xl">
+        {subTabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer ${
+                active
+                  ? 'glass-tab-active text-[#7D2AE8] dark:text-violet-300'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tab.icon}
+              <span className="truncate">{lang === 'bn' ? tab.labelBn : tab.labelEn}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 1. ELEMENTS TAB */}
+      {activeTab === 'elements' && (
+        <div className="space-y-3.5">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={elementSearch}
+              onChange={(e) => setElementSearch(e.target.value)}
+              placeholder={lang === 'bn' ? 'শেপ, স্টিকার বা ফ্রেম খুঁজুন...' : 'Search elements'}
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl glass-input text-slate-800 dark:text-slate-100"
+            />
+          </div>
+
+          {elementCategory !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setElementCategory('all')}
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#7D2AE8] dark:text-violet-300 hover:underline cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'সব ক্যাটাগরি' : 'All categories'}</span>
+            </button>
+          )}
+
+          {/* Recently Used */}
+          {elementCategory === 'all' && !searchQ && state.recentElementIds.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                <span>{lang === 'bn' ? 'সম্প্রতি ব্যবহৃত' : 'Recently used'}</span>
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('shapes')}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#7D2AE8] cursor-pointer"
+                >
+                  {lang === 'bn' ? 'সব দেখুন' : 'See all'}
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {state.recentElementIds.slice(0, 4).map((sid) => {
+                  const isGraphic = CUSTOM_GRAPHICS.some((g) => g.id === sid);
+                  return (
+                    <button
+                      key={`recent-${sid}`}
+                      type="button"
+                      onClick={() => (isGraphic ? onAddGraphic(sid) : onAddShape(sid))}
+                      className="aspect-square p-2.5 rounded-xl glass-tile flex items-center justify-center cursor-pointer"
+                    >
+                      {isGraphic ? (
+                        <CustomGraphicSvg graphicId={sid} />
+                      ) : (
+                        <CustomShapeSvg shapeId={sid} fill="#1e293b" gradIdPrefix={`rec-${sid}`} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Browse Categories Tiles (Canva Grid Style) */}
+          {elementCategory === 'all' && !searchQ && (
+            <div>
+              <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                {lang === 'bn' ? 'ক্যাটাগরি ব্রাউজ করুন' : 'Browse categories'}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('shapes')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-500 flex items-center justify-center text-white shadow-xs">
+                    <Shapes className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'শেপস' : 'Shapes'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('graphics')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-xs">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'গ্রাফিক্স' : 'Graphics'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('animations')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center text-white shadow-xs">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'অ্যানিমেশন' : 'Animations'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('uploads')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-xs">
+                    <ImageIcon className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'ফটোস' : 'Photos'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('uploads')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 flex items-center justify-center text-white shadow-xs">
+                    <Film className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'ভিডিওস' : 'Videos'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('frames')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 flex items-center justify-center text-white shadow-xs">
+                    <Layers className="w-6 h-6" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'bn' ? 'ফ্রেম ও গ্রিড' : 'Frames & Grids'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Shapes Grid */}
+          {(elementCategory === 'all' || elementCategory === 'shapes' || Boolean(searchQ)) &&
+            filteredShapes.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'শেপস (Shapes)' : 'Shapes'}</span>
+                  {elementCategory === 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setElementCategory('shapes')}
+                      className="text-[11px] font-semibold text-[#7D2AE8] cursor-pointer"
+                    >
+                      {lang === 'bn' ? 'সবগুলো' : 'See all'}
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {(elementCategory === 'shapes' || searchQ
+                    ? filteredShapes
+                    : filteredShapes.slice(0, 8)
+                  ).map((shape) => (
+                    <button
+                      key={shape.id}
+                      type="button"
+                      onClick={() => onAddShape(shape.id)}
+                      title={lang === 'bn' ? shape.labelBn : shape.labelEn}
+                      className="aspect-square p-2.5 rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]"
+                    >
+                      <CustomShapeSvg
+                        shapeId={shape.id}
+                        fill="#64748B"
+                        gradIdPrefix={`cat-${shape.id}`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          {/* Graphics Grid */}
+          {(elementCategory === 'all' || elementCategory === 'graphics' || Boolean(searchQ)) &&
+            filteredGraphics.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'গ্রাফিক্স ও স্টিকার' : 'Graphics & Stickers'}</span>
+                  {elementCategory === 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setElementCategory('graphics')}
+                      className="text-[11px] font-semibold text-[#7D2AE8] cursor-pointer"
+                    >
+                      {lang === 'bn' ? 'সবগুলো' : 'See all'}
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {(elementCategory === 'graphics' || searchQ
+                    ? filteredGraphics
+                    : filteredGraphics.slice(0, 8)
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => onAddGraphic(g.id)}
+                      title={lang === 'bn' ? g.labelBn : g.labelEn}
+                      className="aspect-square p-2 rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]"
+                    >
+                      <CustomGraphicSvg graphicId={g.id} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          {/* Animated Stickers */}
+          {(elementCategory === 'animations' || elementCategory === 'all') && !searchQ && (
+            <div>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                <span>{lang === 'bn' ? 'অ্যানিমেটেড স্টিকার' : 'Animated Stickers'}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {CUSTOM_ANIMATED_ELEMENTS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onAddGraphic(item.graphicId, item.animation)}
+                    className="p-2 rounded-xl glass-tile flex flex-col items-center gap-1 cursor-pointer"
+                  >
+                    <div className={`w-10 h-10 custom-anim-${item.animation}`}>
+                      <CustomGraphicSvg graphicId={item.graphicId} />
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate w-full text-center">
+                      {lang === 'bn' ? item.labelBn : item.labelEn}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Frames & Grids */}
+          {(elementCategory === 'frames' || elementCategory === 'all' || Boolean(searchQ)) &&
+            filteredFrames.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'ফটো ফ্রেম ও গ্রিড' : 'Frames & Grids'}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {filteredFrames.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => onAddFrame(f.id)}
+                      className="p-2.5 rounded-xl glass-tile flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-sky-100 border border-sky-200 flex items-center justify-center shrink-0 text-sky-600 text-[11px] font-bold">
+                        {f.slots}×
+                      </div>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-tight">
+                        {lang === 'bn' ? f.labelBn : f.labelEn}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+        </div>
+      )}
+
+      {/* 2. TEXT TAB (Matches Screenshot 4) */}
+      {activeTab === 'text' && (
+        <div className="space-y-3.5">
+          <button
+            type="button"
+            onClick={() =>
+              onAddText({
+                text: lang === 'bn' ? 'আপনার লেখা লিখুন' : 'Your paragraph text',
+                fontSize: 22,
+                fontWeight: 'normal',
+                color: '#111827',
+              })
+            }
+            className="w-full py-2.5 px-4 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Type className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'টেক্সট বক্স যোগ করুন' : 'Add a text box'}</span>
+          </button>
+
+          {/* Brand Fonts / Custom Font Upload */}
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {lang === 'bn' ? 'কাস্টম / ব্র্যান্ড ফন্ট' : 'Brand Fonts'}
+              </span>
+              <span className="text-[10px] text-slate-500">.ttf / .otf / .woff</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fontInputRef.current?.click()}
+              className="w-full py-2 px-3 rounded-xl glass-tile text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#7D2AE8]" />
+              <span>{lang === 'bn' ? 'নিজস্ব ফন্ট আপলোড করুন' : 'Add your brand fonts'}</span>
+            </button>
+            {state.customFonts.length > 0 && (
+              <div className="space-y-1 pt-1">
+                {state.customFonts.map((cf) => (
+                  <div
+                    key={cf.id}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+                  >
+                    <span
+                      className="font-semibold truncate text-slate-700 dark:text-slate-200"
+                      style={{ fontFamily: cf.familyName }}
+                    >
+                      {cf.familyName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCustomFont(cf.id)}
+                      className="text-slate-400 hover:text-red-500 p-0.5 cursor-pointer"
+                      title="Remove font"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Default Text Styles */}
+          <div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              {lang === 'bn' ? 'ডিফল্ট টেক্সট স্টাইল' : 'Default text styles'}
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: lang === 'bn' ? 'বড় হেডিং লিখুন' : 'Add a heading',
+                    fontSize: 44,
+                    fontWeight: 'bold',
+                    color: '#0F172A',
+                  })
+                }
+                className="w-full text-left px-3.5 py-3 rounded-xl glass-tile text-xl font-extrabold text-slate-900 dark:text-white cursor-pointer"
+              >
+                {lang === 'bn' ? 'বড় হেডিং লিখুন' : 'Add a heading'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: lang === 'bn' ? 'সাব-হেডিং লিখুন' : 'Add a subheading',
+                    fontSize: 28,
+                    fontWeight: 'bold',
+                    color: '#1E293B',
+                  })
+                }
+                className="w-full text-left px-3.5 py-2.5 rounded-xl glass-tile text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+              >
+                {lang === 'bn' ? 'সাব-হেডিং লিখুন' : 'Add a subheading'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: lang === 'bn' ? 'বিস্তারিত লেখা লিখুন' : 'Add a little bit of body text',
+                    fontSize: 18,
+                    fontWeight: 'normal',
+                    color: '#334155',
+                  })
+                }
+                className="w-full text-left px-3.5 py-2.5 rounded-xl glass-tile text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                {lang === 'bn' ? 'সাধারণ বডি টেক্সট' : 'Add a little bit of body text'}
+              </button>
+            </div>
+          </div>
+
+          {/* Dynamic Text: Page Numbers */}
+          <div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              {lang === 'bn' ? 'ডাইনামিক টেক্সট' : 'Dynamic text'}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onAddText({
+                  text: '1',
+                  fontSize: 18,
+                  fontWeight: 'bold',
+                  isPageNumber: true,
+                  color: '#475569',
+                })
+              }
+              className="w-full p-2.5 rounded-xl glass-tile flex items-center gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                1 / 2
+              </div>
+              <div className="text-left">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  {lang === 'bn' ? 'পেইজ নাম্বার' : 'Page numbers'}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {lang === 'bn' ? 'প্রতি পেইজে অটোমেটিক সংখ্যা' : 'Auto-numbers on every page'}
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Offline Stylized Text Presets */}
+          <div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              {lang === 'bn' ? 'অফলাইন টাইপ স্টুডিও স্টাইল' : 'Font combinations & effects'}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: 'GLOW',
+                    fontSize: 48,
+                    fontWeight: 'bold',
+                    color: '#FFFFFF',
+                    textEffect: 'neon',
+                    effectColor: '#EC4899',
+                  })
+                }
+                className="p-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
+                style={{ textShadow: '0 0 8px #EC4899, 0 0 16px #EC4899' }}
+              >
+                NEON
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: 'BOLD',
+                    fontSize: 48,
+                    fontWeight: 'bold',
+                    color: '#1E293B',
+                    textEffect: 'splice',
+                    effectColor: '#38BDF8',
+                  })
+                }
+                className="p-2.5 rounded-xl glass-tile text-xs font-extrabold tracking-wider text-slate-900 dark:text-white cursor-pointer hover:scale-[1.03] transition"
+              >
+                SPLICE
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onAddText({
+                    text: 'OFFER',
+                    fontSize: 34,
+                    fontWeight: 'bold',
+                    color: '#FFFFFF',
+                    textEffect: 'background',
+                    effectColor: '#7D2AE8',
+                  })
+                }
+                className="p-2.5 rounded-xl bg-[#7D2AE8] text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
+              >
+                BADGE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. UPLOADS TAB (Photos & Videos with Temporary IndexedDB Backup) */}
+      {activeTab === 'uploads' && (
+        <div className="space-y-3.5">
+          <button
+            type="button"
+            onClick={() => mediaInputRef.current?.click()}
+            className="w-full py-2.5 px-4 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Upload className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'ফটো / ভিডিও আপলোড করুন' : 'Upload photos & videos'}</span>
+          </button>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                onUploadMediaFiles(e.dataTransfer.files);
+              }
+            }}
+            onClick={() => mediaInputRef.current?.click()}
+            className="glass-dropzone rounded-xl p-3 text-center cursor-pointer"
+          >
+            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              {lang === 'bn'
+                ? 'ছবি বা ভিডিও ড্র্যাগ করে ছাড়ুন অথবা ক্লিক করুন'
+                : 'Drag & drop images or videos here, or click to browse'}
+            </p>
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              {lang === 'bn'
+                ? 'সাময়িক ব্যাকআপ হিসেবে সংরক্ষিত থাকবে (রিসেট করলে মুছে যাবে)'
+                : 'Saved as temporary offline backup until you click Reset'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 glass-track p-1 rounded-xl text-[11px] font-bold">
+            {(['all', 'image', 'video'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setUploadFilter(k)}
+                className={`py-1.5 rounded-lg cursor-pointer transition ${
+                  uploadFilter === k
+                    ? 'glass-tab-active text-[#7D2AE8] dark:text-violet-300'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {k === 'all'
+                  ? lang === 'bn'
+                    ? 'সব'
+                    : 'All'
+                  : k === 'image'
+                  ? lang === 'bn'
+                    ? 'ছবি'
+                    : 'Images'
+                  : lang === 'bn'
+                  ? 'ভিডিও'
+                  : 'Videos'}
+              </button>
+            ))}
+          </div>
+
+          {state.uploadedAssets.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              {lang === 'bn'
+                ? 'এখনো কোনো ফটো বা ভিডিও আপলোড করা হয়নি।'
+                : 'No photos or videos uploaded yet.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {state.uploadedAssets
+                .filter((a) => uploadFilter === 'all' || a.kind === uploadFilter)
+                .map((asset) => (
+                  <div
+                    key={asset.id}
+                    className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 aspect-square"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onPlaceAsset(asset.id)}
+                      className="w-full h-full block cursor-pointer"
+                      title={lang === 'bn' ? 'পেইজে যোগ করুন' : 'Click to add to page'}
+                    >
+                      {asset.kind === 'video' ? (
+                        <video
+                          src={asset.src}
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={asset.src}
+                          alt={asset.name}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </button>
+                    {asset.kind === 'video' && (
+                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold flex items-center gap-1 pointer-events-none">
+                        <Film className="w-3 h-3" /> Video
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteAsset(asset.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 transition absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center shadow-sm cursor-pointer"
+                      title={lang === 'bn' ? 'মুছে ফেলুন' : 'Delete upload'}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. SIZE & BACKGROUND TAB */}
+      {activeTab === 'design' && (
+        <div className="space-y-4">
+          <div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              {lang === 'bn' ? 'পেইজ সাইজ প্রিসেট' : 'Canvas Size Presets'}
+            </div>
+            <div className="space-y-1.5">
+              {CUSTOM_CANVAS_PRESETS.map((preset) => {
+                const active = state.presetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      onApplyPreset(preset.id);
+                      setCustomWInput(preset.widthPx);
+                      setCustomHInput(preset.heightPx);
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between text-xs border transition cursor-pointer ${
+                      active
+                        ? 'border-[#7D2AE8] bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 font-bold'
+                        : 'glass-tile text-slate-700 dark:text-slate-200 font-semibold'
+                    }`}
+                  >
+                    <span>{lang === 'bn' ? preset.nameBn : preset.nameEn}</span>
+                    <span className="text-[10px] font-mono opacity-75">
+                      {preset.widthPx}×{preset.heightPx}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              {lang === 'bn' ? 'কাস্টম সাইজ (px)' : 'Custom Canvas Size (px)'}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-slate-500">Width</label>
+                <input
+                  type="number"
+                  min={200}
+                  max={2400}
+                  value={customWInput}
+                  onChange={(e) => setCustomWInput(Number(e.target.value) || 794)}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-500">Height</label>
+                <input
+                  type="number"
+                  min={200}
+                  max={2800}
+                  value={customHInput}
+                  onChange={(e) => setCustomHInput(Number(e.target.value) || 1123)}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onApplyCustomCanvasSize(customWInput, customHInput)}
+              className="w-full py-1.5 rounded-lg glass-btn-primary text-white text-xs font-bold cursor-pointer"
+            >
+              {lang === 'bn' ? 'সাইজ প্রয়োগ করুন' : 'Apply Custom Size'}
+            </button>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <span>{lang === 'bn' ? 'পেইজ ব্যাকগ্রাউন্ড রঙ' : 'Page Background'}</span>
+              <button
+                type="button"
+                onClick={onOpenPageBgPicker}
+                className="text-[11px] font-bold text-[#7D2AE8] hover:underline cursor-pointer"
+              >
+                {lang === 'bn' ? 'সব রঙ ও গ্রেডিয়েন্ট' : 'All colors & gradients'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenPageBgPicker}
+              className="w-full px-3 py-2 rounded-xl glass-tile flex items-center gap-2.5 text-xs font-semibold cursor-pointer"
+            >
+              <span
+                className="w-6 h-6 rounded-full border border-slate-300 shrink-0"
+                style={{ background: activePage?.background || '#ffffff' }}
+              />
+              <span>{lang === 'bn' ? 'ব্যাকগ্রাউন্ড রঙ বদলান' : 'Change active page background'}</span>
+            </button>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onResetCustomStudio}
+              className="w-full py-2 px-3 rounded-xl border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'bn'
+                  ? 'কাস্টম স্টুডিও রিসেট ও ব্যাকআপ মুছুন'
+                  : 'Reset Custom Studio & Clear Backup'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

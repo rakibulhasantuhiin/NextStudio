@@ -276,20 +276,40 @@ async function runNeuralPortraitCutout(
   try {
     const { removeBackground } = await import('@imgly/background-removal');
 
-    const resultBlob = await removeBackground(inputBlob, {
-      model: 'isnet_quint8',
-      device: 'cpu',
-      proxyToWorker: false,
-      output: {
-        format: 'image/png',
-        quality: 1,
-      },
-      progress: (key: string, current: number, total: number) => {
-        const isFetch = key.toLowerCase().includes('fetch');
-        const frac = total > 0 ? Math.max(0, Math.min(1, current / total)) : 0.5;
-        onStageProgress(frac, isFetch);
-      },
-    });
+    let resultBlob: Blob;
+    try {
+      // Primary: Half-precision ONNX model preserves fine beard, cap, hair & white clothing edges
+      resultBlob = await removeBackground(inputBlob, {
+        model: 'isnet_fp16',
+        device: 'cpu',
+        proxyToWorker: false,
+        output: {
+          format: 'image/png',
+          quality: 1,
+        },
+        progress: (key: string, current: number, total: number) => {
+          const isFetch = key.toLowerCase().includes('fetch');
+          const frac = total > 0 ? Math.max(0, Math.min(1, current / total)) : 0.5;
+          onStageProgress(frac, isFetch);
+        },
+      });
+    } catch (fp16Err) {
+      console.warn('[FreeAI] isnet_fp16 unavailable, falling back to isnet_quint8:', fp16Err);
+      resultBlob = await removeBackground(inputBlob, {
+        model: 'isnet_quint8',
+        device: 'cpu',
+        proxyToWorker: false,
+        output: {
+          format: 'image/png',
+          quality: 1,
+        },
+        progress: (key: string, current: number, total: number) => {
+          const isFetch = key.toLowerCase().includes('fetch');
+          const frac = total > 0 ? Math.max(0, Math.min(1, current / total)) : 0.5;
+          onStageProgress(frac, isFetch);
+        },
+      });
+    }
 
     const url = URL.createObjectURL(resultBlob);
     try {
@@ -312,109 +332,339 @@ async function runNeuralPortraitCutout(
 }
 
 /**
- * Cleans stray semi-transparent background spill (hair halo decontamination),
- * removes isolated floating background islands via connected-component analysis,
- * and keeps fine hair strands crisp and natural with zero background residue.
+ * Cleans stray semi-transparent background spill (strictly on 1-3px outer silhouette fringe),
+ * closes interior holes inside white shirts/caps/beards/skin via morphological closing + exterior flood-fill,
+ * removes isolated floating background specks, and restores crisp original foreground RGB inside the body.
  */
-function refineCutoutAlphaAndDecontaminate(cutoutCanvas: HTMLCanvasElement): void {
+function refineCutoutAlphaAndDecontaminate(
+  cutoutCanvas: HTMLCanvasElement,
+  origWorkingCanvas?: HTMLCanvasElement
+): void {
   const w = cutoutCanvas.width;
   const h = cutoutCanvas.height;
   const ctx = cutoutCanvas.getContext('2d')!;
   const imgData = ctx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
-  // 1) Keep only the main portrait silhouette (+ large valid body parts), removing isolated wall/leaf specks
+  const origData =
+    origWorkingCanvas &&
+    origWorkingCanvas.width === w &&
+    origWorkingCanvas.height === h
+      ? origWorkingCanvas.getContext('2d')!.getImageData(0, 0, w, h).data
+      : null;
+
   const totalPx = w * h;
-  const visited = new Uint8Array(totalPx);
-  const compId = new Int32Array(totalPx).fill(-1);
-  const queue = new Int32Array(totalPx);
-  const compSizes: number[] = [];
 
-  for (let i = 0; i < totalPx; i++) {
-    if (visited[i] || data[i * 4 + 3] < 48) continue;
-    const cid = compSizes.length;
-    let head = 0;
-    let tail = 0;
-    visited[i] = 1;
-    compId[i] = cid;
-    queue[tail++] = i;
+  // 1) Keep only main portrait silhouette (+ large connected body parts), dropping floating background noise specks
+  {
+    const visited = new Uint8Array(totalPx);
+    const compId = new Int32Array(totalPx).fill(-1);
+    const queue = new Int32Array(totalPx);
+    const compSizes: number[] = [];
 
-    while (head < tail) {
-      const p = queue[head++];
-      const x = p % w;
-      const y = (p - x) / w;
-
-      if (x > 0) {
-        const np = p - 1;
-        if (!visited[np] && data[np * 4 + 3] >= 48) {
-          visited[np] = 1;
-          compId[np] = cid;
-          queue[tail++] = np;
-        }
-      }
-      if (x < w - 1) {
-        const np = p + 1;
-        if (!visited[np] && data[np * 4 + 3] >= 48) {
-          visited[np] = 1;
-          compId[np] = cid;
-          queue[tail++] = np;
-        }
-      }
-      if (y > 0) {
-        const np = p - w;
-        if (!visited[np] && data[np * 4 + 3] >= 48) {
-          visited[np] = 1;
-          compId[np] = cid;
-          queue[tail++] = np;
-        }
-      }
-      if (y < h - 1) {
-        const np = p + w;
-        if (!visited[np] && data[np * 4 + 3] >= 48) {
-          visited[np] = 1;
-          compId[np] = cid;
-          queue[tail++] = np;
-        }
-      }
-    }
-    compSizes.push(tail);
-  }
-
-  if (compSizes.length > 1) {
-    let maxArea = 0;
-    for (const s of compSizes) {
-      if (s > maxArea) maxArea = s;
-    }
-    const minKeepArea = Math.max(80, Math.round(maxArea * 0.02));
     for (let i = 0; i < totalPx; i++) {
-      const cid = compId[i];
-      if (cid >= 0 && compSizes[cid] < minKeepArea) {
-        data[i * 4 + 3] = 0;
+      if (visited[i] || data[i * 4 + 3] < 48) continue;
+      const cid = compSizes.length;
+      let head = 0;
+      let tail = 0;
+      visited[i] = 1;
+      compId[i] = cid;
+      queue[tail++] = i;
+
+      while (head < tail) {
+        const p = queue[head++];
+        const x = p % w;
+        const y = (p - x) / w;
+
+        if (x > 0) {
+          const np = p - 1;
+          if (!visited[np] && data[np * 4 + 3] >= 48) {
+            visited[np] = 1;
+            compId[np] = cid;
+            queue[tail++] = np;
+          }
+        }
+        if (x < w - 1) {
+          const np = p + 1;
+          if (!visited[np] && data[np * 4 + 3] >= 48) {
+            visited[np] = 1;
+            compId[np] = cid;
+            queue[tail++] = np;
+          }
+        }
+        if (y > 0) {
+          const np = p - w;
+          if (!visited[np] && data[np * 4 + 3] >= 48) {
+            visited[np] = 1;
+            compId[np] = cid;
+            queue[tail++] = np;
+          }
+        }
+        if (y < h - 1) {
+          const np = p + w;
+          if (!visited[np] && data[np * 4 + 3] >= 48) {
+            visited[np] = 1;
+            compId[np] = cid;
+            queue[tail++] = np;
+          }
+        }
+      }
+      compSizes.push(tail);
+    }
+
+    if (compSizes.length > 1) {
+      let maxArea = 0;
+      for (const s of compSizes) {
+        if (s > maxArea) maxArea = s;
+      }
+      const minKeepArea = Math.max(96, Math.round(maxArea * 0.025));
+      for (let i = 0; i < totalPx; i++) {
+        const cid = compId[i];
+        if (cid >= 0 && compSizes[cid] < minKeepArea) {
+          data[i * 4 + 3] = 0;
+        }
       }
     }
   }
 
-  // 2) Snapshot clean RGB/Alpha so decontamination reads pure interior hair/clothing pixels
-  const src = new Uint8ClampedArray(data);
+  // 2) Build closed silhouette mask + bottom torso base barrier, then flood-fill ONLY true exterior background
+  //    so enclosed white-clothing / beard / cap / chest pockets NEVER leak blue backdrop inside the body.
+  const rawSolid = new Uint8Array(totalPx);
+  let fgTopY = h;
+  let fgBottomY = 0;
+  let bottomLeftX = w;
+  let bottomRightX = -1;
 
   for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
     for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
+      const p = rowOff + x;
+      if (data[p * 4 + 3] >= 110) {
+        rawSolid[p] = 1;
+        if (y < fgTopY) fgTopY = y;
+        if (y > fgBottomY) fgBottomY = y;
+      }
+    }
+  }
+
+  if (fgBottomY > fgTopY) {
+    const bottomBandStart = Math.max(fgTopY, fgBottomY - Math.round((fgBottomY - fgTopY) * 0.14));
+    for (let y = bottomBandStart; y <= fgBottomY; y++) {
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        if (rawSolid[rowOff + x]) {
+          if (x < bottomLeftX) bottomLeftX = x;
+          if (x > bottomRightX) bottomRightX = x;
+        }
+      }
+    }
+  }
+
+  // Morphological closing (dilate r=3 then erode r=2) seals tiny contour pinholes on white shirts/caps
+  const dilated = new Uint8Array(totalPx);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - 3);
+    const y1 = Math.min(h - 1, y + 3);
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (rawSolid[p]) {
+        dilated[p] = 1;
+        continue;
+      }
+      const x0 = Math.max(0, x - 3);
+      const x1 = Math.min(w - 1, x + 3);
+      let hit = 0;
+      for (let ny = y0; ny <= y1 && !hit; ny++) {
+        const nOff = ny * w;
+        for (let nx = x0; nx <= x1; nx++) {
+          if (rawSolid[nOff + nx]) {
+            hit = 1;
+            break;
+          }
+        }
+      }
+      dilated[p] = hit;
+    }
+  }
+
+  const closedBarrier = new Uint8Array(totalPx);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - 2);
+    const y1 = Math.min(h - 1, y + 2);
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (!dilated[p]) continue;
+      const x0 = Math.max(0, x - 2);
+      const x1 = Math.min(w - 1, x + 2);
+      let allHit = 1;
+      for (let ny = y0; ny <= y1 && allHit; ny++) {
+        const nOff = ny * w;
+        for (let nx = x0; nx <= x1; nx++) {
+          if (!dilated[nOff + nx]) {
+            allHit = 0;
+            break;
+          }
+        }
+      }
+      if (allHit || rawSolid[p]) {
+        closedBarrier[p] = 1;
+      }
+    }
+  }
+
+  // Anchor bottom torso base across [bottomLeftX, bottomRightX] so white Panjabi/shirt pockets cannot leak out bottom edge
+  if (bottomRightX > bottomLeftX && fgBottomY >= h - 6) {
+    const baseY = Math.min(h - 1, fgBottomY);
+    for (let x = bottomLeftX; x <= bottomRightX; x++) {
+      closedBarrier[baseY * w + x] = 1;
+      if (baseY > 0) closedBarrier[(baseY - 1) * w + x] = 1;
+    }
+  }
+
+  // BFS exterior background flood-fill starting strictly from outer margins (never inside body)
+  const exteriorVisited = new Uint8Array(totalPx);
+  {
+    const q = new Int32Array(totalPx);
+    let head = 0;
+    let tail = 0;
+    const trySeed = (p: number) => {
+      if (!exteriorVisited[p] && !closedBarrier[p]) {
+        exteriorVisited[p] = 1;
+        q[tail++] = p;
+      }
+    };
+
+    for (let x = 0; x < w; x++) {
+      trySeed(x); // top row
+      if (x < bottomLeftX - 4 || x > bottomRightX + 4 || fgBottomY < h - 6) {
+        trySeed((h - 1) * w + x); // bottom row strictly outside torso span
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      trySeed(y * w);
+      trySeed(y * w + (w - 1));
+    }
+
+    while (head < tail) {
+      const p = q[head++];
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x > 0) trySeed(p - 1);
+      if (x < w - 1) trySeed(p + 1);
+      if (y > 0) trySeed(p - w);
+      if (y < h - 1) trySeed(p + w);
+    }
+  }
+
+  // 3) Compute horizontal silhouette envelope per row to recover partial edge dips on white clothing/shoulders
+  const rowLeft = new Int32Array(h).fill(w);
+  const rowRight = new Int32Array(h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    const off = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = off + x;
+      if (!exteriorVisited[p] || data[p * 4 + 3] >= 185) {
+        if (x < rowLeft[y]) rowLeft[y] = x;
+        if (x > rowRight[y]) rowRight[y] = x;
+      }
+    }
+  }
+
+  // Restore solid alpha = 255 & crisp original RGB for ALL interior pixels (!exteriorVisited)
+  // AND recover any patchy low-alpha pixels enclosed inside the horizontal torso/beard span
+  for (let y = 0; y < h; y++) {
+    const off = y * w;
+    const rl = rowLeft[y];
+    const rr = rowRight[y];
+    for (let x = 0; x < w; x++) {
+      const p = off + x;
+      const idx = p * 4;
+      const isInteriorFlood = !exteriorVisited[p];
+
+      // Check if surrounded closely above & below by solid foreground (catches subtle shoulder/collar indentations)
+      let enclosedVertically = false;
+      if (!isInteriorFlood && data[idx + 3] > 20 && data[idx + 3] < 245 && rl < rr && x > rl + 6 && x < rr - 6) {
+        let hasTopFg = false;
+        let hasBottomFg = false;
+        for (let dy = 1; dy <= 16 && y - dy >= 0; dy += 3) {
+          if (data[((y - dy) * w + x) * 4 + 3] >= 210) {
+            hasTopFg = true;
+            break;
+          }
+        }
+        for (let dy = 1; dy <= 16 && y + dy < h; dy += 3) {
+          if (data[((y + dy) * w + x) * 4 + 3] >= 210) {
+            hasBottomFg = true;
+            break;
+          }
+        }
+        enclosedVertically = hasTopFg && hasBottomFg;
+      }
+
+      if (isInteriorFlood || enclosedVertically) {
+        data[idx + 3] = 255;
+        if (origData && origData[idx + 3] >= 160) {
+          data[idx] = origData[idx];
+          data[idx + 1] = origData[idx + 1];
+          data[idx + 2] = origData[idx + 2];
+        }
+      }
+    }
+  }
+
+  // 4) Identify pixels strictly within 3px of exterior background so interior clothes/skin are NEVER thinned!
+  const isEdgeFringe = new Uint8Array(totalPx);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - 3);
+    const y1 = Math.min(h - 1, y + 3);
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (exteriorVisited[p]) {
+        // Exterior pixel with semi-transparent alpha (hair wisps / soft outer fringe)
+        if (data[p * 4 + 3] > 0) isEdgeFringe[p] = 1;
+        continue;
+      }
+      const x0 = Math.max(0, x - 3);
+      const x1 = Math.min(w - 1, x + 3);
+      let touchesExt = false;
+      for (let ny = y0; ny <= y1 && !touchesExt; ny++) {
+        const nOff = ny * w;
+        for (let nx = x0; nx <= x1; nx++) {
+          if (exteriorVisited[nOff + nx]) {
+            touchesExt = true;
+            break;
+          }
+        }
+      }
+      if (touchesExt) isEdgeFringe[p] = 1;
+    }
+  }
+
+  // 5) Decontaminate ONLY the outer 1-3px silhouette fringe (preserves crisp hair & removes studio halo)
+  const src = new Uint8ClampedArray(data);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const idx = p * 4;
       const a = src[idx + 3];
 
-      // Strip near-zero residual noise specks
       if (a <= 18) {
         data[idx + 3] = 0;
         continue;
       }
 
-      // Tighten semi-transparent outer fringe to eliminate grey/green background haze
-      if (a < 238) {
-        const norm = (a - 18) / (238 - 18);
-        const tightened = Math.round(Math.pow(norm, 1.24) * 255);
+      if (!isEdgeFringe[p]) {
+        // Strictly inside body/head: keep 100% solid & untampered
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      if (a < 242) {
+        const norm = (a - 18) / (242 - 18);
+        const tightened = Math.round(Math.pow(norm, 1.12) * 255);
         data[idx + 3] = Math.max(0, Math.min(255, tightened));
 
-        // Pull true foreground hair/cloth color from nearest solid interior pixels (radius 5)
+        // Pull pure foreground hair/cloth color from solid interior neighbors (radius 5)
         let sumR = 0;
         let sumG = 0;
         let sumB = 0;
@@ -427,8 +677,7 @@ function refineCutoutAlphaAndDecontaminate(cutoutCanvas: HTMLCanvasElement): voi
             const nx = x + dx;
             if (nx < 0 || nx >= w) continue;
             const nIdx = (ny * w + nx) * 4;
-            const na = src[nIdx + 3];
-            if (na >= 242) {
+            if (src[nIdx + 3] >= 248) {
               const dist = Math.hypot(dx, dy) || 1;
               const wt = 1 / dist;
               sumR += src[nIdx] * wt;
@@ -443,7 +692,7 @@ function refineCutoutAlphaAndDecontaminate(cutoutCanvas: HTMLCanvasElement): voi
           const pureR = sumR / weightSum;
           const pureG = sumG / weightSum;
           const pureB = sumB / weightSum;
-          const deconStrength = Math.min(0.9, (1 - norm) * 0.94 + 0.16);
+          const deconStrength = Math.min(0.88, (1 - norm) * 0.9 + 0.12);
           data[idx] = Math.round(src[idx] * (1 - deconStrength) + pureR * deconStrength);
           data[idx + 1] = Math.round(src[idx + 1] * (1 - deconStrength) + pureG * deconStrength);
           data[idx + 2] = Math.round(src[idx + 2] * (1 - deconStrength) + pureB * deconStrength);
@@ -1139,7 +1388,7 @@ export async function generateFreeAiSinglePassport(
     labelEn: 'Applying 4K clarity, denoise & studio framing...',
   });
 
-  refineCutoutAlphaAndDecontaminate(cutoutCanvas);
+  refineCutoutAlphaAndDecontaminate(cutoutCanvas, workingCanvas);
   const nativeFace = await nativeFacePromise;
   if (!preserveExactCrop && nativeFace?.eyeTiltDeg) {
     cutoutCanvas = straightenCutoutByAngle(cutoutCanvas, nativeFace.eyeTiltDeg);
@@ -1267,7 +1516,7 @@ export async function generateFreeAiCouplePassport(
     });
   });
 
-  refineCutoutAlphaAndDecontaminate(boyCutout);
+  refineCutoutAlphaAndDecontaminate(boyCutout, boyWorking);
   const boyFace = await boyFacePromise;
   if (boyFace?.eyeTiltDeg) {
     boyCutout = straightenCutoutByAngle(boyCutout, boyFace.eyeTiltDeg);
@@ -1294,7 +1543,7 @@ export async function generateFreeAiCouplePassport(
     });
   });
 
-  refineCutoutAlphaAndDecontaminate(girlCutout);
+  refineCutoutAlphaAndDecontaminate(girlCutout, girlWorking);
   const girlFace = await girlFacePromise;
   if (girlFace?.eyeTiltDeg) {
     girlCutout = straightenCutoutByAngle(girlCutout, girlFace.eyeTiltDeg);

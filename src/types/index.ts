@@ -2,8 +2,10 @@ import { CvData } from './cv';
 import { ReadyDocState } from './readyDocs';
 export * from './cv';
 export * from './readyDocs';
+export * from './customStudio';
 
 export type StudioMode =
+  | 'custom'
   | 'passport'
   | 'photoprint'
   | 'nid'

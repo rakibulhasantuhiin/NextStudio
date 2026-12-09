@@ -1,9 +1,12 @@
-import { StudioState } from '../types';
+import { CustomStudioState, StudioState } from '../types';
 
 const DB_NAME = 'NextStudioOfflineDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'workspace';
+const CUSTOM_STORE_NAME = 'custom_studio';
+const CUSTOM_MEDIA_STORE = 'custom_media';
 const STATE_RECORD_KEY = 'current_project';
+const CUSTOM_STATE_KEY = 'custom_studio_backup';
 
 const STORAGE_KEY = 'nextstudio_saved_project_v3';
 const LEGACY_STORAGE_KEY_V2 = 'photostudio_bd_saved_project_v2';
@@ -22,6 +25,12 @@ function openOfflineDB(): Promise<IDBDatabase | null> {
         const db = request.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME);
+        }
+        if (!db.objectStoreNames.contains(CUSTOM_STORE_NAME)) {
+          db.createObjectStore(CUSTOM_STORE_NAME);
+        }
+        if (!db.objectStoreNames.contains(CUSTOM_MEDIA_STORE)) {
+          db.createObjectStore(CUSTOM_MEDIA_STORE);
         }
       };
       request.onsuccess = () => {
@@ -46,6 +55,142 @@ function openOfflineDB(): Promise<IDBDatabase | null> {
   });
 
   return cachedDbPromise;
+}
+
+/**
+ * Saves temporary Custom Studio workspace (pages, fonts, images, and references to video blobs)
+ * in IndexedDB so uploads persist across refreshes until the user hits Reset.
+ */
+export async function saveCustomVideoBlob(assetId: string, blob: Blob): Promise<boolean> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return false;
+    return await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(CUSTOM_MEDIA_STORE, 'readwrite');
+      tx.objectStore(CUSTOM_MEDIA_STORE).put(blob, assetId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function loadCustomVideoBlob(assetId: string): Promise<Blob | null> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return null;
+    return await new Promise<Blob | null>((resolve) => {
+      const tx = db.transaction(CUSTOM_MEDIA_STORE, 'readonly');
+      const req = tx.objectStore(CUSTOM_MEDIA_STORE).get(assetId);
+      req.onsuccess = () => resolve((req.result as Blob) || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCustomStudioBackup(state: CustomStudioState): Promise<boolean> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return false;
+    // Strip transient blob: URLs before storing (videos hydrate from CUSTOM_MEDIA_STORE by assetId)
+    const sanitized: CustomStudioState = {
+      ...state,
+      uploadedAssets: state.uploadedAssets.map((a) => ({
+        ...a,
+        src: a.kind === 'video' ? '' : a.src,
+      })),
+      pages: state.pages.map((p) => ({
+        ...p,
+        elements: p.elements.map((el) =>
+          el.type === 'video' && el.mediaAssetId
+            ? { ...el, src: '' }
+            : el
+        ),
+      })),
+    };
+    return await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(CUSTOM_STORE_NAME, 'readwrite');
+      tx.objectStore(CUSTOM_STORE_NAME).put(sanitized, CUSTOM_STATE_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function loadCustomStudioBackup(): Promise<CustomStudioState | null> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return null;
+    const saved = await new Promise<CustomStudioState | null>((resolve) => {
+      const tx = db.transaction(CUSTOM_STORE_NAME, 'readonly');
+      const req = tx.objectStore(CUSTOM_STORE_NAME).get(CUSTOM_STATE_KEY);
+      req.onsuccess = () => resolve((req.result as CustomStudioState) || null);
+      req.onerror = () => resolve(null);
+    });
+    if (!saved) return null;
+
+    // Rehydrate stored video Blobs into live ObjectURLs
+    const videoUrlMap = new Map<string, string>();
+    for (const asset of saved.uploadedAssets || []) {
+      if (asset.kind === 'video') {
+        const blob = await loadCustomVideoBlob(asset.id);
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          videoUrlMap.set(asset.id, url);
+        }
+      }
+    }
+
+    const hydratedAssets = (saved.uploadedAssets || [])
+      .map((asset) => {
+        if (asset.kind === 'video') {
+          const url = videoUrlMap.get(asset.id);
+          return url ? { ...asset, src: url } : null;
+        }
+        return asset;
+      })
+      .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+    const hydratedPages = (saved.pages || []).map((page) => ({
+      ...page,
+      elements: (page.elements || []).map((el) => {
+        if (el.type === 'video' && el.mediaAssetId) {
+          const url = videoUrlMap.get(el.mediaAssetId);
+          return { ...el, src: url || '' };
+        }
+        return el;
+      }),
+    }));
+
+    return {
+      ...saved,
+      uploadedAssets: hydratedAssets,
+      pages: hydratedPages,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearCustomStudioBackup(): Promise<void> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction([CUSTOM_STORE_NAME, CUSTOM_MEDIA_STORE], 'readwrite');
+      tx.objectStore(CUSTOM_STORE_NAME).clear();
+      tx.objectStore(CUSTOM_MEDIA_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
 }
 
 /**

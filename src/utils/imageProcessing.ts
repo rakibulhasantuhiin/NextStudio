@@ -341,9 +341,13 @@ export function removeBackgroundCanvas(
   const safeTop = h * 0.15;
   const safeBottom = h * 0.88;
 
+  const totalPx = w * h;
+  const bgFactor = new Float32Array(totalPx);
+
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
+      const p = y * w + x;
+      const idx = p * 4;
       const r = data[idx];
       const g = data[idx + 1];
       const b = data[idx + 2];
@@ -381,27 +385,61 @@ export function removeBackgroundCanvas(
       // Adaptive threshold calculation
       let threshold = baseThreshold;
       if (y < h * 0.14) {
-        threshold *= 1.3; // Top strip is almost certainly background
+        threshold *= 1.25; // Top strip is likely background
       } else if (x < w * 0.07 || x > w * 0.93) {
-        threshold *= 1.2; // Far edges are background
+        threshold *= 1.18; // Far edges are likely background
       } else if (x > safeLeft && x < safeRight && y > safeTop && y < safeBottom) {
-        threshold *= 0.65; // Protect central subject
+        threshold *= 0.55; // Protect central torso/clothing strongly
       }
 
       // If recognized as skin or hair, protect heavily
       if (isSkin) {
-        threshold *= 0.35;
+        threshold *= 0.32;
       } else if (isHair) {
-        threshold *= 0.40;
+        threshold *= 0.38;
       }
 
       if (minDist < threshold) {
-        const factor = Math.min(1, Math.max(0, (threshold - minDist) / featherVal));
-        // Anti-aliased matte blend with target background
-        data[idx] = Math.round(targetR * factor + r * (1 - factor));
-        data[idx + 1] = Math.round(targetG * factor + g * (1 - factor));
-        data[idx + 2] = Math.round(targetB * factor + b * (1 - factor));
+        bgFactor[p] = Math.min(1, Math.max(0, (threshold - minDist) / featherVal));
       }
+    }
+  }
+
+  // Only allow background replacement on pixels reachable from outer top/left/right borders
+  // (prevents white shirts, caps, or beards inside the torso from getting blue patches!)
+  const reachable = new Uint8Array(totalPx);
+  const queue = new Int32Array(totalPx);
+  let head = 0;
+  let tail = 0;
+  const seed = (p: number) => {
+    if (!reachable[p] && bgFactor[p] > 0.08) {
+      reachable[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+  for (let x = 0; x < w; x++) seed(x);
+  for (let y = 0; y < Math.floor(h * 0.85); y++) {
+    seed(y * w);
+    seed(y * w + (w - 1));
+  }
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % w;
+    const y = (p - x) / w;
+    if (x > 0) seed(p - 1);
+    if (x < w - 1) seed(p + 1);
+    if (y > 0) seed(p - w);
+    if (y < h - 1) seed(p + w);
+  }
+
+  for (let p = 0; p < totalPx; p++) {
+    if (!reachable[p]) continue;
+    const factor = bgFactor[p];
+    if (factor > 0) {
+      const idx = p * 4;
+      data[idx] = Math.round(targetR * factor + data[idx] * (1 - factor));
+      data[idx + 1] = Math.round(targetG * factor + data[idx + 1] * (1 - factor));
+      data[idx + 2] = Math.round(targetB * factor + data[idx + 2] * (1 - factor));
     }
   }
 

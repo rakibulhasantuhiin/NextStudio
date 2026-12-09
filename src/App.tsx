@@ -21,7 +21,12 @@ import {
   Printer,
   ScrollText,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
+import { CustomCanvasStage } from './components/CustomStudio/CustomCanvasStage';
+import { CustomElementRenderer } from './components/CustomStudio/CustomElementRenderer';
+import { CustomStudioSidebar } from './components/CustomStudio/CustomStudioSidebar';
+import { CustomToolbar } from './components/CustomStudio/CustomToolbar';
 import { CvControls } from './components/CvStudio/CvControls';
 import { CvSheetRenderer } from './components/CvStudio/CvSheetRenderer';
 import { CvWorkspace } from './components/CvStudio/CvWorkspace';
@@ -48,6 +53,15 @@ import { ToolId } from './components/ToolsStudio/SharedToolUI';
 import { ToolsWorkspace } from './components/ToolsStudio/ToolsWorkspace';
 import {
   CropRect,
+  CustomAnimationType,
+  CustomCanvasElement,
+  CustomColorTarget,
+  CustomFontAsset,
+  CustomPage,
+  CustomSidebarTab,
+  CustomStudioState,
+  CustomTextEffectType,
+  CustomUploadedAsset,
   CuttingGuideStyle,
   CvData,
   DocumentFitMode,
@@ -101,6 +115,18 @@ import {
 import { exportCvElementToImage, exportCvElementToPdf } from './utils/cvExport';
 import { createEmptyCvData, getCvPaperDimensions } from './utils/cvTemplates';
 import {
+  CUSTOM_CANVAS_PRESETS,
+  CUSTOM_FRAMES,
+  CUSTOM_GRAPHICS,
+  CUSTOM_SHAPES,
+  createDefaultCustomStudioState,
+  extractColorsFromImageSrc,
+  measureTextBoxHeight,
+  registerOfflineFontFace,
+  uid,
+} from './utils/customStudioData';
+import { exportCustomStudioToImage, exportCustomStudioToPdf } from './utils/customStudioExport';
+import {
   compositeCutoutWithBackdrop,
   enhanceStudioPortrait4k,
   generateFreeAiCouplePassport,
@@ -118,11 +144,15 @@ import {
   resolveReadyDocPaper,
 } from './utils/readyDocs';
 import {
+  clearCustomStudioBackup,
   exportProjectAsJson,
   importProjectFromJson,
+  loadCustomStudioBackup,
   loadQuickPrefs,
   loadStateFromLocal,
   loadStateOffline,
+  saveCustomStudioBackup,
+  saveCustomVideoBlob,
   saveStateOffline,
 } from './utils/storage';
 
@@ -151,6 +181,7 @@ interface StudioHistorySnapshot {
   photoPrintSettings: PhotoPrintSettings;
   cvData: CvData;
   readyDocState: ReadyDocState;
+  customStudioState: CustomStudioState;
 }
 
 const MAX_UNDO_HISTORY = 45;
@@ -185,7 +216,8 @@ function areSnapshotsEqual(
     a.lamination === b.lamination &&
     a.photoPrintSettings === b.photoPrintSettings &&
     a.cvData === b.cvData &&
-    a.readyDocState === b.readyDocState
+    a.readyDocState === b.readyDocState &&
+    a.customStudioState === b.customStudioState
   );
 }
 
@@ -380,6 +412,20 @@ export default function App() {
   const [readyDocShowGallery, setReadyDocShowGallery] = useState<boolean>(true);
   const [toolsInitialTool, setToolsInitialTool] = useState<ToolId>('dashboard');
 
+  // Custom Canva-Style Offline Design Studio State
+  const [customStudioState, setCustomStudioState] = useState<CustomStudioState>(() =>
+    createDefaultCustomStudioState()
+  );
+  const [customTab, setCustomTab] = useState<CustomSidebarTab>('elements');
+  const [customSelectedElementId, setCustomSelectedElementId] = useState<string | null>(null);
+  const [customEditingElementId, setCustomEditingElementId] = useState<string | null>(null);
+  const [customColorTarget, setCustomColorTarget] = useState<CustomColorTarget>(null);
+  const [isEyedropperActive, setIsEyedropperActive] = useState<boolean>(false);
+  const [copiedCustomStyle, setCopiedCustomStyle] = useState<Partial<CustomCanvasElement> | null>(
+    null
+  );
+  const customFontUploadQuickRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (mode !== 'tools' && toolsInitialTool !== 'dashboard') {
       setToolsInitialTool('dashboard');
@@ -509,6 +555,13 @@ export default function App() {
           });
         }
       }
+      const savedCustom = await loadCustomStudioBackup();
+      if (active && savedCustom && savedCustom.pages && savedCustom.pages.length > 0) {
+        setCustomStudioState(savedCustom);
+        for (const cf of savedCustom.customFonts || []) {
+          void registerOfflineFontFace(cf);
+        }
+      }
       hasHydratedRef.current = true;
       setIsHydrated(true);
     })();
@@ -516,6 +569,24 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // 2B. Temporary Offline Backup Sync for Custom Studio (keeps uploads & videos until Reset)
+  const customBackupTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    if (customBackupTimerRef.current !== null) {
+      window.clearTimeout(customBackupTimerRef.current);
+    }
+    customBackupTimerRef.current = window.setTimeout(() => {
+      customBackupTimerRef.current = null;
+      void saveCustomStudioBackup(customStudioState);
+    }, 550);
+    return () => {
+      if (customBackupTimerRef.current !== null) {
+        window.clearTimeout(customBackupTimerRef.current);
+      }
+    };
+  }, [customStudioState]);
 
   // 3. Theme Toggle Effect: Controls HTML and Body dark class
   useEffect(() => {
@@ -654,6 +725,7 @@ export default function App() {
       photoPrintSettings,
       cvData,
       readyDocState,
+      customStudioState,
     }),
     [
       photoPreset,
@@ -680,6 +752,7 @@ export default function App() {
       photoPrintSettings,
       cvData,
       readyDocState,
+      customStudioState,
     ]
   );
 
@@ -780,6 +853,7 @@ export default function App() {
     setPhotoPrintSettings(snap.photoPrintSettings);
     setCvData(snap.cvData);
     setReadyDocState(snap.readyDocState);
+    setCustomStudioState(snap.customStudioState);
   };
 
   const handleUndo = () => {
@@ -865,7 +939,9 @@ export default function App() {
   useEffect(() => {
     const isLand = orientation === 'landscape';
     const wMm =
-      mode === 'cv'
+      mode === 'custom'
+        ? customStudioState.canvasWidthMm
+        : mode === 'cv'
         ? 210
         : mode === 'readydocs'
         ? activeReadyDocPaper.widthMm
@@ -873,7 +949,9 @@ export default function App() {
         ? currentPaper.height
         : currentPaper.width;
     const hMm =
-      mode === 'cv'
+      mode === 'custom'
+        ? customStudioState.canvasHeightMm
+        : mode === 'cv'
         ? 297
         : mode === 'readydocs'
         ? activeReadyDocPaper.heightMm
@@ -894,6 +972,8 @@ export default function App() {
     orientation,
     activeReadyDocPaper.widthMm,
     activeReadyDocPaper.heightMm,
+    customStudioState.canvasWidthMm,
+    customStudioState.canvasHeightMm,
   ]);
 
   // Keep Lamination cards inside sheet bounds whenever paper size or orientation changes
@@ -983,8 +1063,11 @@ export default function App() {
         laminationEditingSide !== null ||
         editingDocumentPageIndex !== null;
 
-      // Undo: Ctrl+Z or Cmd+Z (when no image editor modal is blocking)
-      if (hasPrimaryMod && key === 'z' && !e.shiftKey && !modalOpen) {
+      // Undo: Ctrl+Z or Cmd+Z (when no image editor modal or inline textarea is blocking)
+      const activeTag = (e.target as HTMLElement)?.tagName?.toLowerCase() || '';
+      const isTypingText = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || (e.target as HTMLElement)?.isContentEditable;
+
+      if (hasPrimaryMod && key === 'z' && !e.shiftKey && !modalOpen && !isTypingText) {
         e.preventDefault();
         handleUndoRef.current();
         return;
@@ -994,7 +1077,8 @@ export default function App() {
       if (
         hasPrimaryMod &&
         ((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)) &&
-        !modalOpen
+        !modalOpen &&
+        !isTypingText
       ) {
         e.preventDefault();
         handleRedoRef.current();
@@ -1020,29 +1104,53 @@ export default function App() {
         mode === 'passport' &&
         !modalOpen &&
         photos.length > 0 &&
-        !['input', 'textarea', 'select'].includes((e.target as HTMLElement)?.tagName?.toLowerCase() || '') &&
+        !isTypingText &&
         !(window.getSelection()?.toString()?.trim())
       ) {
         e.preventDefault();
         void handleCopyPassportPhotoRef.current();
         return;
       }
+      // Delete selected Custom Studio element: Delete or Backspace
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        mode === 'custom' &&
+        customSelectedElementId &&
+        !customEditingElementId &&
+        !isTypingText
+      ) {
+        e.preventDefault();
+        setCustomStudioState((prev) => ({
+          ...prev,
+          pages: prev.pages.map((p) =>
+            p.id === prev.activePageId
+              ? { ...p, elements: p.elements.filter((el) => el.id !== customSelectedElementId) }
+              : p
+          ),
+        }));
+        setCustomSelectedElementId(null);
+        return;
+      }
       // Add copy: '+'
-      if (e.key === '+' || e.key === '=') {
-        if (!['input', 'textarea'].includes((e.target as HTMLElement).tagName.toLowerCase())) {
+      if ((e.key === '+' || e.key === '=') && mode === 'passport') {
+        if (!isTypingText) {
           e.preventDefault();
           setManualCount((c) => c + 1);
         }
       }
       // Remove copy: '-'
-      if (e.key === '-') {
-        if (!['input', 'textarea'].includes((e.target as HTMLElement).tagName.toLowerCase())) {
+      if (e.key === '-' && mode === 'passport') {
+        if (!isTypingText) {
           e.preventDefault();
           setManualCount((c) => Math.max(1, c - 1));
         }
       }
       // Close any open modal: 'Escape'
       if (e.key === 'Escape') {
+        if (isEyedropperActive) {
+          setIsEyedropperActive(false);
+          return;
+        }
         if (
           isShortcutsOpen ||
           editingPhotoIndex !== null ||
@@ -1063,7 +1171,7 @@ export default function App() {
       }
       // Help: '?'
       if (e.key === '?') {
-        if (!['input', 'textarea'].includes((e.target as HTMLElement).tagName.toLowerCase())) {
+        if (!isTypingText) {
           e.preventDefault();
           setIsShortcutsOpen(true);
         }
@@ -1084,12 +1192,15 @@ export default function App() {
     nidEditingSide,
     laminationEditingSide,
     editingDocumentPageIndex,
+    customSelectedElementId,
+    customEditingElementId,
+    isEyedropperActive,
   ]);
 
-  // Global Ctrl+V / Cmd+V Paste Image Listener in Passport Mode
+  // Global Ctrl+V / Cmd+V Paste Image Listener in Passport & Custom Studio Modes
   useEffect(() => {
     const handleGlobalPaste = async (e: ClipboardEvent) => {
-      if (mode !== 'passport') return;
+      if (mode !== 'passport' && mode !== 'custom') return;
       const modalOpen =
         editingPhotoIndex !== null ||
         croppingPhotoIndex !== null ||
@@ -1103,6 +1214,29 @@ export default function App() {
       const targetEl = e.target as HTMLElement | null;
       const tag = targetEl?.tagName?.toLowerCase() || '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || targetEl?.isContentEditable) {
+        return;
+      }
+
+      if (mode === 'custom') {
+        const mediaFiles = Array.from(e.clipboardData?.files || []).filter(
+          (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
+        );
+        if (mediaFiles.length > 0) {
+          e.preventDefault();
+          void handleCustomUploadMediaRef.current(mediaFiles, customStudioState.activePageId);
+          return;
+        }
+        const imgFiles = await extractImagesFromDataTransferRef.current(e.clipboardData);
+        if (imgFiles.length > 0) {
+          e.preventDefault();
+          void handleCustomUploadMediaRef.current(imgFiles, customStudioState.activePageId);
+          return;
+        }
+        const plain = e.clipboardData?.getData('text/plain')?.trim();
+        if (plain) {
+          e.preventDefault();
+          handleCustomAddTextRef.current({ text: plain, fontSize: 28, color: '#111827' });
+        }
         return;
       }
 
@@ -1124,6 +1258,7 @@ export default function App() {
     return () => window.removeEventListener('paste', handleGlobalPaste);
   }, [
     mode,
+    customStudioState.activePageId,
     editingPhotoIndex,
     croppingPhotoIndex,
     pendingAutoStudioCrop,
@@ -3673,7 +3808,9 @@ export default function App() {
     const isLand = orientation === 'landscape';
     const cvPaper = mode === 'cv' ? getCvPaperDimensions(cvData) : null;
     const widthMm =
-      mode === 'cv' && cvPaper
+      mode === 'custom'
+        ? customStudioState.canvasWidthMm
+        : mode === 'cv' && cvPaper
         ? cvPaper.widthMm
         : mode === 'readydocs'
         ? activeReadyDocPaper.widthMm
@@ -3681,7 +3818,9 @@ export default function App() {
         ? currentPaper.height
         : currentPaper.width;
     const heightMm =
-      mode === 'cv' && cvPaper
+      mode === 'custom'
+        ? customStudioState.canvasHeightMm
+        : mode === 'cv' && cvPaper
         ? cvPaper.heightMm
         : mode === 'readydocs'
         ? activeReadyDocPaper.heightMm
@@ -3689,7 +3828,9 @@ export default function App() {
         ? currentPaper.width
         : currentPaper.height;
     const title =
-      mode === 'cv'
+      mode === 'custom'
+        ? `NextStudio Custom Design (${customStudioState.pages.length} Pages)`
+        : mode === 'cv'
         ? `NextStudio CV - ${cvData.fullName || 'Resume'}`
         : mode === 'readydocs'
         ? `NextStudio - ${activeReadyDocTemplate.titleEn}`
@@ -3719,6 +3860,23 @@ export default function App() {
   const handleDownloadPdf = async (overrideDocPages?: DocumentPageItem[]) => {
     const effectiveMode: StudioMode = overrideDocPages ? 'document' : mode;
     if (effectiveMode === 'tools') return;
+    if (effectiveMode === 'custom') {
+      const exportNode = document.getElementById('custom-clean-export-node');
+      if (!exportNode) return;
+      setIsExporting(true);
+      await yieldToPaintFrame();
+      try {
+        await exportCustomStudioToPdf(
+          exportNode,
+          customStudioState.canvasWidthMm,
+          customStudioState.canvasHeightMm,
+          `NextStudio_Custom_${customStudioState.presetId}.pdf`
+        );
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
     if (effectiveMode === 'cv') {
       const exportNode = document.getElementById('cv-clean-export-node');
       if (!exportNode) return;
@@ -3810,6 +3968,28 @@ export default function App() {
   const handleDownloadImage = async (format: 'png' | 'jpeg') => {
     if (mode === 'tools') return;
     const ext = format === 'png' ? 'png' : 'jpg';
+    if (mode === 'custom') {
+      const exportNode = document.getElementById('custom-clean-export-node');
+      if (!exportNode) return;
+      const visiblePages = customStudioState.pages.filter((p) => !p.hidden);
+      const activeIdx = Math.max(
+        0,
+        visiblePages.findIndex((p) => p.id === customStudioState.activePageId)
+      );
+      setIsExporting(true);
+      await yieldToPaintFrame();
+      try {
+        await exportCustomStudioToImage(
+          exportNode,
+          format,
+          `NextStudio_Custom_${customStudioState.presetId}.${ext}`,
+          activeIdx
+        );
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
     if (mode === 'cv') {
       const exportNode = document.getElementById('cv-clean-export-node');
       if (!exportNode) return;
@@ -3974,7 +4154,24 @@ export default function App() {
     }
   };
 
+  const handleResetCustomStudioOnly = () => {
+    for (const a of customStudioState.uploadedAssets) {
+      if (a.kind === 'video' && a.src.startsWith('blob:')) {
+        URL.revokeObjectURL(a.src);
+      }
+    }
+    const fresh = createDefaultCustomStudioState();
+    setCustomStudioState(fresh);
+    setCustomSelectedElementId(null);
+    setCustomEditingElementId(null);
+    setCustomColorTarget(null);
+    setIsEyedropperActive(false);
+    setCopiedCustomStyle(null);
+    void clearCustomStudioBackup();
+  };
+
   const handleReset = () => {
+    handleResetCustomStudioOnly();
     setMargins({ ...DEFAULT_MARGINS });
     setLayoutMode('top-5');
     setPhotoPreset('bd-passport');
@@ -4018,6 +4215,403 @@ export default function App() {
       frontBrightness: 0,
       backBrightness: 0,
     }));
+  };
+
+  // 12. Custom Studio Canva-Style Editor Actions
+  const customActivePage = useMemo(
+    () =>
+      customStudioState.pages.find((p) => p.id === customStudioState.activePageId) ||
+      customStudioState.pages[0],
+    [customStudioState.pages, customStudioState.activePageId]
+  );
+
+  const customSelectedElement = useMemo(
+    () =>
+      customActivePage?.elements.find((e) => e.id === customSelectedElementId) || null,
+    [customActivePage, customSelectedElementId]
+  );
+
+  const insertElementOnCustomPage = (
+    el: CustomCanvasElement,
+    targetPageId?: string,
+    recentId?: string
+  ) => {
+    const pid = targetPageId || customStudioState.activePageId;
+    setCustomStudioState((prev) => ({
+      ...prev,
+      activePageId: pid,
+      recentElementIds: recentId
+        ? [recentId, ...prev.recentElementIds.filter((x) => x !== recentId)].slice(0, 8)
+        : prev.recentElementIds,
+      pages: prev.pages.map((p) =>
+        p.id === pid ? { ...p, elements: [...p.elements, el] } : p
+      ),
+    }));
+    setCustomSelectedElementId(el.id);
+    setCustomColorTarget(null);
+  };
+
+  const handleCustomAddShape = (shapeId: string) => {
+    const def = CUSTOM_SHAPES.find((s) => s.id === shapeId) || CUSTOM_SHAPES[0];
+    const el: CustomCanvasElement = {
+      id: uid('cel'),
+      type: 'shape',
+      shapeId: def.id,
+      x: Math.round((customStudioState.canvasWidthPx - def.defaultW) / 2),
+      y: Math.round((customStudioState.canvasHeightPx - def.defaultH) / 2),
+      width: def.defaultW,
+      height: def.defaultH,
+      rotation: 0,
+      opacity: 1,
+      fill: '#94A3B8',
+      strokeWidth: 0,
+      strokeColor: '#0F172A',
+      borderRadius: def.id === 'rounded-rect' ? 14 : 0,
+    };
+    insertElementOnCustomPage(el, undefined, def.id);
+  };
+
+  const handleCustomAddGraphic = (graphicId: string, anim?: CustomAnimationType) => {
+    const def = CUSTOM_GRAPHICS.find((g) => g.id === graphicId) || CUSTOM_GRAPHICS[0];
+    const el: CustomCanvasElement = {
+      id: uid('cel'),
+      type: 'graphic',
+      graphicId: def.id,
+      x: Math.round((customStudioState.canvasWidthPx - def.defaultW) / 2),
+      y: Math.round((customStudioState.canvasHeightPx - def.defaultH) / 2),
+      width: def.defaultW,
+      height: def.defaultH,
+      rotation: 0,
+      opacity: 1,
+      animation: anim || 'none',
+    };
+    insertElementOnCustomPage(el, undefined, def.id);
+  };
+
+  const handleCustomAddFrame = (frameId: string) => {
+    const def = CUSTOM_FRAMES.find((f) => f.id === frameId) || CUSTOM_FRAMES[0];
+    const el: CustomCanvasElement = {
+      id: uid('cel'),
+      type: 'frame',
+      frameId: def.id,
+      x: Math.round((customStudioState.canvasWidthPx - def.defaultW) / 2),
+      y: Math.round((customStudioState.canvasHeightPx - def.defaultH) / 2),
+      width: def.defaultW,
+      height: def.defaultH,
+      rotation: 0,
+      opacity: 1,
+      frameImages: Array.from({ length: def.slots }, () => null),
+    };
+    insertElementOnCustomPage(el);
+  };
+
+  const handleCustomAddText = (opts: {
+    text: string;
+    fontSize: number;
+    fontWeight?: 'normal' | 'bold';
+    isPageNumber?: boolean;
+    textEffect?: CustomTextEffectType;
+    effectColor?: string;
+    color?: string;
+  }) => {
+    const boxW = Math.min(customStudioState.canvasWidthPx - 60, Math.max(200, Math.round(opts.fontSize * 8.5)));
+    const boxH = measureTextBoxHeight({
+      text: opts.text,
+      isPageNumber: opts.isPageNumber,
+      fontFamily: 'Plus Jakarta Sans',
+      fontSize: opts.fontSize,
+      fontWeight: opts.fontWeight || 'normal',
+      lineHeight: 1.25,
+      width: boxW,
+    });
+    const el: CustomCanvasElement = {
+      id: uid('cel'),
+      type: 'text',
+      text: opts.text,
+      isPageNumber: opts.isPageNumber,
+      x: Math.round((customStudioState.canvasWidthPx - boxW) / 2),
+      y: opts.isPageNumber
+        ? customStudioState.canvasHeightPx - 70
+        : Math.round((customStudioState.canvasHeightPx - boxH) / 2),
+      width: boxW,
+      height: boxH,
+      rotation: 0,
+      opacity: 1,
+      fontFamily: 'Plus Jakarta Sans',
+      fontSize: opts.fontSize,
+      fontWeight: opts.fontWeight || 'normal',
+      fontStyle: 'normal',
+      textDecoration: 'none',
+      textAlign: 'center',
+      letterSpacing: 0,
+      lineHeight: 1.25,
+      color: opts.color || '#111827',
+      textEffect: opts.textEffect || 'none',
+      effectColor: opts.effectColor || '#7D2AE8',
+    };
+    insertElementOnCustomPage(el);
+  };
+  const handleCustomAddTextRef = useRef(handleCustomAddText);
+  handleCustomAddTextRef.current = handleCustomAddText;
+
+  const placeCustomAssetOnPage = (
+    asset: CustomUploadedAsset,
+    targetPageId?: string,
+    dropX?: number,
+    dropY?: number
+  ) => {
+    const maxW = Math.round(customStudioState.canvasWidthPx * 0.55);
+    const ratio = asset.width && asset.height ? asset.width / asset.height : 1.33;
+    const w = Math.max(120, Math.min(maxW, asset.width || 320));
+    const h = Math.max(40, Math.round(w / Math.max(0.15, ratio)));
+    const x =
+      typeof dropX === 'number'
+        ? Math.max(0, Math.round(dropX - w / 2))
+        : Math.round((customStudioState.canvasWidthPx - w) / 2);
+    const y =
+      typeof dropY === 'number'
+        ? Math.max(0, Math.round(dropY - h / 2))
+        : Math.round((customStudioState.canvasHeightPx - h) / 2);
+
+    const el: CustomCanvasElement = {
+      id: uid('cel'),
+      type: asset.kind === 'video' ? 'video' : 'image',
+      src: asset.src,
+      mediaAssetId: asset.id,
+      x,
+      y,
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 1,
+      objectFit: 'cover',
+      muted: true,
+      loop: true,
+    };
+    insertElementOnCustomPage(el, targetPageId);
+  };
+
+  const handleCustomUploadMediaFiles = async (
+    files: FileList | File[],
+    placeOnPageId?: string,
+    dropX?: number,
+    dropY?: number
+  ) => {
+    const arr = Array.from(files);
+    for (const file of arr) {
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+      if (!isVideo && !isImage) continue;
+
+      const assetId = uid('cmedia');
+      if (isVideo) {
+        await saveCustomVideoBlob(assetId, file);
+        const blobUrl = URL.createObjectURL(file);
+        const asset: CustomUploadedAsset = {
+          id: assetId,
+          kind: 'video',
+          name: file.name || 'video.mp4',
+          src: blobUrl,
+          mimeType: file.type,
+          width: 480,
+          height: 270,
+          createdAt: Date.now(),
+        };
+        setCustomStudioState((prev) => ({
+          ...prev,
+          uploadedAssets: [asset, ...prev.uploadedAssets],
+        }));
+        if (placeOnPageId) {
+          placeCustomAssetOnPage(asset, placeOnPageId, dropX, dropY);
+        }
+      } else {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        if (!dataUrl) continue;
+        const [dims, extractedColors] = await Promise.all([
+          getImageDimensions(dataUrl).catch(() => ({ width: 400, height: 400 })),
+          extractColorsFromImageSrc(dataUrl),
+        ]);
+        const asset: CustomUploadedAsset = {
+          id: assetId,
+          kind: 'image',
+          name: file.name || 'photo.png',
+          src: dataUrl,
+          mimeType: file.type,
+          width: dims.width,
+          height: dims.height,
+          extractedColors,
+          createdAt: Date.now(),
+        };
+        setCustomStudioState((prev) => ({
+          ...prev,
+          uploadedAssets: [asset, ...prev.uploadedAssets],
+        }));
+        if (placeOnPageId) {
+          placeCustomAssetOnPage(asset, placeOnPageId, dropX, dropY);
+        }
+      }
+    }
+  };
+  const handleCustomUploadMediaRef = useRef(handleCustomUploadMediaFiles);
+  handleCustomUploadMediaRef.current = handleCustomUploadMediaFiles;
+
+  const handleCustomUploadFontFiles = async (files: FileList | File[]) => {
+    for (const file of Array.from(files)) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) continue;
+      const baseName = file.name.replace(/\.(ttf|otf|woff2?|TTF|OTF|WOFF2?)$/, '').trim() || 'CustomFont';
+      const fontAsset: CustomFontAsset = {
+        id: uid('cfont'),
+        familyName: baseName,
+        fileName: file.name,
+        dataUrl,
+      };
+      const ok = await registerOfflineFontFace(fontAsset);
+      if (ok) {
+        setCustomStudioState((prev) => ({
+          ...prev,
+          customFonts: [fontAsset, ...prev.customFonts.filter((f) => f.familyName !== baseName)],
+          pages: customSelectedElementId
+            ? prev.pages.map((p) =>
+                p.id === prev.activePageId
+                  ? {
+                      ...p,
+                      elements: p.elements.map((el) =>
+                        el.id === customSelectedElementId && el.type === 'text'
+                          ? { ...el, fontFamily: baseName }
+                          : el
+                      ),
+                    }
+                  : p
+              )
+            : prev.pages,
+        }));
+      }
+    }
+  };
+
+  const handleCustomUpdateElement = (
+    pageId: string,
+    elementId: string,
+    patch: Partial<CustomCanvasElement>
+  ) => {
+    const typographyTouched =
+      patch.height === undefined &&
+      (patch.text !== undefined ||
+        patch.fontSize !== undefined ||
+        patch.fontFamily !== undefined ||
+        patch.fontWeight !== undefined ||
+        patch.fontStyle !== undefined ||
+        patch.lineHeight !== undefined ||
+        patch.letterSpacing !== undefined ||
+        patch.textTransform !== undefined ||
+        patch.listStyle !== undefined);
+
+    setCustomStudioState((prev) => ({
+      ...prev,
+      pages: prev.pages.map((p) =>
+        p.id === pageId
+          ? {
+              ...p,
+              elements: p.elements.map((el) => {
+                if (el.id !== elementId) return el;
+                const merged = { ...el, ...patch };
+                if (el.type === 'text' && typographyTouched) {
+                  merged.height = measureTextBoxHeight(merged);
+                }
+                return merged;
+              }),
+            }
+          : p
+      ),
+    }));
+  };
+
+  const handleCustomApplyColor = (color: string) => {
+    if (!customColorTarget) return;
+    if (customColorTarget.kind === 'page-bg') {
+      setCustomStudioState((prev) => ({
+        ...prev,
+        pages: prev.pages.map((p) =>
+          p.id === customColorTarget.pageId ? { ...p, background: color } : p
+        ),
+      }));
+      return;
+    }
+    const targetElId = customColorTarget.elementId;
+    const patch: Partial<CustomCanvasElement> =
+      customColorTarget.kind === 'text'
+        ? { color }
+        : customColorTarget.kind === 'fill'
+        ? { fill: color }
+        : customColorTarget.kind === 'stroke'
+        ? { strokeColor: color, strokeWidth: Math.max(2, customSelectedElement?.strokeWidth || 2) }
+        : { effectColor: color };
+
+    handleCustomUpdateElement(customStudioState.activePageId, targetElId, patch);
+  };
+
+  const handleCustomStartEyedropper = async () => {
+    const winWithEye = window as Window & {
+      EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> };
+    };
+    if (winWithEye.EyeDropper) {
+      try {
+        const dropper = new winWithEye.EyeDropper();
+        const result = await dropper.open();
+        if (result?.sRGBHex) {
+          handleCustomApplyColor(result.sRGBHex);
+          setIsEyedropperActive(false);
+          return;
+        }
+      } catch {
+        // User pressed Esc or browser blocked; fall back to stage sampling
+      }
+    }
+    setIsEyedropperActive((v) => !v);
+  };
+
+  const handleCustomPasteToPage = async (pageId: string) => {
+    try {
+      if (navigator.clipboard && 'read' in navigator.clipboard) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find((t) => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const file = new File([blob], 'pasted.png', { type: imgType });
+            await handleCustomUploadMediaFiles([file], pageId);
+            return;
+          }
+          if (item.types.includes('text/plain')) {
+            const blob = await item.getType('text/plain');
+            const text = (await blob.text()).trim();
+            if (text) {
+              handleCustomAddText({ text, fontSize: 28, color: '#111827' });
+              return;
+            }
+          }
+        }
+      }
+    } catch {
+      // Clipboard API fallback
+    }
+    showClipboardNotice(
+      'info',
+      lang === 'bn'
+        ? 'ছবি বা লেখা পেস্ট করতে Ctrl+V চাপুন।'
+        : 'Press Ctrl+V to paste photos or text directly onto the page.'
+    );
   };
 
   const handleFitZoom = () => {
@@ -4174,6 +4768,12 @@ export default function App() {
     labelBn: string;
   }[] = [
     {
+      id: 'custom',
+      icon: <Sparkles className="w-5 h-5 shrink-0" />,
+      labelEn: 'Custom',
+      labelBn: 'কাস্টম',
+    },
+    {
       id: 'passport',
       icon: <Camera className="w-5 h-5 shrink-0" />,
       labelEn: 'Passport',
@@ -4255,7 +4855,12 @@ export default function App() {
           onResizeClick={() => {
             if (mode === 'tools') setMode('passport');
             setIsCanvaDrawerOpen(true);
-            setPassportInspectorTab('paper');
+            if (mode === 'custom') {
+              setCustomColorTarget(null);
+              setCustomTab('design');
+            } else {
+              setPassportInspectorTab('paper');
+            }
             setMobileTab('controls');
           }}
         />
@@ -4283,7 +4888,11 @@ export default function App() {
               )}
               <span className="relative z-10 flex items-center justify-center gap-1.5">
                 <span>
-                  {mode === 'cv'
+                  {mode === 'custom'
+                    ? lang === 'bn'
+                      ? 'কাস্টম ডিজাইন'
+                      : 'Custom Canvas'
+                    : mode === 'cv'
                     ? lang === 'bn'
                       ? 'সিভি প্রিভিউ'
                       : 'CV Preview'
@@ -4416,7 +5025,76 @@ export default function App() {
             }`}
           >
           <div key={mode} className="studio-panel-enter">
-          {mode === 'passport' ? (
+          {mode === 'custom' ? (
+            <CustomStudioSidebar
+              lang={lang}
+              state={customStudioState}
+              activeTab={customTab}
+              setActiveTab={setCustomTab}
+              colorTarget={customColorTarget}
+              onCloseColorPicker={() => {
+                setCustomColorTarget(null);
+                setIsEyedropperActive(false);
+              }}
+              onApplyColor={handleCustomApplyColor}
+              onStartEyedropper={() => void handleCustomStartEyedropper()}
+              isEyedropperActive={isEyedropperActive}
+              onAddShape={handleCustomAddShape}
+              onAddGraphic={handleCustomAddGraphic}
+              onAddFrame={handleCustomAddFrame}
+              onAddText={handleCustomAddText}
+              onPlaceAsset={(assetId) => {
+                const found = customStudioState.uploadedAssets.find((a) => a.id === assetId);
+                if (found) placeCustomAssetOnPage(found);
+              }}
+              onUploadMediaFiles={(files) => void handleCustomUploadMediaFiles(files)}
+              onDeleteAsset={(assetId) => {
+                const target = customStudioState.uploadedAssets.find((a) => a.id === assetId);
+                if (target?.kind === 'video' && target.src.startsWith('blob:')) {
+                  URL.revokeObjectURL(target.src);
+                }
+                setCustomStudioState((prev) => ({
+                  ...prev,
+                  uploadedAssets: prev.uploadedAssets.filter((a) => a.id !== assetId),
+                }));
+              }}
+              onUploadFontFile={(files) => void handleCustomUploadFontFiles(files)}
+              onDeleteCustomFont={(fontId) =>
+                setCustomStudioState((prev) => ({
+                  ...prev,
+                  customFonts: prev.customFonts.filter((f) => f.id !== fontId),
+                }))
+              }
+              onApplyPreset={(presetId) => {
+                const p = CUSTOM_CANVAS_PRESETS.find((x) => x.id === presetId);
+                if (!p) return;
+                setCustomStudioState((prev) => ({
+                  ...prev,
+                  presetId: p.id,
+                  canvasWidthPx: p.widthPx,
+                  canvasHeightPx: p.heightPx,
+                  canvasWidthMm: p.widthMm,
+                  canvasHeightMm: p.heightMm,
+                }));
+              }}
+              onApplyCustomCanvasSize={(wPx, hPx) => {
+                const clampedW = Math.max(200, Math.min(2400, wPx));
+                const clampedH = Math.max(200, Math.min(2800, hPx));
+                setCustomStudioState((prev) => ({
+                  ...prev,
+                  presetId: 'custom',
+                  canvasWidthPx: clampedW,
+                  canvasHeightPx: clampedH,
+                  canvasWidthMm: Math.round((clampedW * 25.4) / 96),
+                  canvasHeightMm: Math.round((clampedH * 25.4) / 96),
+                }));
+              }}
+              onOpenPageBgPicker={() =>
+                setCustomColorTarget({ kind: 'page-bg', pageId: customActivePage.id })
+              }
+              onResetCustomStudio={handleResetCustomStudioOnly}
+            />
+          ) : mode === 'passport' ? (
             <PassportControls
               lang={lang}
               photos={photos}
@@ -4687,7 +5365,296 @@ export default function App() {
             )}
           </button>
 
-          {mode === 'cv' ? (
+          {mode === 'custom' ? (
+            <div key="stage-custom" className="flex-1 flex flex-col overflow-hidden studio-stage-enter">
+              <input
+                ref={customFontUploadQuickRef}
+                type="file"
+                multiple
+                accept=".ttf,.otf,.woff,.woff2"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    void handleCustomUploadFontFiles(e.target.files);
+                    e.target.value = '';
+                  }
+                }}
+                className="hidden"
+              />
+              <CustomToolbar
+                lang={lang}
+                selectedElement={customSelectedElement}
+                activePage={customActivePage}
+                customFonts={customStudioState.customFonts}
+                onUpdateElement={(patch) => {
+                  if (!customSelectedElement) return;
+                  handleCustomUpdateElement(customActivePage.id, customSelectedElement.id, patch);
+                }}
+                onOpenColorTarget={(target) => {
+                  setCustomColorTarget(target);
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('controls');
+                }}
+                onOpenFontUpload={() => customFontUploadQuickRef.current?.click()}
+                onLayerAction={(action) => {
+                  if (!customSelectedElement) return;
+                  const targetPageId = customActivePage.id;
+                  const targetElId = customSelectedElement.id;
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) => {
+                      if (p.id !== targetPageId) return p;
+                      const list = [...p.elements];
+                      const idx = list.findIndex((e) => e.id === targetElId);
+                      if (idx < 0) return p;
+                      const [item] = list.splice(idx, 1);
+                      if (action === 'front') list.push(item);
+                      else if (action === 'back') list.unshift(item);
+                      else if (action === 'forward') list.splice(Math.min(list.length, idx + 1), 0, item);
+                      else list.splice(Math.max(0, idx - 1), 0, item);
+                      return { ...p, elements: list };
+                    }),
+                  }));
+                }}
+                onAlignOnPage={(align) => {
+                  if (!customSelectedElement) return;
+                  const cw = customStudioState.canvasWidthPx;
+                  const ch = customStudioState.canvasHeightPx;
+                  const patch: Partial<CustomCanvasElement> =
+                    align === 'left'
+                      ? { x: 24 }
+                      : align === 'center'
+                      ? { x: Math.round((cw - customSelectedElement.width) / 2) }
+                      : align === 'right'
+                      ? { x: Math.max(0, cw - customSelectedElement.width - 24) }
+                      : align === 'top'
+                      ? { y: 24 }
+                      : align === 'middle'
+                      ? { y: Math.round((ch - customSelectedElement.height) / 2) }
+                      : { y: Math.max(0, ch - customSelectedElement.height - 24) };
+                  handleCustomUpdateElement(customActivePage.id, customSelectedElement.id, patch);
+                }}
+                isStyleCopyArmed={Boolean(copiedCustomStyle)}
+                onToggleCopyStyle={() => {
+                  if (copiedCustomStyle) {
+                    setCopiedCustomStyle(null);
+                    return;
+                  }
+                  if (!customSelectedElement) return;
+                  setCopiedCustomStyle({
+                    fontFamily: customSelectedElement.fontFamily,
+                    fontSize: customSelectedElement.fontSize,
+                    fontWeight: customSelectedElement.fontWeight,
+                    fontStyle: customSelectedElement.fontStyle,
+                    textDecoration: customSelectedElement.textDecoration,
+                    color: customSelectedElement.color,
+                    textEffect: customSelectedElement.textEffect,
+                    effectColor: customSelectedElement.effectColor,
+                    fill: customSelectedElement.fill,
+                    strokeColor: customSelectedElement.strokeColor,
+                    strokeWidth: customSelectedElement.strokeWidth,
+                    strokeStyle: customSelectedElement.strokeStyle,
+                    borderRadius: customSelectedElement.borderRadius,
+                    opacity: customSelectedElement.opacity,
+                  });
+                }}
+                onQuickAddText={() => {
+                  setCustomColorTarget(null);
+                  setCustomTab('text');
+                  setIsCanvaDrawerOpen(true);
+                  handleCustomAddText({
+                    text: lang === 'bn' ? 'নতুন লেখা লিখুন' : 'Add a heading',
+                    fontSize: 40,
+                    fontWeight: 'bold',
+                  });
+                }}
+                onQuickAddShape={() => {
+                  setCustomColorTarget(null);
+                  setCustomTab('elements');
+                  setIsCanvaDrawerOpen(true);
+                  handleCustomAddShape('square');
+                }}
+              />
+              <CustomCanvasStage
+                lang={lang}
+                state={customStudioState}
+                zoom={zoom}
+                setZoom={setZoom}
+                onFitZoom={handleFitZoom}
+                selectedElementId={customSelectedElementId}
+                setSelectedElementId={setCustomSelectedElementId}
+                editingElementId={customEditingElementId}
+                setEditingElementId={setCustomEditingElementId}
+                isEyedropperActive={isEyedropperActive}
+                onEyedropperPick={(hex) => {
+                  handleCustomApplyColor(hex);
+                  setIsEyedropperActive(false);
+                }}
+                isStyleCopyArmed={Boolean(copiedCustomStyle)}
+                onApplyCopiedStyle={(targetElId) => {
+                  if (!copiedCustomStyle) return;
+                  handleCustomUpdateElement(customActivePage.id, targetElId, copiedCustomStyle);
+                  setCopiedCustomStyle(null);
+                }}
+                onSelectPage={(pageId) =>
+                  setCustomStudioState((prev) => ({ ...prev, activePageId: pageId }))
+                }
+                onUpdatePageMeta={(pageId, patch) =>
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) => (p.id === pageId ? { ...p, ...patch } : p)),
+                  }))
+                }
+                onMovePage={(pageId, dir) =>
+                  setCustomStudioState((prev) => {
+                    const idx = prev.pages.findIndex((p) => p.id === pageId);
+                    const nextIdx = idx + dir;
+                    if (idx < 0 || nextIdx < 0 || nextIdx >= prev.pages.length) return prev;
+                    const copy = [...prev.pages];
+                    const [pg] = copy.splice(idx, 1);
+                    copy.splice(nextIdx, 0, pg);
+                    return { ...prev, pages: copy };
+                  })
+                }
+                onDuplicatePage={(pageId) =>
+                  setCustomStudioState((prev) => {
+                    const idx = prev.pages.findIndex((p) => p.id === pageId);
+                    if (idx < 0) return prev;
+                    const src = prev.pages[idx];
+                    const cloned: CustomPage = {
+                      ...src,
+                      id: uid('cpage'),
+                      title: src.title ? `${src.title} (Copy)` : '',
+                      elements: src.elements.map((e) => ({ ...e, id: uid('cel') })),
+                    };
+                    const copy = [...prev.pages];
+                    copy.splice(idx + 1, 0, cloned);
+                    return { ...prev, pages: copy, activePageId: cloned.id };
+                  })
+                }
+                onDeletePage={(pageId) =>
+                  setCustomStudioState((prev) => {
+                    if (prev.pages.length <= 1) return prev;
+                    const remaining = prev.pages.filter((p) => p.id !== pageId);
+                    const nextActive =
+                      prev.activePageId === pageId ? remaining[0].id : prev.activePageId;
+                    return { ...prev, pages: remaining, activePageId: nextActive };
+                  })
+                }
+                onAddPage={(afterPageId) =>
+                  setCustomStudioState((prev) => {
+                    const newPage: CustomPage = {
+                      id: uid('cpage'),
+                      title: '',
+                      background: '#ffffff',
+                      hidden: false,
+                      locked: false,
+                      elements: [],
+                    };
+                    const copy = [...prev.pages];
+                    const idx = afterPageId ? copy.findIndex((p) => p.id === afterPageId) : copy.length - 1;
+                    copy.splice(idx + 1, 0, newPage);
+                    return { ...prev, pages: copy, activePageId: newPage.id };
+                  })
+                }
+                onUpdateElement={handleCustomUpdateElement}
+                onDeleteElement={(pageId, elementId) => {
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) =>
+                      p.id === pageId
+                        ? { ...p, elements: p.elements.filter((el) => el.id !== elementId) }
+                        : p
+                    ),
+                  }));
+                  if (customSelectedElementId === elementId) setCustomSelectedElementId(null);
+                }}
+                onDuplicateElement={(pageId, elementId) =>
+                  setCustomStudioState((prev) => {
+                    const pg = prev.pages.find((p) => p.id === pageId);
+                    const src = pg?.elements.find((e) => e.id === elementId);
+                    if (!src) return prev;
+                    const cloned: CustomCanvasElement = {
+                      ...src,
+                      id: uid('cel'),
+                      x: src.x + 24,
+                      y: src.y + 24,
+                      locked: false,
+                    };
+                    return {
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.id === pageId ? { ...p, elements: [...p.elements, cloned] } : p
+                      ),
+                    };
+                  })
+                }
+                onReorderElement={(pageId, elementId, dir) =>
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) => {
+                      if (p.id !== pageId) return p;
+                      const list = [...p.elements];
+                      const idx = list.findIndex((e) => e.id === elementId);
+                      if (idx < 0) return p;
+                      const [item] = list.splice(idx, 1);
+                      const nextIdx =
+                        dir === 'forward'
+                          ? Math.min(list.length, idx + 1)
+                          : Math.max(0, idx - 1);
+                      list.splice(nextIdx, 0, item);
+                      return { ...p, elements: list };
+                    }),
+                  }))
+                }
+                onDropFilesToPage={(pageId, files, dx, dy) =>
+                  void handleCustomUploadMediaFiles(files, pageId, dx, dy)
+                }
+                onPasteToPage={(pageId) => void handleCustomPasteToPage(pageId)}
+                onAssignFrameSlotFile={async (pageId, elementId, slotIndex, file) => {
+                  const dataUrl = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                  });
+                  if (!dataUrl) return;
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) => {
+                      if (p.id !== pageId) return p;
+                      return {
+                        ...p,
+                        elements: p.elements.map((el) => {
+                          if (el.id !== elementId) return el;
+                          const nextSlots = [...(el.frameImages || [])];
+                          nextSlots[slotIndex] = dataUrl;
+                          return { ...el, frameImages: nextSlots };
+                        }),
+                      };
+                    }),
+                  }));
+                }}
+                onAssignFrameSlotAsset={(pageId, elementId, slotIndex, asset) =>
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    pages: prev.pages.map((p) =>
+                      p.id === pageId
+                        ? {
+                            ...p,
+                            elements: p.elements.map((el) => {
+                              if (el.id !== elementId) return el;
+                              const nextSlots = [...(el.frameImages || [])];
+                              nextSlots[slotIndex] = asset.src;
+                              return { ...el, frameImages: nextSlots };
+                            }),
+                          }
+                        : p
+                    ),
+                  }))
+                }
+              />
+            </div>
+          ) : mode === 'cv' ? (
             <div key="stage-cv" className="flex-1 overflow-auto studio-stage-enter">
               <CvWorkspace
                 lang={lang}
@@ -5332,6 +6299,54 @@ export default function App() {
         lang={lang}
       />
 
+      {/* Offscreen Spotless Custom Studio Export Node */}
+      {mode === 'custom' && (
+        <div
+          id="custom-clean-export-node"
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: '-9999px',
+            top: 0,
+            pointerEvents: 'none',
+            zIndex: -1,
+          }}
+        >
+          {(customStudioState.pages.filter((p) => !p.hidden).length > 0
+            ? customStudioState.pages.filter((p) => !p.hidden)
+            : customStudioState.pages
+          ).map((pg, idx) => (
+            <div
+              key={`custom-exp-${pg.id}`}
+              className="custom-export-page relative overflow-hidden"
+              style={{
+                width: `${customStudioState.canvasWidthPx}px`,
+                height: `${customStudioState.canvasHeightPx}px`,
+                background: pg.background || '#ffffff',
+              }}
+            >
+              {pg.elements.map((el, elIdx) => (
+                <div
+                  key={el.id}
+                  style={{
+                    position: 'absolute',
+                    left: `${el.x}px`,
+                    top: `${el.y}px`,
+                    width: `${el.width}px`,
+                    height: `${el.height}px`,
+                    transform: `rotate(${el.rotation || 0}deg)`,
+                    transformOrigin: 'center center',
+                    zIndex: elIdx + 1,
+                  }}
+                >
+                  <CustomElementRenderer element={el} pageNumber={idx + 1} />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Offscreen Spotless Multi-Page CV Export Node (Guaranteed clean 1:1 PDF/PNG/JPG regardless of zoom or gallery state) */}
       {mode === 'cv' && (() => {
         const cvPaper = getCvPaperDimensions(cvData);
@@ -5416,6 +6431,7 @@ export default function App() {
         photoPrintSettings={photoPrintSettings}
         cvData={cvData}
         readyDocState={readyDocState}
+        customStudioState={customStudioState}
       />
     </div>
   );

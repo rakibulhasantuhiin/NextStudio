@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  CustomStudioState,
   CuttingGuideStyle,
   CvData,
   DocumentPrintSettings,
@@ -20,6 +21,7 @@ import {
   resolveReadyDocPaper,
 } from '../utils/readyDocs';
 import { getCvPaperDimensions } from '../utils/cvTemplates';
+import { CustomElementRenderer } from './CustomStudio/CustomElementRenderer';
 import { CvSheetRenderer } from './CvStudio/CvSheetRenderer';
 import { ReadyDocSheetRenderer } from './ReadyDocsStudio/ReadyDocSheetRenderer';
 
@@ -39,6 +41,7 @@ interface Props {
   photoPrintSettings?: PhotoPrintSettings;
   cvData?: CvData;
   readyDocState?: ReadyDocState;
+  customStudioState?: CustomStudioState;
 }
 
 export const PrintSheetHidden: React.FC<Props> = ({
@@ -57,6 +60,7 @@ export const PrintSheetHidden: React.FC<Props> = ({
   photoPrintSettings,
   cvData,
   readyDocState,
+  customStudioState,
 }) => {
   const readyTemplate =
     mode === 'readydocs' && readyDocState
@@ -69,7 +73,9 @@ export const PrintSheetHidden: React.FC<Props> = ({
 
   const isLandscape = orientation === 'landscape';
   const paperWidthMm =
-    mode === 'cv'
+    mode === 'custom' && customStudioState
+      ? customStudioState.canvasWidthMm
+      : mode === 'cv'
       ? 210
       : mode === 'readydocs' && readyPaper
       ? readyPaper.widthMm
@@ -77,7 +83,9 @@ export const PrintSheetHidden: React.FC<Props> = ({
       ? paper.height
       : paper.width;
   const paperHeightMm =
-    mode === 'cv'
+    mode === 'custom' && customStudioState
+      ? customStudioState.canvasHeightMm
+      : mode === 'cv'
       ? 297
       : mode === 'readydocs' && readyPaper
       ? readyPaper.heightMm
@@ -92,7 +100,7 @@ export const PrintSheetHidden: React.FC<Props> = ({
   );
   const totalPassportPages = Math.max(1, passportPageCount || 1, maxPassportPageIdx + 1);
   const isMultiPassport = mode === 'passport' && totalPassportPages > 1;
-  const isFlowPrint = isMultiDoc || isMultiPassport || mode === 'cv' || mode === 'readydocs';
+  const isFlowPrint = isMultiDoc || isMultiPassport || mode === 'cv' || mode === 'readydocs' || mode === 'custom';
 
   const renderPassportItem = (item: CalculatedItem, idx: number) => (
     <div
@@ -900,6 +908,61 @@ export const PrintSheetHidden: React.FC<Props> = ({
               </div>
             );
           });
+        })()}
+
+      {/* 7. Custom Studio Mode Multi-Page Print */}
+      {mode === 'custom' &&
+        customStudioState &&
+        (() => {
+          const visiblePages = customStudioState.pages.filter((p) => !p.hidden);
+          const pagesToPrint = visiblePages.length > 0 ? visiblePages : customStudioState.pages;
+          const scaleToMmX = customStudioState.canvasWidthMm / Math.max(1, customStudioState.canvasWidthPx);
+          const scaleToMmY = customStudioState.canvasHeightMm / Math.max(1, customStudioState.canvasHeightPx);
+
+          return pagesToPrint.map((pg, idx) => (
+            <div
+              key={`custom-print-${pg.id}`}
+              className="print-page"
+              style={{
+                width: `${customStudioState.canvasWidthMm}mm`,
+                height: `${Math.max(10, customStudioState.canvasHeightMm - 0.3)}mm`,
+                position: 'relative',
+                background: pg.background || '#ffffff',
+                backgroundColor: pg.background?.startsWith('#') ? pg.background : '#ffffff',
+                overflow: 'hidden',
+                pageBreakAfter: idx < pagesToPrint.length - 1 ? 'always' : 'auto',
+                breakAfter: idx < pagesToPrint.length - 1 ? 'page' : 'auto',
+              }}
+            >
+              <div
+                style={{
+                  width: `${customStudioState.canvasWidthPx}px`,
+                  height: `${customStudioState.canvasHeightPx}px`,
+                  transform: `scale(${scaleToMmX * (96 / 25.4)}, ${scaleToMmY * (96 / 25.4)})`,
+                  transformOrigin: 'top left',
+                  position: 'relative',
+                }}
+              >
+                {pg.elements.map((el, elIdx) => (
+                  <div
+                    key={el.id}
+                    style={{
+                      position: 'absolute',
+                      left: `${el.x}px`,
+                      top: `${el.y}px`,
+                      width: `${el.width}px`,
+                      height: `${el.height}px`,
+                      transform: `rotate(${el.rotation || 0}deg)`,
+                      transformOrigin: 'center center',
+                      zIndex: elIdx + 1,
+                    }}
+                  >
+                    <CustomElementRenderer element={el} pageNumber={idx + 1} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ));
         })()}
     </div>
   );

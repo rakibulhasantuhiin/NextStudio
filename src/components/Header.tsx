@@ -25,6 +25,7 @@ import {
   RotateCcw,
   Save,
   ScrollText,
+  Sparkles,
   Sun,
   Undo2,
 } from 'lucide-react';
@@ -104,6 +105,14 @@ export const Header: React.FC<HeaderProps> = ({
     shortEn: string;
     shortBn: string;
   }[] = [
+    {
+      id: 'custom',
+      icon: <Sparkles className="w-3.5 h-3.5 shrink-0" />,
+      labelEn: 'Custom',
+      labelBn: 'কাস্টম',
+      shortEn: 'Custom',
+      shortBn: 'কাস্টম',
+    },
     {
       id: 'passport',
       icon: <Camera className="w-3.5 h-3.5 shrink-0" />,
