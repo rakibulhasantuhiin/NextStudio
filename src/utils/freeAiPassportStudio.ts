@@ -427,13 +427,11 @@ function refineCutoutAlphaAndDecontaminate(
     }
   }
 
-  // 2) Build closed silhouette mask + bottom torso base barrier, then flood-fill ONLY true exterior background
-  //    so enclosed white-clothing / beard / cap / chest pockets NEVER leak blue backdrop inside the body.
+  // 2) Build closed silhouette mask + Edge-Stopped Torso/Shoulder Garment Recovery
+  //    so pale/white shirts/Panjabi shoulders NEVER get sliced off into the studio backdrop.
   const rawSolid = new Uint8Array(totalPx);
   let fgTopY = h;
   let fgBottomY = 0;
-  let bottomLeftX = w;
-  let bottomRightX = -1;
 
   for (let y = 0; y < h; y++) {
     const rowOff = y * w;
@@ -447,6 +445,413 @@ function refineCutoutAlphaAndDecontaminate(
     }
   }
 
+  // Edge-stopped, wall-color-guarded Garment Shoulder Recovery (runs when original working RGB is available)
+  if (origData && fgBottomY > fgTopY + 30) {
+    const fgSpanH = fgBottomY - fgTopY;
+    const upperScanEnd = Math.min(fgBottomY, fgTopY + Math.round(fgSpanH * 0.34));
+    let headPeakWidth = 0;
+    let headWeightSum = 0;
+    let headCenterWeighted = 0;
+
+    for (let y = fgTopY + 2; y <= upperScanEnd; y++) {
+      let minX = w;
+      let maxX = -1;
+      const rOff = y * w;
+      for (let x = 0; x < w; x++) {
+        if (rawSolid[rOff + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+      if (maxX > minX) {
+        const span = maxX - minX;
+        if (span > headPeakWidth) headPeakWidth = span;
+        headCenterWeighted += ((minX + maxX) * 0.5) * span;
+        headWeightSum += span;
+      }
+    }
+
+    const headCenterX = headWeightSum > 0 ? headCenterWeighted / headWeightSum : w * 0.5;
+    const estHeadW = Math.max(40, headPeakWidth || w * 0.3);
+
+    // Find neck/shoulder transition (widening on either left OR right side below head)
+    let detectedShoulderY = -1;
+    const neckSearchStart = Math.min(fgBottomY, fgTopY + Math.round(estHeadW * 0.72));
+    const neckSearchEnd = Math.min(fgBottomY, fgTopY + Math.round(fgSpanH * 0.72));
+    for (let y = neckSearchStart; y <= neckSearchEnd; y++) {
+      let minX = w;
+      let maxX = -1;
+      const rOff = y * w;
+      for (let x = 0; x < w; x++) {
+        if (rawSolid[rOff + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+      if (maxX > minX) {
+        const leftReach = headCenterX - minX;
+        const rightReach = maxX - headCenterX;
+        if (
+          maxX - minX >= estHeadW * 1.32 ||
+          leftReach >= estHeadW * 0.72 ||
+          rightReach >= estHeadW * 0.72
+        ) {
+          detectedShoulderY = y;
+          break;
+        }
+      }
+    }
+
+    const neckY = Math.max(
+      fgTopY + Math.round(estHeadW * 0.85),
+      Math.min(
+        fgBottomY - 10,
+        detectedShoulderY > 0 ? detectedShoulderY - 4 : fgTopY + Math.round(estHeadW * 1.08)
+      )
+    );
+
+    // Helper to compute median RGB from sample coordinate arrays
+    const computeMeanRgb = (rs: number[], gs: number[], bs: number[]): [number, number, number] | null => {
+      if (rs.length < 16) return null;
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      for (let i = 0; i < rs.length; i++) {
+        sr += rs[i];
+        sg += gs[i];
+        sb += bs[i];
+      }
+      return [sr / rs.length, sg / rs.length, sb / rs.length];
+    };
+
+    // Sample confirmed exterior background wall colors strictly ABOVE neckY on Left & Right
+    const wallLR: number[] = [];
+    const wallLG: number[] = [];
+    const wallLB: number[] = [];
+    const wallRR: number[] = [];
+    const wallRG: number[] = [];
+    const wallRB: number[] = [];
+    const wallLocalLR: number[] = [];
+    const wallLocalLG: number[] = [];
+    const wallLocalLB: number[] = [];
+    const wallLocalRR: number[] = [];
+    const wallLocalRG: number[] = [];
+    const wallLocalRB: number[] = [];
+
+    const wallStartY = Math.max(4, Math.round(h * 0.06));
+    const localBandStartY = Math.max(wallStartY, neckY - Math.max(24, Math.round(h * 0.08)));
+    const leftCutX = Math.max(12, Math.round(headCenterX - estHeadW * 0.65));
+    const rightCutX = Math.min(w - 12, Math.round(headCenterX + estHeadW * 0.65));
+
+    for (let y = wallStartY; y < neckY; y += 2) {
+      const rOff = y * w;
+      const isLocal = y >= localBandStartY;
+      for (let x = 2; x < leftCutX; x += 2) {
+        const idx = (rOff + x) * 4;
+        if (data[idx + 3] <= 12 && origData[idx + 3] >= 160) {
+          wallLR.push(origData[idx]);
+          wallLG.push(origData[idx + 1]);
+          wallLB.push(origData[idx + 2]);
+          if (isLocal) {
+            wallLocalLR.push(origData[idx]);
+            wallLocalLG.push(origData[idx + 1]);
+            wallLocalLB.push(origData[idx + 2]);
+          }
+        }
+      }
+      for (let x = rightCutX; x < w - 2; x += 2) {
+        const idx = (rOff + x) * 4;
+        if (data[idx + 3] <= 12 && origData[idx + 3] >= 160) {
+          wallRR.push(origData[idx]);
+          wallRG.push(origData[idx + 1]);
+          wallRB.push(origData[idx + 2]);
+          if (isLocal) {
+            wallLocalRR.push(origData[idx]);
+            wallLocalRG.push(origData[idx + 1]);
+            wallLocalRB.push(origData[idx + 2]);
+          }
+        }
+      }
+    }
+
+    const wallLeftAvg = computeMeanRgb(wallLR, wallLG, wallLB);
+    const wallRightAvg = computeMeanRgb(wallRR, wallRG, wallRB);
+    const wallLocalLeftAvg = computeMeanRgb(wallLocalLR, wallLocalLG, wallLocalLB) || wallLeftAvg;
+    const wallLocalRightAvg = computeMeanRgb(wallLocalRR, wallLocalRG, wallLocalRB) || wallRightAvg;
+
+    // Sample confirmed torso clothing prototypes strictly BELOW neckY (avoiding warm skin tones)
+    const garmentBuckets = new Map<string, { c: number; r: number; g: number; b: number }>();
+    for (let y = neckY; y <= fgBottomY; y += 2) {
+      const rOff = y * w;
+      for (let x = 0; x < w; x += 2) {
+        const p = rOff + x;
+        const idx = p * 4;
+        if (data[idx + 3] < 205 || origData[idx + 3] < 160) continue;
+        const r = origData[idx];
+        const g = origData[idx + 1];
+        const b = origData[idx + 2];
+        // Skip warm skin pixels so face/neck tones do not pull non-garment pixels
+        if (r - b > 24 && r > g && g - b > 8) continue;
+        const key = `${Math.round(r / 20) * 20},${Math.round(g / 20) * 20},${Math.round(b / 20) * 20}`;
+        const prev = garmentBuckets.get(key);
+        if (prev) {
+          prev.c++;
+          prev.r += r;
+          prev.g += g;
+          prev.b += b;
+        } else {
+          garmentBuckets.set(key, { c: 1, r, g, b });
+        }
+      }
+    }
+
+    const garmentProtos: [number, number, number][] = [];
+    const sortedBuckets = Array.from(garmentBuckets.values()).sort((a, b) => b.c - a.c);
+    for (const bk of sortedBuckets) {
+      const pr = bk.r / bk.c;
+      const pg = bk.g / bk.c;
+      const pb = bk.b / bk.c;
+      // Ignore any prototype virtually identical to the wall
+      const dL = wallLeftAvg ? Math.hypot(pr - wallLeftAvg[0], pg - wallLeftAvg[1], pb - wallLeftAvg[2]) : 999;
+      const dR = wallRightAvg ? Math.hypot(pr - wallRightAvg[0], pg - wallRightAvg[1], pb - wallRightAvg[2]) : 999;
+      if (Math.min(dL, dR) >= 16) {
+        garmentProtos.push([pr, pg, pb]);
+        if (garmentProtos.length >= 8) break;
+      }
+    }
+
+    if (garmentProtos.length > 0 && (wallLeftAvg || wallRightAvg)) {
+      // Compute luminance Sobel gradient magnitude in torso region to stop at real shoulder contour seams
+      const gStartY = Math.max(1, neckY - 4);
+      const gEndY = Math.min(h - 2, h - 1);
+      const lumAt = (px: number, py: number) => {
+        const o = (py * w + px) * 4;
+        return 0.299 * origData[o] + 0.587 * origData[o + 1] + 0.114 * origData[o + 2];
+      };
+
+      const garmentMask = new Uint8Array(totalPx);
+      const confirmedWall = new Uint8Array(totalPx);
+
+      // 2a) Flood-fill confirmed exterior background wall down from upper-left & upper-right regions
+      //     stopping strictly at strong shoulder edges or garment-colored pixels.
+      {
+        const wQueue = new Int32Array(totalPx);
+        let wHead = 0;
+        let wTail = 0;
+        for (let y = wallStartY; y < neckY; y++) {
+          const rOff = y * w;
+          for (let x = 0; x < leftCutX; x++) {
+            const p = rOff + x;
+            if (data[p * 4 + 3] <= 12 && origData[p * 4 + 3] >= 160) {
+              confirmedWall[p] = 1;
+              wQueue[wTail++] = p;
+            }
+          }
+          for (let x = rightCutX; x < w; x++) {
+            const p = rOff + x;
+            if (data[p * 4 + 3] <= 12 && origData[p * 4 + 3] >= 160) {
+              confirmedWall[p] = 1;
+              wQueue[wTail++] = p;
+            }
+          }
+        }
+
+        const wallTol = 22;
+        while (wHead < wTail) {
+          const p = wQueue[wHead++];
+          const x = p % w;
+          const y = (p - x) / w;
+          const pIdx = p * 4;
+          const pr = origData[pIdx];
+          const pg = origData[pIdx + 1];
+          const pb = origData[pIdx + 2];
+
+          const wNeighbors = [
+            [x - 1, y],
+            [x + 1, y],
+            [x, y - 1],
+            [x, y + 1],
+          ];
+          for (let k = 0; k < 4; k++) {
+            const nx = wNeighbors[k][0];
+            const ny = wNeighbors[k][1];
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const np = ny * w + nx;
+            if (confirmedWall[np] || rawSolid[np]) continue;
+            const nIdx = np * 4;
+            if (origData[nIdx + 3] < 160) continue;
+
+            const nr = origData[nIdx];
+            const ng = origData[nIdx + 1];
+            const nb = origData[nIdx + 2];
+
+            // Smooth wall continuity check + must stay close to side wall color
+            if (Math.hypot(nr - pr, ng - pg, nb - pb) > 15) continue;
+            const sideAvg = nx < headCenterX ? wallLeftAvg || wallRightAvg : wallRightAvg || wallLeftAvg;
+            const localAvg = nx < headCenterX ? wallLocalLeftAvg || wallLocalRightAvg : wallLocalRightAvg || wallLocalLeftAvg;
+            const dSide = sideAvg ? Math.hypot(nr - sideAvg[0], ng - sideAvg[1], nb - sideAvg[2]) : 999;
+            const dLocal = localAvg ? Math.hypot(nr - localAvg[0], ng - localAvg[1], nb - localAvg[2]) : 999;
+            if (Math.min(dSide, dLocal) > wallTol) continue;
+
+            if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1) {
+              const gx =
+                -lumAt(nx - 1, ny - 1) +
+                lumAt(nx + 1, ny - 1) -
+                2 * lumAt(nx - 1, ny) +
+                2 * lumAt(nx + 1, ny) -
+                lumAt(nx - 1, ny + 1) +
+                lumAt(nx + 1, ny + 1);
+              const gy =
+                -lumAt(nx - 1, ny - 1) -
+                2 * lumAt(nx, ny - 1) -
+                lumAt(nx + 1, ny - 1) +
+                lumAt(nx - 1, ny + 1) +
+                2 * lumAt(nx, ny + 1) +
+                lumAt(nx + 1, ny + 1);
+              if (Math.hypot(gx, gy) * 0.25 > 24) continue;
+            }
+
+            confirmedWall[np] = 1;
+            wQueue[wTail++] = np;
+          }
+        }
+      }
+
+      // Track confirmed torso horizontal reach so recovery stays inside realistic shoulder span
+      let maxLeftReach = estHeadW * 1.45;
+      let maxRightReach = estHeadW * 1.45;
+      const gQueue = new Int32Array(totalPx);
+      let gHead = 0;
+      let gTail = 0;
+
+      for (let y = neckY; y <= fgBottomY; y++) {
+        const rOff = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = rOff + x;
+          if (data[p * 4 + 3] >= 190 && origData[p * 4 + 3] >= 160) {
+            garmentMask[p] = 1;
+            gQueue[gTail++] = p;
+            maxLeftReach = Math.max(maxLeftReach, headCenterX - x);
+            maxRightReach = Math.max(maxRightReach, x - headCenterX);
+          }
+        }
+      }
+
+      const symReach = Math.max(maxLeftReach, maxRightReach, estHeadW * 1.65);
+      const minAllowX = Math.max(0, Math.round(headCenterX - symReach - 18));
+      const maxAllowX = Math.min(w - 1, Math.round(headCenterX + symReach + 18));
+
+      const minDistToGarment = (r: number, g: number, b: number) => {
+        let best = 999;
+        for (let i = 0; i < garmentProtos.length; i++) {
+          const pr = garmentProtos[i];
+          const d = Math.hypot(r - pr[0], g - pr[1], b - pr[2]);
+          if (d < best) best = d;
+        }
+        return best;
+      };
+
+      const minDistToSideWall = (x: number, r: number, g: number, b: number) => {
+        const wPrimary = x < headCenterX ? wallLeftAvg || wallRightAvg : wallRightAvg || wallLeftAvg;
+        const wLocal = x < headCenterX ? wallLocalLeftAvg || wallLocalRightAvg : wallLocalRightAvg || wallLocalLeftAvg;
+        let d = 999;
+        if (wPrimary) {
+          d = Math.min(d, Math.hypot(r - wPrimary[0], g - wPrimary[1], b - wPrimary[2]));
+        }
+        if (wLocal) {
+          d = Math.min(d, Math.hypot(r - wLocal[0], g - wLocal[1], b - wLocal[2]));
+        }
+        return d;
+      };
+
+      // 2b) Identify high-confidence garment candidates inside the lower shoulder zone
+      const garmentCandidate = new Uint8Array(totalPx);
+      for (let y = gStartY; y <= gEndY; y++) {
+        const rOff = y * w;
+        for (let x = minAllowX; x <= maxAllowX; x++) {
+          const p = rOff + x;
+          if (confirmedWall[p] || garmentMask[p]) continue;
+          const idx = p * 4;
+          if (origData[idx + 3] < 160) continue;
+
+          const horizOut = Math.max(0, Math.abs(x - headCenterX) - estHeadW * 0.5);
+          const minShoulderY = neckY + Math.round(horizOut * 0.22);
+          if (y < minShoulderY) continue;
+
+          const r = origData[idx];
+          const g = origData[idx + 1];
+          const b = origData[idx + 2];
+          const gDist = minDistToGarment(r, g, b);
+          const wDist = minDistToSideWall(x, r, g, b);
+          if (gDist <= 42 && wDist >= 18 && gDist + 8 < wDist) {
+            garmentCandidate[p] = 1;
+          }
+        }
+      }
+
+      // 2c) Bridge from confirmed torso silhouette through garmentCandidate pixels
+      //     (allows crossing up to 14px of beard hair or embroidered placket while blocking walls
+      //      and preventing non-garment bridge pixels from sticking to outer borders)
+      const reached = new Uint8Array(garmentMask);
+      const bridgeSteps = new Uint8Array(totalPx);
+      while (gHead < gTail) {
+        const p = gQueue[gHead++];
+        const x = p % w;
+        const y = (p - x) / w;
+        const curBridge = bridgeSteps[p];
+
+        const neighbors = [
+          [x - 1, y],
+          [x + 1, y],
+          [x, y - 1],
+          [x, y + 1],
+        ];
+        for (let k = 0; k < 4; k++) {
+          const nx = neighbors[k][0];
+          const ny = neighbors[k][1];
+          if (nx < minAllowX || nx > maxAllowX || ny < gStartY || ny > gEndY) continue;
+          const np = ny * w + nx;
+          if (reached[np] || confirmedWall[np]) continue;
+          const nIdx = np * 4;
+          if (origData[nIdx + 3] < 160) continue;
+
+          if (garmentCandidate[np]) {
+            reached[np] = 1;
+            garmentMask[np] = 1;
+            bridgeSteps[np] = 0;
+            gQueue[gTail++] = np;
+          } else if (curBridge < 14) {
+            const nr = origData[nIdx];
+            const ng = origData[nIdx + 1];
+            const nb = origData[nIdx + 2];
+            const wDist = minDistToSideWall(nx, nr, ng, nb);
+            if (wDist >= 18) {
+              reached[np] = 1;
+              bridgeSteps[np] = curBridge + 1;
+              gQueue[gTail++] = np;
+            }
+          }
+        }
+      }
+
+      // Apply recovered shoulder/torso garment pixels back into cutout & rawSolid
+      for (let i = 0; i < totalPx; i++) {
+        if (garmentMask[i] && !rawSolid[i]) {
+          rawSolid[i] = 1;
+          const idx = i * 4;
+          data[idx] = origData[idx];
+          data[idx + 1] = origData[idx + 1];
+          data[idx + 2] = origData[idx + 2];
+          data[idx + 3] = 255;
+          const py = Math.floor(i / w);
+          if (py > fgBottomY) fgBottomY = py;
+        }
+      }
+    }
+  }
+
+  let bottomLeftX = w;
+  let bottomRightX = -1;
   if (fgBottomY > fgTopY) {
     const bottomBandStart = Math.max(fgTopY, fgBottomY - Math.round((fgBottomY - fgTopY) * 0.14));
     for (let y = bottomBandStart; y <= fgBottomY; y++) {
@@ -612,7 +1017,8 @@ function refineCutoutAlphaAndDecontaminate(
     }
   }
 
-  // 4) Identify pixels strictly within 3px of exterior background so interior clothes/skin are NEVER thinned!
+  // 4) Identify pixels strictly within 3px-4px of body silhouette so hair wisps stay crisp
+  //    while far-away semi-transparent background smudges are completely erased.
   const isEdgeFringe = new Uint8Array(totalPx);
   for (let y = 0; y < h; y++) {
     const y0 = Math.max(0, y - 3);
@@ -620,8 +1026,28 @@ function refineCutoutAlphaAndDecontaminate(
     for (let x = 0; x < w; x++) {
       const p = y * w + x;
       if (exteriorVisited[p]) {
-        // Exterior pixel with semi-transparent alpha (hair wisps / soft outer fringe)
-        if (data[p * 4 + 3] > 0) isEdgeFringe[p] = 1;
+        if (data[p * 4 + 3] > 0) {
+          // Keep exterior semi-transparent wisps ONLY if within 4px of solid body silhouette
+          const wy0 = Math.max(0, y - 4);
+          const wy1 = Math.min(h - 1, y + 4);
+          const wx0 = Math.max(0, x - 4);
+          const wx1 = Math.min(w - 1, x + 4);
+          let nearBody = false;
+          for (let ny = wy0; ny <= wy1 && !nearBody; ny++) {
+            const nOff = ny * w;
+            for (let nx = wx0; nx <= wx1; nx++) {
+              if (!exteriorVisited[nOff + nx]) {
+                nearBody = true;
+                break;
+              }
+            }
+          }
+          if (nearBody) {
+            isEdgeFringe[p] = 1;
+          } else {
+            data[p * 4 + 3] = 0;
+          }
+        }
         continue;
       }
       const x0 = Math.max(0, x - 3);
