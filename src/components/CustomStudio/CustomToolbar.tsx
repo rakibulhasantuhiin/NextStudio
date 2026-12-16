@@ -107,7 +107,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
             onClick={onQuickAddText}
             className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
           >
-            <Type className="w-3.5 h-3.5 text-[#7D2AE8]" />
+            <Type className="w-3.5 h-3.5 text-[#D97706]" />
             <span>{lang === 'bn' ? 'টেক্সট যোগ করুন' : '+ Text'}</span>
           </button>
 
@@ -208,7 +208,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               type="button"
               onClick={() => togglePop('border')}
               className={`px-2 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer ${
-                openPop === 'border' ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+                openPop === 'border' ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
               }`}
               title={lang === 'bn' ? 'বর্ডার ও কর্নার' : 'Border & Corner Radius'}
             >
@@ -244,7 +244,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                       onClick={() => onUpdateElement({ strokeStyle: st })}
                       className={`flex-1 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
                         (selectedElement.strokeStyle || 'solid') === st
-                          ? 'border-[#7D2AE8] bg-violet-50 text-[#7D2AE8]'
+                          ? 'border-[#E58D00] bg-[#FFF4E0] text-[#D97706]'
                           : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -290,7 +290,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               type="button"
               onClick={() => onUpdateElement({ flipH: !selectedElement.flipH })}
               className={`p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
-                selectedElement.flipH ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+                selectedElement.flipH ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
               }`}
               title={lang === 'bn' ? 'হরিজন্টাল ফ্লিপ' : 'Flip Horizontal'}
             >
@@ -300,7 +300,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               type="button"
               onClick={() => onUpdateElement({ flipV: !selectedElement.flipV })}
               className={`p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
-                selectedElement.flipV ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+                selectedElement.flipV ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
               }`}
               title={lang === 'bn' ? 'ভার্টিক্যাল ফ্লিপ' : 'Flip Vertical'}
             >
@@ -333,7 +333,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                 cropBottom: 0,
               });
             }}
-            className="px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             title={lang === 'bn' ? 'ক্রপ রিসেট করুন' : 'Reset Crop'}
           >
             <Crop className="w-3.5 h-3.5" />
@@ -349,7 +349,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               <button
                 type="button"
                 onClick={() => togglePop('font')}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#7D2AE8] text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 max-w-[185px] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#E58D00] text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 max-w-[185px] cursor-pointer"
               >
                 <span
                   className="truncate"
@@ -368,7 +368,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                       setOpenPop(null);
                       onOpenFontUpload();
                     }}
-                    className="w-full px-2.5 py-2 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-bold flex items-center gap-2 mb-1.5 cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-lg bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 text-xs font-bold flex items-center gap-2 mb-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'নিজস্ব ফন্ট আপলোড করুন' : 'Upload custom font'}</span>
@@ -390,7 +390,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                           style={{ fontFamily: cf.familyName }}
                           className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
                             selectedElement.fontFamily === cf.familyName
-                              ? 'bg-violet-50 text-[#7D2AE8] font-bold'
+                              ? 'bg-[#FFF4E0] text-[#D97706] font-bold'
                               : ''
                           }`}
                         >
@@ -411,7 +411,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                       style={{ fontFamily: f.family }}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
                         (selectedElement.fontFamily || 'Plus Jakarta Sans') === f.family
-                          ? 'bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 font-bold'
+                          ? 'bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold'
                           : 'text-slate-700 dark:text-slate-200'
                       }`}
                     >
@@ -483,7 +483,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={() => onUpdateElement({ fontWeight: isBold ? 'normal' : 'bold' })}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 isBold
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="Bold"
@@ -495,7 +495,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={() => onUpdateElement({ fontStyle: isItalic ? 'normal' : 'italic' })}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 isItalic
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="Italic"
@@ -507,7 +507,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={() => toggleTextDecoration('underline')}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 hasUnderline
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="Underline"
@@ -519,7 +519,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={() => toggleTextDecoration('line-through')}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 hasStrike
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="Strikethrough"
@@ -531,7 +531,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={cycleCase}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 selectedElement.textTransform && selectedElement.textTransform !== 'none'
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="Uppercase / Case"
@@ -561,7 +561,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={cycleList}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 selectedElement.listStyle && selectedElement.listStyle !== 'none'
-                  ? 'bg-violet-100 dark:bg-violet-950/60 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706]'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
               title="List"
@@ -579,7 +579,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                 type="button"
                 onClick={() => togglePop('spacing')}
                 className={`px-2 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
-                  openPop === 'spacing' ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+                  openPop === 'spacing' ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
                 }`}
                 title="Letter & Line Spacing"
               >
@@ -628,7 +628,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
             type="button"
             onClick={() => togglePop('opacity')}
             className={`px-2 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
-              openPop === 'opacity' ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+              openPop === 'opacity' ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
             }`}
             title={lang === 'bn' ? 'অপাসিটি / স্বচ্ছতা' : 'Transparency'}
           >
@@ -660,7 +660,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
               onClick={() => togglePop('effects')}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
                 openPop === 'effects' || (selectedElement.textEffect && selectedElement.textEffect !== 'none')
-                  ? 'bg-violet-50 text-[#7D2AE8]'
+                  ? 'bg-[#FFF4E0] text-[#D97706]'
                   : 'text-slate-700 dark:text-slate-200'
               }`}
             >
@@ -677,7 +677,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                       onOpenColorTarget({ kind: 'effect', elementId: selectedElement.id });
                     }}
                     className="w-5 h-5 rounded-full border border-slate-300 cursor-pointer"
-                    style={{ backgroundColor: selectedElement.effectColor || '#7D2AE8' }}
+                    style={{ backgroundColor: selectedElement.effectColor || '#E58D00' }}
                     title="Effect color"
                   />
                 </div>
@@ -701,7 +701,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                       onClick={() => onUpdateElement({ textEffect: eff })}
                       className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border cursor-pointer ${
                         (selectedElement.textEffect || 'none') === eff
-                          ? 'border-[#7D2AE8] bg-violet-50 text-[#7D2AE8]'
+                          ? 'border-[#E58D00] bg-[#FFF4E0] text-[#D97706]'
                           : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                       }`}
                     >
@@ -721,7 +721,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
             onClick={() => togglePop('animate')}
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer ${
               openPop === 'animate' || (selectedElement.animation && selectedElement.animation !== 'none')
-                ? 'bg-violet-50 text-[#7D2AE8]'
+                ? 'bg-[#FFF4E0] text-[#D97706]'
                 : 'text-slate-700 dark:text-slate-200'
             }`}
           >
@@ -758,7 +758,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                     }
                     className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border cursor-pointer ${
                       (selectedElement.animation || 'none') === anim
-                        ? 'border-[#7D2AE8] bg-violet-50 text-[#7D2AE8]'
+                        ? 'border-[#E58D00] bg-[#FFF4E0] text-[#D97706]'
                         : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
                   >
@@ -776,7 +776,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
             type="button"
             onClick={() => togglePop('position')}
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer ${
-              openPop === 'position' ? 'bg-violet-50 text-[#7D2AE8]' : 'text-slate-700 dark:text-slate-200'
+              openPop === 'position' ? 'bg-[#FFF4E0] text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -788,7 +788,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-1.5">
                   <span>{lang === 'bn' ? 'লেয়ার অর্ডার' : 'Arrange'}</span>
                   {selLayerIdx >= 0 && (
-                    <span className="text-[10px] font-mono text-[#7D2AE8]">
+                    <span className="text-[10px] font-mono text-[#D97706]">
                       Layer {selLayerIdx + 1}/{totalLayers}
                     </span>
                   )}
@@ -857,7 +857,7 @@ export const CustomToolbar: React.FC<CustomToolbarProps> = ({
           onClick={onToggleCopyStyle}
           className={`p-1.5 rounded-lg cursor-pointer transition ${
             isStyleCopyArmed
-              ? 'bg-[#7D2AE8] text-white'
+              ? 'bg-[#E58D00] text-white'
               : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
           }`}
           title={lang === 'bn' ? 'স্টাইল কপি করুন' : 'Copy style to next clicked element'}

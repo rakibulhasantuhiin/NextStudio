@@ -1424,7 +1424,7 @@ export const PaperPreview: React.FC<Props> = ({
                     className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
                     title={lang === 'bn' ? 'ছবি এডিট ও কালার ঠিক করুন' : 'Edit & Adjust Photo'}
                   >
-                    <Edit3 className="w-3.5 h-3.5 text-[#7D2AE8] dark:text-violet-400" />
+                    <Edit3 className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
                     <span>{lang === 'bn' ? 'এডিট' : 'Edit'}</span>
                   </button>
 
@@ -1461,7 +1461,7 @@ export const PaperPreview: React.FC<Props> = ({
                       onClick={() => setMoveMode('all')}
                       className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
                         moveMode === 'all'
-                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                       title={lang === 'bn' ? 'সবগুলো ছবি একসাথে নড়বে' : 'Move all photos together'}
@@ -1474,7 +1474,7 @@ export const PaperPreview: React.FC<Props> = ({
                       onClick={() => setMoveMode('mark')}
                       className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
                         moveMode === 'mark'
-                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                       title={lang === 'bn' ? '২+ মার্ক করে একসাথে মুভ করুন' : 'Mark 2+ photos'}
@@ -1487,7 +1487,7 @@ export const PaperPreview: React.FC<Props> = ({
                       onClick={() => setMoveMode('single')}
                       className={`py-1 px-2 rounded-md font-semibold text-[11px] flex items-center gap-1 transition cursor-pointer ${
                         moveMode === 'single'
-                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                       title={lang === 'bn' ? 'একটি ছবি আলাদাভাবে নড়বে' : 'Move single photo'}
@@ -1497,14 +1497,14 @@ export const PaperPreview: React.FC<Props> = ({
                     </button>
                   </div>
 
-                  {/* Canva Position Popover Button (Align Top/Center/Bottom, Grid, 2mm Nudge) */}
+                  {/* Position Popover Button (Align Top/Center/Bottom, Grid, 2mm Nudge) */}
                   <div className="relative">
                     <button
                       type="button"
                       onClick={() => setShowPositionPopover((v) => !v)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
                         showPositionPopover
-                          ? 'bg-violet-50 dark:bg-violet-950/50 text-[#7D2AE8] dark:text-violet-300'
+                          ? 'bg-[#FFF4E0] dark:bg-amber-950/50 text-[#D97706] dark:text-amber-300'
                           : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
                       }`}
                     >
@@ -1527,7 +1527,7 @@ export const PaperPreview: React.FC<Props> = ({
                             onClick={() => handleAlignPassportTargets('top')}
                             className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <ArrowUpToLine className="w-3 h-3 text-[#7D2AE8]" />
+                            <ArrowUpToLine className="w-3 h-3 text-[#D97706]" />
                             <span>{lang === 'bn' ? 'উপরে' : 'Top'}</span>
                           </button>
                           <button
@@ -1535,7 +1535,7 @@ export const PaperPreview: React.FC<Props> = ({
                             onClick={() => handleAlignPassportTargets('center')}
                             className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <Target className="w-3 h-3 text-[#7D2AE8]" />
+                            <Target className="w-3 h-3 text-[#D97706]" />
                             <span>{lang === 'bn' ? 'মাঝে' : 'Center'}</span>
                           </button>
                           <button
@@ -1543,7 +1543,7 @@ export const PaperPreview: React.FC<Props> = ({
                             onClick={() => handleAlignPassportTargets('bottom')}
                             className="py-1.5 px-2 rounded-lg glass-tile font-semibold flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <ArrowDownToLine className="w-3 h-3 text-[#7D2AE8]" />
+                            <ArrowDownToLine className="w-3 h-3 text-[#D97706]" />
                             <span>{lang === 'bn' ? 'নিচে' : 'Bottom'}</span>
                           </button>
                         </div>
@@ -1595,7 +1595,7 @@ export const PaperPreview: React.FC<Props> = ({
                               onAutoAlignGrid();
                               setShowPositionPopover(false);
                             }}
-                            className="w-full py-1.5 px-2.5 rounded-lg bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full py-1.5 px-2.5 rounded-lg bg-[#E58D00] hover:bg-[#C97A00] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Sparkles className="w-3.5 h-3.5" />
                             <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Auto Align Grid'}</span>
@@ -1612,7 +1612,7 @@ export const PaperPreview: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={onUploadPassportTrigger}
-                    className="px-2.5 py-1 rounded-lg bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                    className="px-2.5 py-1 rounded-lg bg-[#E58D00] hover:bg-[#C97A00] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'ছবি আপলোড' : 'Upload Photo'}</span>
@@ -1624,7 +1624,7 @@ export const PaperPreview: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => onAddPassportCopy(undefined, activePassportPageIndex)}
-                  className="px-2.5 py-1 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-lg hover:bg-[#FFF4E0] dark:hover:bg-amber-950/40 text-[#D97706] dark:text-amber-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title={lang === 'en' ? 'Add 1 Passport photo (35x45mm)' : '১টি পাসপোর্ট ছবি যোগ করুন'}
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1651,7 +1651,7 @@ export const PaperPreview: React.FC<Props> = ({
                   className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title={lang === 'bn' ? 'ক্লিপবোর্ড থেকে ছবি পেস্ট করুন (Ctrl+V)' : 'Paste image from clipboard (Ctrl+V)'}
                 >
-                  <ClipboardPaste className="w-3.5 h-3.5 text-[#7D2AE8] dark:text-violet-400" />
+                  <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
                   <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
                 </button>
               )}
@@ -1689,7 +1689,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={onUploadNidFrontTrigger}
                   className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Upload className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{lang === 'bn' ? 'সামনের অংশ' : 'Upload Front'}</span>
                 </button>
               )}
@@ -1699,7 +1699,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={onUploadNidBackTrigger}
                   className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Upload className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{lang === 'bn' ? 'পেছনের অংশ' : 'Upload Back'}</span>
                 </button>
               )}
@@ -1735,7 +1735,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => setLamMoveMode('both')}
                   className={`py-1 px-2.5 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                     lamMoveMode === 'both'
-                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -1747,7 +1747,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => setLamMoveMode('single')}
                   className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                     lamMoveMode === 'single'
-                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -1761,7 +1761,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={onAlignLaminationTopCenter}
                   className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <AlignCenterHorizontal className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <AlignCenterHorizontal className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{t.laminationTopCenter}</span>
                 </button>
               )}
@@ -1771,7 +1771,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={onSnapLaminationLevel}
                   className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <Columns2 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Columns2 className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{t.laminationSnapLevel}</span>
                 </button>
               )}
@@ -1782,7 +1782,7 @@ export const PaperPreview: React.FC<Props> = ({
                   className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   title={lang === 'bn' ? 'পেজের মাঝে নিন' : 'Center on sheet'}
                 >
-                  <Target className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Target className="w-3.5 h-3.5 text-[#D97706]" />
                 </button>
               )}
               {onSwapLaminationSides && (
@@ -1792,7 +1792,7 @@ export const PaperPreview: React.FC<Props> = ({
                   className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   title={t.laminationSwapSides}
                 >
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#D97706]" />
                 </button>
               )}
               {onToggleLaminationFoldLine && (
@@ -1801,7 +1801,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={onToggleLaminationFoldLine}
                   className={`py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer ${
                     lamination.showFoldLine
-                      ? 'bg-[#7D2AE8] text-white'
+                      ? 'bg-[#E58D00] text-white'
                       : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -1823,7 +1823,7 @@ export const PaperPreview: React.FC<Props> = ({
                       onClick={() => setDocViewMode('all')}
                       className={`py-1 px-2.5 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                         docViewMode === 'all'
-                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                           : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
@@ -1835,7 +1835,7 @@ export const PaperPreview: React.FC<Props> = ({
                       onClick={() => setDocViewMode('single')}
                       className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                         docViewMode === 'single'
-                          ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                          ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                           : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
@@ -1878,7 +1878,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => onRotateDocumentPage?.(documentSettings.activePageIndex)}
                   className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <RotateCw className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <RotateCw className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{t.rotate90}</span>
                 </button>
 
@@ -1895,7 +1895,7 @@ export const PaperPreview: React.FC<Props> = ({
                   }
                   className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <Maximize2 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Maximize2 className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>
                     {documentSettings.fitMode === 'contain'
                       ? lang === 'en'
@@ -1929,7 +1929,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => onEditDocumentPage?.(documentSettings.activePageIndex)}
                   className="py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                  <Edit3 className="w-3.5 h-3.5 text-[#D97706]" />
                   <span>{t.editDocument}</span>
                 </button>
 
@@ -1937,7 +1937,7 @@ export const PaperPreview: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={onUploadDocumentTrigger}
-                    className="py-1 px-2.5 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    className="py-1 px-2.5 rounded-lg hover:bg-[#FFF4E0] dark:hover:bg-amber-950/40 text-[#D97706] dark:text-amber-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{lang === 'en' ? 'Add Pages' : 'পেজ যোগ'}</span>
@@ -1989,7 +1989,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => setPpMoveMode('single')}
                   className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                     ppMoveMode === 'single'
-                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -2001,7 +2001,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => setPpMoveMode('mark')}
                   className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                     ppMoveMode === 'mark'
-                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -2013,7 +2013,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onClick={() => setPpMoveMode('all')}
                   className={`py-1 px-2 rounded-md font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                     ppMoveMode === 'all'
-                      ? 'bg-white dark:bg-slate-900 text-[#7D2AE8] dark:text-violet-300 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#D97706] dark:text-amber-300 shadow-2xs'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -2026,7 +2026,7 @@ export const PaperPreview: React.FC<Props> = ({
                 onClick={() => handlePpAlign('top')}
                 className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <ArrowUpToLine className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                <ArrowUpToLine className="w-3.5 h-3.5 text-[#D97706]" />
                 <span>{lang === 'bn' ? 'উপরে' : 'Top'}</span>
               </button>
               <button
@@ -2034,7 +2034,7 @@ export const PaperPreview: React.FC<Props> = ({
                 onClick={() => handlePpAlign('center')}
                 className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Target className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                <Target className="w-3.5 h-3.5 text-[#D97706]" />
                 <span>{lang === 'bn' ? 'মাঝে' : 'Center'}</span>
               </button>
               <button
@@ -2042,7 +2042,7 @@ export const PaperPreview: React.FC<Props> = ({
                 onClick={() => handlePpAlign('bottom')}
                 className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <ArrowDownToLine className="w-3.5 h-3.5 text-[#7D2AE8]" />
+                <ArrowDownToLine className="w-3.5 h-3.5 text-[#D97706]" />
                 <span>{lang === 'bn' ? 'নিচে' : 'Bottom'}</span>
               </button>
               <button
@@ -2061,7 +2061,7 @@ export const PaperPreview: React.FC<Props> = ({
                     onClick={onResetPhotoPrintPositions}
                     className="py-1 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3 text-[#7D2AE8]" />
+                    <RotateCcw className="w-3 h-3 text-[#D97706]" />
                     <span>{lang === 'bn' ? 'রিসেট' : 'Reset'}</span>
                   </button>
                 )}
@@ -2354,10 +2354,10 @@ export const PaperPreview: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  {/* Crisp White Printable Paper Sheet with Canva Violet Selection Border */}
+                  {/* Crisp White Printable Paper Sheet with Amber-Gold Selection Border */}
                   <div
                     className={`glass-stage transition-all ${
-                      isActive ? 'ring-2 ring-[#8B3DFF]' : 'hover:ring-1 hover:ring-[#8B3DFF]/50'
+                      isActive ? 'ring-2 ring-[#E58D00]' : 'hover:ring-1 hover:ring-[#E58D00]/55'
                     }`}
                   >
                     <div
@@ -2526,7 +2526,7 @@ export const PaperPreview: React.FC<Props> = ({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         className={`font-bold shrink-0 ${
-                          isActivePage ? 'text-[#7D2AE8] dark:text-violet-300' : 'text-slate-900 dark:text-white'
+                          isActivePage ? 'text-[#D97706] dark:text-amber-300' : 'text-slate-900 dark:text-white'
                         }`}
                       >
                         {lang === 'bn' ? `পেজ ${pageIdx + 1}` : `Page ${pageIdx + 1}`}
@@ -2576,7 +2576,7 @@ export const PaperPreview: React.FC<Props> = ({
                           }}
                           className={`p-1 rounded-md transition cursor-pointer ${
                             cuttingGuide !== 'none'
-                              ? 'text-[#7D2AE8] dark:text-violet-300 bg-violet-500/10'
+                              ? 'text-[#D97706] dark:text-amber-300 bg-amber-500/10'
                               : 'hover:bg-black/8 dark:hover:bg-white/10'
                           }`}
                           title={
@@ -2687,10 +2687,10 @@ export const PaperPreview: React.FC<Props> = ({
                       isPassportSheetDragOver &&
                       (dragOverPassportPageIdx === pageIdx ||
                         (dragOverPassportPageIdx === null && isActivePage))
-                        ? 'ring-2 ring-[#8B3DFF] bg-violet-500/10'
+                        ? 'ring-2 ring-[#E58D00] bg-amber-500/10'
                         : isActivePage
-                        ? 'ring-2 ring-[#8B3DFF]'
-                        : 'hover:ring-1 hover:ring-[#8B3DFF]/50'
+                        ? 'ring-2 ring-[#E58D00]'
+                        : 'hover:ring-1 hover:ring-[#E58D00]/55'
                     }`}
                   >
                     <div
@@ -2711,11 +2711,11 @@ export const PaperPreview: React.FC<Props> = ({
                       {isPassportSheetDragOver &&
                         (dragOverPassportPageIdx === pageIdx ||
                           (dragOverPassportPageIdx === null && isActivePage)) && (
-                          <div className="absolute inset-2 z-50 rounded-xl border-2 border-dashed border-[#8B3DFF] bg-violet-500/10 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
-                            <div className="w-12 h-12 rounded-2xl bg-[#7D2AE8] text-white flex items-center justify-center shadow-lg">
+                          <div className="absolute inset-2 z-50 rounded-xl border-2 border-dashed border-[#E58D00] bg-amber-500/10 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
+                            <div className="w-12 h-12 rounded-2xl bg-[#E58D00] text-white flex items-center justify-center shadow-lg">
                               <Upload className="w-6 h-6" />
                             </div>
-                            <span className="px-3.5 py-1.5 rounded-xl bg-white/95 text-[#7D2AE8] font-bold text-xs sm:text-sm shadow">
+                            <span className="px-3.5 py-1.5 rounded-xl bg-white/95 text-[#D97706] font-bold text-xs sm:text-sm shadow">
                               {lang === 'bn'
                                 ? `পেইজ ${pageIdx + 1}-এ ছবি ছাড়ুন`
                                 : `Drop image(s) onto Page ${pageIdx + 1}`}
@@ -2760,7 +2760,7 @@ export const PaperPreview: React.FC<Props> = ({
                                     ? 'ক্লিক করে ছবি আপলোড করুন, অথবা পেইজে ছবি পেস্ট/ড্র্যাগ করুন'
                                     : 'Click to upload photo, or paste / drag & drop onto this sheet'
                                 }
-                                className="absolute border border-dashed border-slate-400/75 hover:border-[#8B3DFF] bg-slate-50/55 hover:bg-violet-50/40 rounded-xs flex flex-col items-center justify-center text-slate-400 overflow-hidden select-none cursor-pointer transition"
+                                className="absolute border border-dashed border-slate-400/75 hover:border-[#E58D00] bg-slate-50/55 hover:bg-[#FFF4E0]/55 rounded-xs flex flex-col items-center justify-center text-slate-400 overflow-hidden select-none cursor-pointer transition"
                                 style={{
                                   left: `${slot.x * mmToPx}px`,
                                   top: `${slot.y * mmToPx}px`,
@@ -2827,8 +2827,8 @@ export const PaperPreview: React.FC<Props> = ({
                               }}
                               className={`absolute rounded-xs transition-all duration-75 cursor-grab ${
                                 isDraggingAll && isActivePage
-                                  ? 'border-2 border-dashed border-[#8B3DFF] bg-violet-500/10 cursor-grabbing z-30'
-                                  : 'border-2 border-dashed border-blue-400/80 hover:border-[#8B3DFF] hover:bg-violet-400/5 z-20'
+                                  ? 'border-2 border-dashed border-[#E58D00] bg-amber-500/10 cursor-grabbing z-30'
+                                  : 'border-2 border-dashed border-amber-400/75 hover:border-[#E58D00] hover:bg-amber-400/5 z-20'
                               }`}
                               style={{
                                 left: `${Math.max(0, pageBounds.x - 1.5) * mmToPx}px`,
@@ -2842,8 +2842,8 @@ export const PaperPreview: React.FC<Props> = ({
                                   : 'Drag to move all photos on this page together'
                               }
                             >
-                              <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-[#7D2AE8] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap select-none pointer-events-none">
-                                <Move className="w-3 h-3" />
+                              <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-[#111827] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap select-none pointer-events-none">
+                                <Move className="w-3 h-3 text-[#E58D00]" />
                                 <span>
                                   {lang === 'bn'
                                     ? `সব ছবি একসাথে নড়বে (${pageItems.length}টি)`
@@ -2885,16 +2885,16 @@ export const PaperPreview: React.FC<Props> = ({
                                 }}
                                 className={`absolute group select-none transition-shadow ${
                                   isDraggingAll && isActivePage
-                                    ? 'cursor-grabbing shadow-xl ring-2 ring-[#8B3DFF] opacity-95 z-30'
+                                    ? 'cursor-grabbing shadow-xl ring-2 ring-[#E58D00] opacity-95 z-30'
                                     : isDragging
-                                    ? 'cursor-grabbing shadow-2xl z-40 ring-2 ring-[#8B3DFF] opacity-95'
+                                    ? 'cursor-grabbing shadow-2xl z-40 ring-2 ring-[#E58D00] opacity-95'
                                     : isMarked
                                     ? 'cursor-grab ring-2 ring-emerald-500 shadow-md z-30'
                                     : moveMode === 'all'
-                                    ? 'cursor-grab hover:ring-2 hover:ring-[#8B3DFF] hover:shadow-md z-20'
+                                    ? 'cursor-grab hover:ring-2 hover:ring-[#E58D00] hover:shadow-md z-20'
                                     : isSelected
-                                    ? 'cursor-grab ring-2 ring-[#8B3DFF] shadow-lg z-30'
-                                    : 'cursor-grab hover:ring-1 hover:ring-[#8B3DFF]/80 hover:shadow-xs z-10'
+                                    ? 'cursor-grab ring-2 ring-[#E58D00] shadow-lg z-30'
+                                    : 'cursor-grab hover:ring-1 hover:ring-[#E58D00]/80 hover:shadow-xs z-10'
                                 }`}
                                 style={{
                                   left: `${item.x * mmToPx}px`,
@@ -2981,7 +2981,7 @@ export const PaperPreview: React.FC<Props> = ({
                                             isStamp ? 'bd-passport' : 'bd-stamp'
                                           )
                                         }
-                                        className="px-1.5 py-0.5 rounded bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white font-medium transition cursor-pointer"
+                                        className="px-1.5 py-0.5 rounded bg-[#E58D00] hover:bg-[#C97A00] text-white font-medium transition cursor-pointer"
                                         title={
                                           isStamp
                                             ? lang === 'en'
@@ -3079,7 +3079,7 @@ export const PaperPreview: React.FC<Props> = ({
                                 )}
 
                                 {isDragging && (
-                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-[#7D2AE8] text-white text-[9px] font-mono px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap z-50">
+                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-[#111827] text-white text-[9px] font-mono px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap z-50">
                                     {item.x} × {item.y} {lang === 'en' ? 'mm' : 'মিমি'}
                                   </div>
                                 )}
@@ -3090,7 +3090,7 @@ export const PaperPreview: React.FC<Props> = ({
                                     e.stopPropagation();
                                     onEditPhoto(item.index % Math.max(1, passportItems.length));
                                   }}
-                                  className="absolute bottom-1 right-1 p-1 bg-black/75 hover:bg-[#7D2AE8] text-white rounded opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                                  className="absolute bottom-1 right-1 p-1 bg-black/75 hover:bg-[#E58D00] text-white rounded opacity-0 group-hover:opacity-100 transition cursor-pointer"
                                   title={lang === 'en' ? 'Edit Adjustments / Crop' : 'ছবি এডিট করুন'}
                                 >
                                   <Edit3 className="w-3 h-3" />
@@ -3115,7 +3115,7 @@ export const PaperPreview: React.FC<Props> = ({
                   onAddPassportPage();
                 }}
                 style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
-                className="py-2.5 px-4 rounded-xl bg-white/85 dark:bg-slate-900/85 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#7D2AE8] dark:hover:text-violet-300 shadow-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                className="py-2.5 px-4 rounded-xl bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#E58D00] text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#D97706] dark:hover:text-amber-300 shadow-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add page'}</span>
@@ -3124,13 +3124,13 @@ export const PaperPreview: React.FC<Props> = ({
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1.5">
-            {/* Single-Sheet Canva Header Strip (NID / Lamination / Single Doc / Photo Print) */}
+            {/* Single-Sheet Header Strip (NID / Lamination / Single Doc / Photo Print) */}
             <div
               className="w-full flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 px-0.5"
               style={{ width: `${sheetWidthPx}px`, maxWidth: '92vw' }}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-bold text-[#7D2AE8] dark:text-violet-300 shrink-0">
+                <span className="font-bold text-[#D97706] dark:text-amber-300 shrink-0">
                   {lang === 'bn' ? 'পেজ ১' : 'Page 1'}
                 </span>
                 <span className="text-slate-400">-</span>
@@ -3155,7 +3155,7 @@ export const PaperPreview: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="glass-stage transition ring-2 ring-[#8B3DFF]">
+            <div className="glass-stage transition ring-2 ring-[#E58D00]">
               <div
                 className="relative bg-white transition-all duration-150 overflow-hidden"
                 style={{
@@ -4081,7 +4081,7 @@ export const PaperPreview: React.FC<Props> = ({
               onClick={() => setWheelZoomEnabled((v) => !v)}
               className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition ${
                 wheelZoomEnabled
-                  ? 'bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300'
+                  ? 'bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300'
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500'
               }`}
               title={
@@ -4124,7 +4124,7 @@ export const PaperPreview: React.FC<Props> = ({
               type="button"
               disabled={isExporting}
               onClick={onDownloadPdf}
-              className="px-2 py-1 rounded-md hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+              className="px-2 py-1 rounded-md hover:bg-[#FFF4E0] dark:hover:bg-amber-950/40 text-[#D97706] dark:text-amber-300 text-[11px] font-bold cursor-pointer disabled:opacity-50"
             >
               PDF
             </button>
@@ -4144,7 +4144,7 @@ export const PaperPreview: React.FC<Props> = ({
             <button
               type="button"
               onClick={onPrintAll}
-              className="px-2.5 py-1 rounded-md bg-[#7D2AE8] hover:bg-[#6D1FD8] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-[#E58D00] hover:bg-[#C97A00] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <Printer className="w-3 h-3" />
               <span>{lang === 'bn' ? 'প্রিন্ট' : 'Print'}</span>
@@ -4152,7 +4152,7 @@ export const PaperPreview: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Right: Exact Canva Zoom Slider + Numeric % + Fit + Pages 1/N + Grid Overview */}
+        {/* Right: Zoom Slider + Numeric % + Fit + Pages 1/N + Grid Overview */}
         <div className="flex items-center gap-3 shrink-0">
           {setZoom && (
             <div className="flex items-center gap-2">
@@ -4169,7 +4169,7 @@ export const PaperPreview: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setZoom(() => 1)}
-                className="text-xs font-semibold font-mono tabular-nums min-w-10 text-right hover:text-[#7D2AE8] cursor-pointer"
+                className="text-xs font-semibold font-mono tabular-nums min-w-10 text-right hover:text-[#D97706] cursor-pointer"
                 title={lang === 'bn' ? '১০০% জুমে রিসেট করুন' : 'Reset Zoom to 100%'}
               >
                 {Math.round(zoom * 100)}%
@@ -4194,7 +4194,7 @@ export const PaperPreview: React.FC<Props> = ({
             onClick={() => setIsPageOverviewOpen((v) => !v)}
             className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-2 cursor-pointer transition ${
               isPageOverviewOpen
-                ? 'bg-violet-50 dark:bg-violet-950/50 text-[#7D2AE8] dark:text-violet-300'
+                ? 'bg-[#FFF4E0] dark:bg-amber-950/50 text-[#D97706] dark:text-amber-300'
                 : 'hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
             title={lang === 'bn' ? 'পেজ ও শীট ওভারভিউ দেখুন' : 'Open Page & Sheet Overview'}
@@ -4211,7 +4211,7 @@ export const PaperPreview: React.FC<Props> = ({
             onClick={() => setIsPageOverviewOpen((v) => !v)}
             className={`p-1.5 rounded-md cursor-pointer transition ${
               isPageOverviewOpen
-                ? 'bg-[#7D2AE8] text-white'
+                ? 'bg-[#E58D00] text-white'
                 : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
             }`}
             title={lang === 'bn' ? 'গ্রিড ওভারভিউ (সব পেজ/ছবি)' : 'Grid Page Overview'}
@@ -4221,7 +4221,7 @@ export const PaperPreview: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* CANVA PAGE & SHEET OVERVIEW MODAL OVERLAY */}
+      {/* PAGE & SHEET OVERVIEW MODAL OVERLAY */}
       {isPageOverviewOpen && (
         <div
           onClick={() => setIsPageOverviewOpen(false)}
@@ -4234,7 +4234,7 @@ export const PaperPreview: React.FC<Props> = ({
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <LayoutGrid className="w-4 h-4 text-[#7D2AE8]" />
+                  <LayoutGrid className="w-4 h-4 text-[#D97706]" />
                   <span>{lang === 'bn' ? 'পেজ এবং শীট ওভারভিউ' : 'Page & Sheet Overview'}</span>
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
@@ -4279,8 +4279,8 @@ export const PaperPreview: React.FC<Props> = ({
                         }}
                         className={`rounded-xl border-2 bg-white dark:bg-slate-900 p-3 shadow-sm cursor-pointer flex flex-col justify-between gap-2 ${
                           isCurr
-                            ? 'border-[#8B3DFF]'
-                            : 'border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF]/60'
+                            ? 'border-[#E58D00]'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-[#E58D00]/60'
                         }`}
                       >
                         <div className="aspect-[3/4] rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 flex flex-wrap gap-1 content-start overflow-hidden">
@@ -4303,7 +4303,7 @@ export const PaperPreview: React.FC<Props> = ({
                           <div className="text-xs font-bold text-slate-900 dark:text-white">
                             {lang === 'bn' ? `প্রিন্ট শীট (পেজ ${pIdx + 1})` : `Print Sheet (Page ${pIdx + 1})`}
                           </div>
-                          <div className="text-[11px] text-[#7D2AE8] dark:text-violet-300 font-semibold">
+                          <div className="text-[11px] text-[#D97706] dark:text-amber-300 font-semibold">
                             {countSummaryFor(pItems)}
                           </div>
                         </div>
@@ -4319,7 +4319,7 @@ export const PaperPreview: React.FC<Props> = ({
                         onAddPassportPage();
                         setIsPageOverviewOpen(false);
                       }}
-                      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#8B3DFF] bg-white/70 dark:bg-slate-900/70 p-3 cursor-pointer flex flex-col items-center justify-center gap-2 min-h-[160px] text-slate-500 hover:text-[#7D2AE8] transition"
+                      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#E58D00] bg-white/70 dark:bg-slate-900/70 p-3 cursor-pointer flex flex-col items-center justify-center gap-2 min-h-[160px] text-slate-500 hover:text-[#D97706] transition"
                     >
                       <Plus className="w-6 h-6" />
                       <span className="text-xs font-bold">
@@ -4336,7 +4336,7 @@ export const PaperPreview: React.FC<Props> = ({
                         onSelectPhoto(idx);
                         setIsPageOverviewOpen(false);
                       }}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#E58D00] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
                     >
                       <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
                         <img
@@ -4356,7 +4356,7 @@ export const PaperPreview: React.FC<Props> = ({
                             setIsPageOverviewOpen(false);
                             onEditPhoto(idx);
                           }}
-                          className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-[#7D2AE8] cursor-pointer"
+                          className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-[#D97706] cursor-pointer"
                           title={lang === 'bn' ? 'এডিট' : 'Edit'}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -4376,8 +4376,8 @@ export const PaperPreview: React.FC<Props> = ({
                   }}
                   className={`rounded-xl border-2 bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2 ${
                     idx === documentSettings.activePageIndex
-                      ? 'border-[#8B3DFF]'
-                      : 'border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF]/60'
+                      ? 'border-[#E58D00]'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-[#E58D00]/60'
                   }`}
                 >
                   <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -4402,7 +4402,7 @@ export const PaperPreview: React.FC<Props> = ({
                       setIsPageOverviewOpen(false);
                       onUploadPhotoPrintSlot?.(rect.index);
                     }}
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#8B3DFF] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#E58D00] bg-white dark:bg-slate-900 p-3 shadow-2xs cursor-pointer flex flex-col justify-between gap-2"
                   >
                     <div className="aspect-[3/4] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                       {slot ? (
@@ -4530,7 +4530,7 @@ export const PaperPreview: React.FC<Props> = ({
                   className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <ClipboardPaste className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                    <ClipboardPaste className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
                     <span>{lang === 'bn' ? 'পেস্ট করুন (সরাসরি শীটে)' : 'Paste'}</span>
                   </span>
                   <span className="text-[11px] font-mono text-slate-400">Ctrl+V</span>
@@ -4544,7 +4544,7 @@ export const PaperPreview: React.FC<Props> = ({
                   }}
                   className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Sparkles className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
                   <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ+BG)' : 'Paste via Auto Studio'}</span>
                 </button>
               </>
@@ -4595,7 +4595,7 @@ export const PaperPreview: React.FC<Props> = ({
                 className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <FilePlus2 className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                  <FilePlus2 className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
                   <span>{lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add page'}</span>
                 </span>
               </button>
@@ -4678,7 +4678,7 @@ export const PaperPreview: React.FC<Props> = ({
                     }}
                     className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
                   >
-                    <Plus className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                    <Plus className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
                     <span>{lang === 'bn' ? '+ ১টি পাসপোর্ট কপি যোগ' : 'Add Passport Copy (+1)'}</span>
                   </button>
                 )}
@@ -4738,7 +4738,7 @@ export const PaperPreview: React.FC<Props> = ({
                   <Eye className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                   <span>{lang === 'bn' ? 'কাটিং গাইডলাইন' : 'Guides'}</span>
                 </span>
-                <span className="text-[11px] font-semibold text-[#7D2AE8] dark:text-violet-300">
+                <span className="text-[11px] font-semibold text-[#D97706] dark:text-amber-300">
                   {cuttingGuideLabel}
                 </span>
               </button>
@@ -4753,7 +4753,7 @@ export const PaperPreview: React.FC<Props> = ({
                 }}
                 className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#7D2AE8] dark:text-violet-400" />
+                <Sparkles className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
                 <span>{lang === 'bn' ? 'গ্রিডে সারিবদ্ধ করুন' : 'Align Grid'}</span>
               </button>
             )}

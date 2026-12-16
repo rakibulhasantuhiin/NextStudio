@@ -399,7 +399,7 @@ export const GovtPhotoSignTool: React.FC<CommonToolProps> = ({ lang = 'en', onBa
         {/* Card 3: Signature */}
         <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
               <PenTool className="w-4 h-4" />
             </div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">

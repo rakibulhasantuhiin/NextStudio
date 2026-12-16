@@ -27,7 +27,7 @@ export const CustomShapeSvg: React.FC<ShapeVisualProps> = ({
 
   const isGradient = fill.startsWith('linear-gradient');
   // Parse simple linear-gradient(135deg, #c1 0%, #c2 100%)
-  let gradStops: [string, string] = ['#8B3DFF', '#00C4CC'];
+  let gradStops: [string, string] = ['#E58D00', '#111827'];
   if (isGradient) {
     const matches = fill.match(/#[0-9a-fA-F]{3,8}/g);
     if (matches && matches.length >= 2) {
@@ -299,8 +299,8 @@ export const CustomGraphicSvg: React.FC<{
     case 'camera-badge':
       return (
         <svg viewBox="0 0 100 100" className="w-full h-full">
-          <rect x="10" y="24" width="80" height="58" rx="12" fill={accentColor || '#7D2AE8'} />
-          <polygon points="34,24 40,12 60,12 66,24" fill={accentColor || '#7D2AE8'} />
+          <rect x="10" y="24" width="80" height="58" rx="12" fill={accentColor || '#E58D00'} />
+          <polygon points="34,24 40,12 60,12 66,24" fill={accentColor || '#E58D00'} />
           <circle cx="50" cy="53" r="18" fill="#FFFFFF" />
           <circle cx="50" cy="53" r="11" fill="#38BDF8" />
           <circle cx="76" cy="36" r="4" fill="#FDE047" />

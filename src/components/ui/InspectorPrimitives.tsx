@@ -25,13 +25,13 @@ export function InspectorHeader({
   meta?: string;
 }) {
   return (
-    <div className="pb-3.5 border-b border-slate-900/8 dark:border-white/10">
+    <div className="pb-3.5 border-b border-[#EAE4D8] dark:border-white/10">
       <div className="flex items-baseline justify-between gap-2">
         <h1 className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
           {title}
         </h1>
         {meta && (
-          <span className="text-[11px] font-mono font-semibold text-[#7D2AE8] dark:text-violet-400 shrink-0 tabular-nums">
+          <span className="text-[11px] font-mono font-semibold text-[#D97706] dark:text-amber-400 shrink-0 tabular-nums">
             {meta}
           </span>
         )}
@@ -70,7 +70,7 @@ export function InspectorTabs<T extends string>({
             onClick={() => onChange(tab.id)}
             className={`relative py-2 px-2 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
               active
-                ? 'text-[#7D2AE8] dark:text-violet-300'
+                ? 'text-[#D97706] dark:text-amber-300'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -106,16 +106,19 @@ export function InspectorSection({
   return (
     <section
       className={`space-y-3 ${
-        first ? 'pt-1' : 'pt-4 border-t border-slate-900/8 dark:border-white/10'
+        first ? 'pt-1' : 'pt-4 border-t border-[#EAE4D8] dark:border-white/10'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-bold text-slate-900 dark:text-slate-50 leading-snug">
-          {title}
-        </h2>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-1 h-3.5 rounded-full bg-[#E58D00] shrink-0" aria-hidden="true" />
+          <h2 className="text-[13px] font-bold text-slate-900 dark:text-slate-50 leading-snug truncate">
+            {title}
+          </h2>
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           {meta && (
-            <span className="text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400 tabular-nums">
+            <span className="text-[11px] font-mono font-semibold text-[#D97706] dark:text-amber-400 tabular-nums">
               {meta}
             </span>
           )}
@@ -214,7 +217,7 @@ export const PaperOutputSection: React.FC<PaperOutputProps> = ({
                 <span className="text-xs font-bold block leading-tight">{opt.title}</span>
                 <span
                   className={`text-[10px] font-mono block mt-0.5 tabular-nums ${
-                    active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
+                    active ? 'text-amber-50' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {opt.sub}

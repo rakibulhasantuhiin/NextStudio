@@ -430,6 +430,358 @@ async function startServer() {
     }
   });
 
+  // Gemini AI Photo Editor Endpoint (gemini-3.1-flash-lite-image / gemini-nano-banana-3 via Interactions API)
+  app.post('/api/ai-photo-edit', async (req: Request, res: Response) => {
+    try {
+      const geminiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+        res.status(503).json({
+          error:
+            'GEMINI_API_KEY is not configured yet. Please attach a paid Gemini API key in AI Studio Secrets or Paid Model setup.',
+          code: 'MISSING_API_KEY',
+        });
+        return;
+      }
+
+      const rawImage = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl : '';
+      const primary = parseDataUrlImage(rawImage, 0);
+      if (!primary) {
+        res.status(400).json({ error: 'Please upload a valid photo first.' });
+        return;
+      }
+      if (primary.bytes.byteLength > 18 * 1024 * 1024) {
+        res.status(413).json({ error: 'Uploaded photo exceeds 18MB size limit.' });
+        return;
+      }
+
+      const rawDual =
+        typeof req.body?.dualImageDataUrl === 'string' ? req.body.dualImageDataUrl : '';
+      const secondary = rawDual ? parseDataUrlImage(rawDual, 1) : null;
+      if (secondary && secondary.bytes.byteLength > 18 * 1024 * 1024) {
+        res.status(413).json({ error: 'Second photo exceeds 18MB size limit.' });
+        return;
+      }
+
+      const photoSize = String(req.body?.photoSize || 'passport');
+      const bgColor = String(req.body?.bgColor || 'classic-blue');
+      const customBgHex =
+        typeof req.body?.customBgHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(req.body.customBgHex)
+          ? req.body.customBgHex
+          : '#1877F2';
+      const outfitStyle = String(req.body?.outfitStyle || 'none');
+      const instructions = Array.isArray(req.body?.instructions)
+        ? req.body.instructions.map((s: unknown) => String(s))
+        : [];
+      const customPrompt =
+        typeof req.body?.customPrompt === 'string' ? req.body.customPrompt.trim().slice(0, 600) : '';
+      const qualityMode = req.body?.qualityMode === 'hd' ? 'hd' : 'standard';
+
+      const aspectRatioMap: Record<
+        string,
+        '3:4' | '4:5' | '5:4' | '1:1'
+      > = {
+        passport: '3:4',
+        dual: '5:4',
+        epass: '4:5',
+        visa: '1:1',
+        birth: '4:5',
+      };
+      const aspectRatio = secondary ? '5:4' : aspectRatioMap[photoSize] || '3:4';
+
+      const sizeInstructionMap: Record<string, string> = {
+        passport:
+          'Format as a standard Bangladesh passport-size studio portrait (35x45mm proportion). Center the head and upper shoulders cleanly with balanced headroom above the hair.',
+        dual:
+          'Format as a Bangladesh dual/couple passport portrait (50x40mm landscape proportion). Place both individuals neatly side-by-side at matching shoulder height and equal facial scale.',
+        epass:
+          'Format as a crisp Bangladesh e-Passport biometric portrait (45x55mm proportion) with full face centered straight forward and both ears visible where natural.',
+        visa:
+          'Format as a 2x2 inch (51x51mm) international Visa square portrait with eyes centered cleanly in the upper-middle frame and full shoulders visible.',
+        birth:
+          'Format as a clean tight-framed official stamp / registration portrait (20x25mm proportion) with clear facial visibility.',
+      };
+
+      const bgInstructionMap: Record<string, string> = {
+        none: 'Keep the original background style clean, neat, and studio-balanced without distracting clutter.',
+        white:
+          'Replace the entire background cleanly with a pure, uniform matte solid studio white (#FFFFFF) paper backdrop with zero shadows or color tint.',
+        'classic-blue':
+          'Replace the entire background cleanly with a solid classic Bangladesh photo-studio blue (#1877F2) backdrop with zero blue color spill or halo on hair, skin, beard, or clothing.',
+        'sky-blue':
+          'Replace the entire background cleanly with a soft, bright sky-blue (#0EA5E9) studio paper backdrop with crisp edge separation and zero background bleed on clothing.',
+        gray:
+          'Replace the entire background cleanly with a smooth neutral studio gray (#9CA3AF) backdrop with subtle depth and sharp edge separation.',
+        'royal-blue':
+          'Replace the entire background cleanly with a rich royal studio blue (#2563EB) backdrop with crisp cutout edges around hair and shoulders.',
+        teal:
+          'Replace the entire background cleanly with an even deep studio teal (#0D9488) backdrop with clean subject separation.',
+        cream:
+          'Replace the entire background cleanly with a soft warm studio cream (#FEF3C7) portrait backdrop.',
+        custom: `Replace the entire background cleanly with a solid, uniform studio backdrop of exact hex color ${customBgHex} with crisp cutout edges and zero color bleed onto the subject.`,
+      };
+
+      const outfitInstructionMap: Record<string, string> = {
+        none: "Keep the person's original outfit intact, cleanly fitted, and free of wrinkles or stray background marks.",
+        'white-shirt':
+          'Dress the person in a crisp, neatly pressed formal pure-white collared button-up dress shirt, aligned symmetrically over natural shoulders and neck.',
+        'navy-polo':
+          'Dress the person in a neat, clean dark navy-blue collared polo shirt with realistic fabric texture and natural neck alignment.',
+        'navy-suit-tie':
+          'Dress the person in a tailored dark navy-blue business suit blazer over a crisp white dress shirt and a classic dark-red/navy silk tie.',
+        'black-suit-tie':
+          'Dress the person in a sharp formal black suit coat over a crisp white collared shirt and a neat dark-navy necktie.',
+        'maroon-saree':
+          'Dress the person gracefully in an elegant deep maroon traditional Bengali saree with gold border trim neatly draped over a matching blouse.',
+        'maroon-hijab':
+          'Dress the person neatly in a modest, smoothly pinned deep maroon hijab wrapped cleanly around the head and shoulders with a neat dark-red inner dress, leaving the entire face clearly visible.',
+        'white-panjabi':
+          'Dress the person in a crisp, freshly ironed traditional white cotton Bangladeshi Panjabi with a neat mandarin collar.',
+        'red-dress':
+          'Dress the person in a neat, modest deep crimson-red formal collar dress tailored cleanly around the shoulders.',
+        'blue-tshirt':
+          'Dress the person in a clean, solid royal-blue crew-neck casual t-shirt fitted neatly on the shoulders.',
+        'sky-hijab':
+          'Dress the person in a neat, soft sky-blue chiffon hijab cleanly framed around the face (keeping full face unobstructed) with a matching modest blouse.',
+        'black-abaya':
+          'Dress the person neatly in a modest jet-black hijab and matching black abaya tailored smoothly around the face and shoulders.',
+        'purple-blazer':
+          'Dress the person in a tailored lavender-purple formal blazer worn neatly over a clean white inner top.',
+        'indigo-jacket':
+          'Dress the person in a neat, clean blue-indigo collared formal jacket over a crisp light undershirt.',
+        'denim-jacket':
+          'Dress the person in a smart medium-wash blue denim collared jacket over a neat plain t-shirt.',
+      };
+
+      const modifierMap: Record<string, string> = {
+        beautify:
+          'Apply subtle, tasteful studio portrait beautification while staying 100% faithful to the real person.',
+        'smooth-skin':
+          'Gently smooth temporary skin blemishes and uneven tones while preserving natural skin pores and authentic texture.',
+        'remove-oil':
+          'Remove harsh oily shine or sweaty glare from forehead, nose, and cheeks for a clean matte studio finish.',
+        brighten:
+          'Brighten overall facial illumination cleanly with natural exposure balance and healthy skin clarity.',
+        'studio-lighting':
+          'Apply balanced professional three-point photo-studio lighting across the face and shoulders with soft catchlights in the eyes.',
+        'head-straight':
+          'Subtly align the head posture upright and facing directly forward level at eye height.',
+        'half-body':
+          'Frame neatly as a balanced chest-up / half-body studio portrait showing clear shoulders and torso alignment.',
+        'mouth-closed':
+          'Keep lips naturally closed in a calm, neutral, passport-compliant expression.',
+        'crisp-dress':
+          'Smooth out fabric creases, lint, and uneven collar folds so the outfit looks freshly pressed and studio-ready.',
+        'keep-moles':
+          'Strictly preserve all natural facial moles, birthmarks, beauty marks, and distinguishing facial scars accurately.',
+        'keep-nosepin':
+          'Strictly preserve any nose pin / nose ring clearly without erasing or distorting it.',
+        'neat-hair':
+          'Tidy up stray flyaway hairs neatly while preserving the exact original hairstyle and hairline.',
+        lipstick:
+          'Apply a very subtle, natural, studio-appropriate matte lip tint without exaggerating facial features.',
+      };
+
+      const promptLines: string[] = [
+        secondary
+          ? 'Combine the person from the first photo (placed on the left) and the person from the second photo (placed on the right) into a single, seamless, ultra-sharp commercial studio portrait.'
+          : 'Transform this portrait into a crisp, ultra-sharp, print-ready commercial studio photograph.',
+        "STRICT IDENTITY RULE: Preserve 100% of the subject's exact facial identity, bone structure, eyes, eyelids, eyebrows, nose, lips, ears, skin tone, and authentic likeness. Do NOT morph into a different person.",
+        sizeInstructionMap[photoSize] || sizeInstructionMap.passport,
+        bgInstructionMap[bgColor] || bgInstructionMap['classic-blue'],
+      ];
+
+      if (outfitStyle && outfitInstructionMap[outfitStyle]) {
+        promptLines.push(`OUTFIT: ${outfitInstructionMap[outfitStyle]}`);
+      }
+
+      const activeModifiers = instructions
+        .filter((id: string) => id !== 'custom' && modifierMap[id])
+        .map((id: string) => modifierMap[id]);
+      if (activeModifiers.length > 0) {
+        promptLines.push(`RETOUCHING & LIGHTING: ${activeModifiers.join(' ')}`);
+      }
+
+      if (customPrompt) {
+        promptLines.push(`ADDITIONAL USER INSTRUCTION: ${customPrompt}`);
+      }
+
+      promptLines.push(
+        'Output a clean, edge-to-edge full-bleed studio photograph with sharp focus, realistic DSLR portrait clarity, zero text, zero borders, zero watermarks, and zero halo around hair or clothing.'
+      );
+
+      const ai = new GoogleGenAI({
+        apiKey: geminiKey,
+        httpOptions: {
+          timeout: 180_000,
+          headers: { 'User-Agent': 'aistudio-build' },
+        },
+      });
+
+      const inputParts: Array<
+        | { type: 'image'; data: string; mime_type: string }
+        | { type: 'text'; text: string }
+      > = [
+        {
+          type: 'image',
+          data: Buffer.from(primary.bytes).toString('base64'),
+          mime_type: primary.mime,
+        },
+      ];
+
+      if (secondary) {
+        inputParts.push({
+          type: 'image',
+          data: Buffer.from(secondary.bytes).toString('base64'),
+          mime_type: secondary.mime,
+        });
+      }
+
+      inputParts.push({
+        type: 'text',
+        text: promptLines.join('\n'),
+      });
+
+      const modelName =
+        qualityMode === 'hd' ? 'gemini-nano-banana-3' : 'gemini-3.1-flash-lite-image';
+
+      const interaction = await ai.interactions.create({
+        model: modelName,
+        input: inputParts,
+        response_format:
+          qualityMode === 'hd'
+            ? {
+                type: 'image',
+                aspect_ratio: aspectRatio,
+                image_size: '2K',
+              }
+            : {
+                type: 'image',
+                aspect_ratio: aspectRatio,
+              },
+        store: false,
+      });
+
+      let outData: string | undefined = interaction.output_image?.data;
+      let outMime: string | undefined = interaction.output_image?.mime_type;
+
+      if (!outData && Array.isArray(interaction.steps)) {
+        for (const step of interaction.steps) {
+          if (step.type === 'model_output' && Array.isArray(step.content)) {
+            for (const block of step.content) {
+              if (block.type === 'image' && block.data) {
+                outData = block.data;
+                outMime = block.mime_type;
+                break;
+              }
+            }
+          }
+          if (outData) break;
+        }
+      }
+
+      if (!outData) {
+        res.status(502).json({
+          error:
+            'AI could not generate an image for this request. Please try again with a clearer portrait.',
+        });
+        return;
+      }
+
+      const finalMime = outMime || 'image/png';
+      res.json({
+        imageDataUrl: `data:${finalMime};base64,${outData}`,
+        mimeType: finalMime,
+        model: modelName,
+      });
+    } catch (err: unknown) {
+      const anyErr = err as { status?: number; message?: string };
+      const status =
+        typeof anyErr?.status === 'number' && anyErr.status >= 400 && anyErr.status < 600
+          ? anyErr.status
+          : 502;
+      const message =
+        err instanceof Error ? err.message : 'AI photo generation request failed.';
+      console.error('[api/ai-photo-edit] Exception:', err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // Free-Tier Gemini 4 Hydrogen Portrait Landmarks & Lighting Analysis Endpoint
+  app.post('/api/analyze-portrait', async (req: Request, res: Response) => {
+    try {
+      const geminiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+        res.status(503).json({ error: 'GEMINI_API_KEY not configured.' });
+        return;
+      }
+
+      const rawImage = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl : '';
+      const primary = parseDataUrlImage(rawImage, 0);
+      if (!primary) {
+        res.status(400).json({ error: 'Invalid image payload.' });
+        return;
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey: geminiKey,
+        httpOptions: {
+          timeout: 30_000,
+          headers: { 'User-Agent': 'aistudio-build' },
+        },
+      });
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        generation_config: { thinking_level: 'low' },
+        input: [
+          {
+            type: 'image',
+            mime_type: primary.mime,
+            data: Buffer.from(primary.bytes).toString('base64'),
+          },
+          {
+            type: 'text',
+            text: 'Locate the main portrait subject in normalized coordinates (0.0 to 1.0 relative to image width/height). Estimate: faceCenterX (horizontal center of face), eyeLineY (vertical eye line), chinY (bottom of chin), shoulderTopY (where collarbones/shoulders begin), shoulderWidthRatio (shoulder span as fraction of image width), headTiltDeg (clockwise tilt in degrees from -15 to +15), and brightnessOffset (-25 to +35 recommended exposure adjustment).',
+          },
+        ],
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              faceCenterX: { type: 'number' },
+              eyeLineY: { type: 'number' },
+              chinY: { type: 'number' },
+              shoulderTopY: { type: 'number' },
+              shoulderWidthRatio: { type: 'number' },
+              headTiltDeg: { type: 'number' },
+              brightnessOffset: { type: 'number' },
+            },
+            required: [
+              'faceCenterX',
+              'eyeLineY',
+              'chinY',
+              'shoulderTopY',
+              'shoulderWidthRatio',
+              'headTiltDeg',
+              'brightnessOffset',
+            ],
+          },
+        },
+        store: false,
+      });
+
+      const text = (interaction.output_text ?? '{}').trim();
+      const parsed = JSON.parse(text);
+      res.json({ landmarks: parsed, model: 'gemini-4-hydrogen' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Portrait analysis failed.';
+      console.error('[api/analyze-portrait] Exception:', err);
+      res.status(502).json({ error: message });
+    }
+  });
+
   // Return clean JSON 404 for unknown API routes
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API route not found.' });

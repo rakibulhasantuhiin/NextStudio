@@ -1,12 +1,15 @@
-import { CustomStudioState, StudioState } from '../types';
+import { AiEditedPhotoRecord, BgRemoverHistoryRecord, CustomStudioState, StudioState } from '../types';
 
 const DB_NAME = 'NextStudioOfflineDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = 'workspace';
 const CUSTOM_STORE_NAME = 'custom_studio';
 const CUSTOM_MEDIA_STORE = 'custom_media';
+const AI_HISTORY_STORE = 'ai_photo_history';
 const STATE_RECORD_KEY = 'current_project';
 const CUSTOM_STATE_KEY = 'custom_studio_backup';
+const AI_HISTORY_KEY = 'recent_edits';
+const BG_REMOVER_HISTORY_KEY = 'bg_remover_history';
 
 const STORAGE_KEY = 'nextstudio_saved_project_v3';
 const LEGACY_STORAGE_KEY_V2 = 'photostudio_bd_saved_project_v2';
@@ -31,6 +34,9 @@ function openOfflineDB(): Promise<IDBDatabase | null> {
         }
         if (!db.objectStoreNames.contains(CUSTOM_MEDIA_STORE)) {
           db.createObjectStore(CUSTOM_MEDIA_STORE);
+        }
+        if (!db.objectStoreNames.contains(AI_HISTORY_STORE)) {
+          db.createObjectStore(AI_HISTORY_STORE);
         }
       };
       request.onsuccess = () => {
@@ -324,4 +330,98 @@ export function importProjectFromJson(file: File): Promise<StudioState> {
     reader.onerror = reject;
     reader.readAsText(file);
   });
+}
+
+export async function saveAiEditedHistory(records: AiEditedPhotoRecord[]): Promise<boolean> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return false;
+    const trimmed = records.slice(0, 30);
+    return await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readwrite');
+      tx.objectStore(AI_HISTORY_STORE).put(trimmed, AI_HISTORY_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function loadAiEditedHistory(): Promise<AiEditedPhotoRecord[]> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return [];
+    return await new Promise<AiEditedPhotoRecord[]>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readonly');
+      const req = tx.objectStore(AI_HISTORY_STORE).get(AI_HISTORY_KEY);
+      req.onsuccess = () =>
+        resolve(Array.isArray(req.result) ? (req.result as AiEditedPhotoRecord[]) : []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function clearAiEditedHistory(): Promise<void> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readwrite');
+      tx.objectStore(AI_HISTORY_STORE).delete(AI_HISTORY_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function saveBgRemoverHistory(records: BgRemoverHistoryRecord[]): Promise<boolean> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return false;
+    const trimmed = records.slice(0, 24);
+    return await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readwrite');
+      tx.objectStore(AI_HISTORY_STORE).put(trimmed, BG_REMOVER_HISTORY_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function loadBgRemoverHistory(): Promise<BgRemoverHistoryRecord[]> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return [];
+    return await new Promise<BgRemoverHistoryRecord[]>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readonly');
+      const req = tx.objectStore(AI_HISTORY_STORE).get(BG_REMOVER_HISTORY_KEY);
+      req.onsuccess = () =>
+        resolve(Array.isArray(req.result) ? (req.result as BgRemoverHistoryRecord[]) : []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function clearBgRemoverHistory(): Promise<void> {
+  try {
+    const db = await openOfflineDB();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(AI_HISTORY_STORE, 'readwrite');
+      tx.objectStore(AI_HISTORY_STORE).delete(BG_REMOVER_HISTORY_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
 }

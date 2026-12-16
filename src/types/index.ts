@@ -5,8 +5,10 @@ export * from './readyDocs';
 export * from './customStudio';
 
 export type StudioMode =
+  | 'photo-editor'
   | 'custom'
   | 'passport'
+  | 'bg-remover'
   | 'photoprint'
   | 'nid'
   | 'lamination'
@@ -14,6 +16,45 @@ export type StudioMode =
   | 'cv'
   | 'readydocs'
   | 'tools';
+
+export interface BgRemoverHistoryRecord {
+  id: string;
+  createdAt: number;
+  name: string;
+  originalDataUrl: string;
+  cutoutDataUrl: string;
+  previewDataUrl: string;
+  width: number;
+  height: number;
+  engineUsed: 'neural-hd' | 'graphic-flood' | 'offline-cv';
+}
+
+export type AiPhotoSizeId = 'passport' | 'dual' | 'epass' | 'visa' | 'birth';
+
+export type AiBgPresetId =
+  | 'none'
+  | 'white'
+  | 'classic-blue'
+  | 'sky-blue'
+  | 'gray'
+  | 'royal-blue'
+  | 'teal'
+  | 'cream'
+  | 'custom';
+
+export interface AiEditedPhotoRecord {
+  id: string;
+  createdAt: number;
+  resultDataUrl: string;
+  sourceDataUrl: string;
+  dualSourceDataUrl?: string;
+  photoSize: AiPhotoSizeId;
+  bgColor: AiBgPresetId;
+  customBgHex?: string;
+  outfitStyle: string;
+  instructions: string[];
+  model?: string;
+}
 
 export type PhotoPresetType =
   | 'bd-passport'

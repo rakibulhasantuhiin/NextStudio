@@ -173,7 +173,7 @@ const PDF_TOOLS: ToolCardMeta[] = [
     descriptionBn: 'প্রতিটি পাতার প্রিভিউ ছবি দেখে ঘোরান, বাদ দিন বা আগে-পরে সাজিয়ে নতুন PDF বানান।',
     badgeEn: 'Visual Preview',
     badgeBn: 'ভিজ্যুয়াল প্রিভিউ',
-    iconBg: 'from-violet-500 to-indigo-600',
+    iconBg: 'from-amber-500 to-orange-600',
     icon: <LayoutGrid className="w-5 h-5 text-white" />,
   },
   {
@@ -186,7 +186,7 @@ const PDF_TOOLS: ToolCardMeta[] = [
     descriptionBn: 'পাতায় বাংলা বা ইংরেজি পেজ নম্বর এবং কাস্টম হালকা ওয়াটারমার্ক বসান।',
     badgeEn: 'Bulk · ZIP',
     badgeBn: 'বাল্ক · ZIP চালু',
-    iconBg: 'from-indigo-500 to-purple-600',
+    iconBg: 'from-slate-800 to-slate-950',
     icon: <Hash className="w-5 h-5 text-white" />,
   },
   {

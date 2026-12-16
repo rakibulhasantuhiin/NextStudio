@@ -137,7 +137,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
     if (colorTarget.kind === 'text') return el.color || '#000000';
     if (colorTarget.kind === 'fill') return el.fill || '#94A3B8';
     if (colorTarget.kind === 'stroke') return el.strokeColor || '#0F172A';
-    return el.effectColor || '#7D2AE8';
+    return el.effectColor || '#E58D00';
   }, [colorTarget, state.pages, activePage]);
 
   const filteredSolidColors = useMemo(() => {
@@ -281,7 +281,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 value={
                   activeTargetCurrentColor.startsWith('#')
                     ? activeTargetCurrentColor
-                    : '#7D2AE8'
+                    : '#E58D00'
                 }
                 onChange={(e) => onApplyColor(e.target.value)}
                 className="sr-only"
@@ -294,8 +294,8 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               title={lang === 'bn' ? 'ডিজাইন থেকে রঙ তুলে নিন' : 'Pick a color from design (Eyedropper)'}
               className={`w-9 h-9 rounded-full flex items-center justify-center border transition cursor-pointer ${
                 isEyedropperActive
-                  ? 'border-[#7D2AE8] bg-violet-100 text-[#7D2AE8] ring-2 ring-violet-400'
-                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#7D2AE8]'
+                  ? 'border-[#E58D00] bg-[#FFF4E0] text-[#D97706] ring-2 ring-amber-400'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#E58D00]'
               }`}
             >
               <Pipette className="w-4 h-4" />
@@ -309,7 +309,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 title={hex}
                 className={`w-9 h-9 rounded-full border transition hover:scale-105 cursor-pointer ${
                   activeTargetCurrentColor.toUpperCase() === hex
-                    ? 'ring-2 ring-[#7D2AE8] ring-offset-2 border-white'
+                    ? 'ring-2 ring-[#E58D00] ring-offset-2 border-white'
                     : 'border-slate-300 dark:border-slate-600'
                 }`}
                 style={{ backgroundColor: hex }}
@@ -317,7 +317,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             ))}
           </div>
           {isEyedropperActive && (
-            <p className="mt-2 text-[11px] font-medium text-[#7D2AE8] dark:text-violet-300">
+            <p className="mt-2 text-[11px] font-medium text-[#D97706] dark:text-amber-300">
               {lang === 'bn'
                 ? 'ক্যানভাসের যেকোনো ছবি বা রঙের উপর ক্লিক করে রঙ নিন।'
                 : 'Click anywhere on the canvas/photo to sample its color.'}
@@ -373,7 +373,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 title={`${c.name} (${c.hex})`}
                 className={`w-8 h-8 rounded-full border transition hover:scale-110 cursor-pointer ${
                   activeTargetCurrentColor.toUpperCase() === c.hex
-                    ? 'ring-2 ring-[#7D2AE8] ring-offset-1 border-white'
+                    ? 'ring-2 ring-[#E58D00] ring-offset-1 border-white'
                     : 'border-slate-300 dark:border-slate-600'
                 }`}
                 style={{ backgroundColor: c.hex }}
@@ -398,7 +398,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   title={g.name}
                   className={`w-9 h-9 rounded-full border transition hover:scale-110 cursor-pointer ${
                     activeTargetCurrentColor === g.value
-                      ? 'ring-2 ring-[#7D2AE8] ring-offset-1 border-white'
+                      ? 'ring-2 ring-[#E58D00] ring-offset-1 border-white'
                       : 'border-slate-300 dark:border-slate-600'
                   }`}
                   style={{ background: g.value }}
@@ -452,7 +452,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               onClick={() => setActiveTab(tab.id)}
               className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer ${
                 active
-                  ? 'glass-tab-active text-[#7D2AE8] dark:text-violet-300'
+                  ? 'glass-tab-active text-[#D97706] dark:text-amber-300'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -481,7 +481,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             <button
               type="button"
               onClick={() => setElementCategory('all')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#7D2AE8] dark:text-violet-300 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#D97706] dark:text-amber-300 hover:underline cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'সব ক্যাটাগরি' : 'All categories'}</span>
@@ -496,7 +496,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => setElementCategory('shapes')}
-                  className="text-[11px] font-semibold text-slate-500 hover:text-[#7D2AE8] cursor-pointer"
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#D97706] cursor-pointer"
                 >
                   {lang === 'bn' ? 'সব দেখুন' : 'See all'}
                 </button>
@@ -587,7 +587,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setActiveTab('uploads')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 flex items-center justify-center text-white shadow-xs">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white shadow-xs">
                     <Film className="w-6 h-6" />
                   </div>
                   <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
@@ -600,7 +600,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setElementCategory('frames')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 flex items-center justify-center text-white shadow-xs">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-amber-400 shadow-xs">
                     <Layers className="w-6 h-6" />
                   </div>
                   <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
@@ -621,7 +621,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     <button
                       type="button"
                       onClick={() => setElementCategory('shapes')}
-                      className="text-[11px] font-semibold text-[#7D2AE8] cursor-pointer"
+                      className="text-[11px] font-semibold text-[#D97706] cursor-pointer"
                     >
                       {lang === 'bn' ? 'সবগুলো' : 'See all'}
                     </button>
@@ -660,7 +660,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     <button
                       type="button"
                       onClick={() => setElementCategory('graphics')}
-                      className="text-[11px] font-semibold text-[#7D2AE8] cursor-pointer"
+                      className="text-[11px] font-semibold text-[#D97706] cursor-pointer"
                     >
                       {lang === 'bn' ? 'সবগুলো' : 'See all'}
                     </button>
@@ -772,7 +772,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               onClick={() => fontInputRef.current?.click()}
               className="w-full py-2 px-3 rounded-xl glass-tile text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-[#7D2AE8]" />
+              <Plus className="w-3.5 h-3.5 text-[#D97706]" />
               <span>{lang === 'bn' ? 'নিজস্ব ফন্ট আপলোড করুন' : 'Add your brand fonts'}</span>
             </button>
             {state.customFonts.length > 0 && (
@@ -933,10 +933,10 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     fontWeight: 'bold',
                     color: '#FFFFFF',
                     textEffect: 'background',
-                    effectColor: '#7D2AE8',
+                    effectColor: '#E58D00',
                   })
                 }
-                className="p-2.5 rounded-xl bg-[#7D2AE8] text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
+                className="p-2.5 rounded-xl bg-[#E58D00] text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
               >
                 BADGE
               </button>
@@ -990,7 +990,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 onClick={() => setUploadFilter(k)}
                 className={`py-1.5 rounded-lg cursor-pointer transition ${
                   uploadFilter === k
-                    ? 'glass-tab-active text-[#7D2AE8] dark:text-violet-300'
+                    ? 'glass-tab-active text-[#D97706] dark:text-amber-300'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -1089,7 +1089,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     }}
                     className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between text-xs border transition cursor-pointer ${
                       active
-                        ? 'border-[#7D2AE8] bg-violet-50 dark:bg-violet-950/40 text-[#7D2AE8] dark:text-violet-300 font-bold'
+                        ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold'
                         : 'glass-tile text-slate-700 dark:text-slate-200 font-semibold'
                     }`}
                   >
@@ -1146,7 +1146,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               <button
                 type="button"
                 onClick={onOpenPageBgPicker}
-                className="text-[11px] font-bold text-[#7D2AE8] hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-[#D97706] hover:underline cursor-pointer"
               >
                 {lang === 'bn' ? 'সব রঙ ও গ্রেডিয়েন্ট' : 'All colors & gradients'}
               </button>

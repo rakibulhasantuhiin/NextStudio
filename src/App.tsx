@@ -6,23 +6,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  Camera,
   ChevronLeft,
   ChevronRight,
-  Columns2,
-  CreditCard,
   Edit3,
   FileDown,
-  Files,
-  FileText,
-  Image as ImageIcon,
-  Layers,
   LayoutGrid,
   Printer,
-  ScrollText,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
+import { AiPhotoEditorWorkspace } from './components/AiPhotoEditor/AiPhotoEditorWorkspace';
+import { BgRemoverWorkspace } from './components/BgRemoverStudio/BgRemoverWorkspace';
 import { CustomCanvasStage } from './components/CustomStudio/CustomCanvasStage';
 import { CustomElementRenderer } from './components/CustomStudio/CustomElementRenderer';
 import { CustomStudioSidebar } from './components/CustomStudio/CustomStudioSidebar';
@@ -37,6 +30,7 @@ import { LaminationControls } from './components/LaminationStudio/LaminationCont
 import { NidControls } from './components/NidStudio/NidControls';
 import { NidEditorModal } from './components/NidStudio/NidEditorModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { StudioServiceIcon } from './components/ui/StudioIcons';
 import { PaperPreview } from './components/PaperPreview';
 import { BeforeAfterInspector } from './components/PassportStudio/BeforeAfterInspector';
 import { CropStraightenModal } from './components/PassportStudio/CropStraightenModal';
@@ -77,6 +71,7 @@ import {
   PhotoCopyAllocation,
   PhotoPresetType,
   PhotoPrintSettings,
+  PhotoPrintSizeId,
   PhotoPrintSlotItem,
   PhotoPrintSlotRectOverride,
   PlacedSheetItem,
@@ -3859,7 +3854,7 @@ export default function App() {
 
   const handleDownloadPdf = async (overrideDocPages?: DocumentPageItem[]) => {
     const effectiveMode: StudioMode = overrideDocPages ? 'document' : mode;
-    if (effectiveMode === 'tools') return;
+    if (effectiveMode === 'tools' || effectiveMode === 'photo-editor' || effectiveMode === 'bg-remover') return;
     if (effectiveMode === 'custom') {
       const exportNode = document.getElementById('custom-clean-export-node');
       if (!exportNode) return;
@@ -3966,7 +3961,7 @@ export default function App() {
   };
 
   const handleDownloadImage = async (format: 'png' | 'jpeg') => {
-    if (mode === 'tools') return;
+    if (mode === 'tools' || mode === 'photo-editor' || mode === 'bg-remover') return;
     const ext = format === 'png' ? 'png' : 'jpg';
     if (mode === 'custom') {
       const exportNode = document.getElementById('custom-clean-export-node');
@@ -4347,7 +4342,7 @@ export default function App() {
       lineHeight: 1.25,
       color: opts.color || '#111827',
       textEffect: opts.textEffect || 'none',
-      effectColor: opts.effectColor || '#7D2AE8',
+      effectColor: opts.effectColor || '#E58D00',
     };
     insertElementOnCustomPage(el);
   };
@@ -4763,63 +4758,63 @@ export default function App() {
 
   const leftRailServices: {
     id: StudioMode;
-    icon: React.ReactNode;
     labelEn: string;
     labelBn: string;
   }[] = [
     {
-      id: 'custom',
-      icon: <Sparkles className="w-5 h-5 shrink-0" />,
-      labelEn: 'Custom',
-      labelBn: 'কাস্টম',
+      id: 'photo-editor',
+      labelEn: 'Photo Editor',
+      labelBn: 'ফটো এডিটর',
     },
     {
       id: 'passport',
-      icon: <Camera className="w-5 h-5 shrink-0" />,
-      labelEn: 'Passport',
-      labelBn: 'পাসপোর্ট',
+      labelEn: 'Manual Studio',
+      labelBn: 'ম্যানুয়াল এডিট',
+    },
+    {
+      id: 'bg-remover',
+      labelEn: 'Remove BG',
+      labelBn: 'রিমোভ বিজি',
     },
     {
       id: 'photoprint',
-      icon: <ImageIcon className="w-5 h-5 shrink-0" />,
-      labelEn: 'Photo Print',
-      labelBn: 'ছবি প্রিন্ট',
+      labelEn: 'Studio Print',
+      labelBn: 'স্টুডিও প্রিন্ট',
     },
     {
       id: 'nid',
-      icon: <CreditCard className="w-5 h-5 shrink-0" />,
       labelEn: 'NID Card',
       labelBn: 'এনআইডি',
     },
     {
       id: 'lamination',
-      icon: <Columns2 className="w-5 h-5 shrink-0" />,
       labelEn: 'Laminate ID',
       labelBn: 'লেমিনেটিং',
     },
     {
       id: 'document',
-      icon: <FileText className="w-5 h-5 shrink-0" />,
-      labelEn: 'Paper Print',
-      labelBn: 'পেপার প্রিন্ট',
+      labelEn: 'My Files',
+      labelBn: 'আমার ফাইল',
+    },
+    {
+      id: 'custom',
+      labelEn: 'AI Templates',
+      labelBn: 'এআই টেমপ্লেট',
     },
     {
       id: 'cv',
-      icon: <ScrollText className="w-5 h-5 shrink-0" />,
-      labelEn: 'CV Maker',
-      labelBn: 'সিভি তৈরি',
+      labelEn: 'Job & CV',
+      labelBn: 'চাকরি / সিভি',
     },
     {
       id: 'readydocs',
-      icon: <Files className="w-5 h-5 shrink-0" />,
       labelEn: 'Ready Docs',
       labelBn: 'রেডি কাগজ',
     },
     {
       id: 'tools',
-      icon: <Layers className="w-5 h-5 shrink-0" />,
-      labelEn: 'Image & PDF Tools',
-      labelBn: 'ছবি ও PDF',
+      labelEn: 'Tools',
+      labelBn: 'সহজটুলস',
     },
   ];
 
@@ -4866,7 +4861,7 @@ export default function App() {
         />
 
         {/* Mobile Tab Switcher Bar (Visible only on < lg screens for print/document modes) */}
-        {mode !== 'tools' && (
+        {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (
         <div className="lg:hidden no-print sticky top-[91px] z-30 glass-bar px-3 py-1.5 flex items-center justify-center">
           <div className="grid grid-cols-2 gap-1 glass-track p-1 rounded-xl w-full max-w-md">
             <button
@@ -4946,12 +4941,12 @@ export default function App() {
 
         {/* 2. Main Desktop Workstation Shell */}
         <main className="no-print flex-1 flex flex-col lg:flex-row overflow-hidden w-full pb-24 lg:pb-0 relative">
-          {/* Left Vertical Corner Service Rail (Desktop - Serial Order of All 8 Studio Services) */}
+          {/* Left Vertical Corner Service Rail (Desktop - Serial Order of All Studio Services) */}
           <nav
             aria-label={lang === 'bn' ? 'স্টুডিও সার্ভিস নেভিগেশন' : 'Studio Services Navigation'}
-            className="hidden lg:flex w-[84px] shrink-0 flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 py-2 px-1.5 select-none z-20 lg:h-[calc(100vh-3.25rem)] overflow-y-auto"
+            className="hidden lg:flex w-[92px] shrink-0 flex-col justify-between bg-white dark:bg-[#0f1422] border-r border-[#EAE4D8] dark:border-slate-800 py-2.5 px-1.5 select-none z-20 lg:h-[calc(100vh-3.25rem)] overflow-y-auto"
           >
-            <div className="flex flex-col items-center gap-1">
+            <div className="flex flex-col items-center gap-1.5">
               {leftRailServices.map((service) => {
                 const isActive = mode === service.id;
                 return (
@@ -4961,19 +4956,19 @@ export default function App() {
                     onClick={() => {
                       setMode(service.id);
                       setMobileTab('preview');
-                      if (service.id !== 'tools') {
+                      if (service.id !== 'tools' && service.id !== 'photo-editor' && service.id !== 'bg-remover') {
                         setIsCanvaDrawerOpen(true);
                       }
                     }}
                     className={`w-full py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${
                       isActive
-                        ? 'bg-violet-50 dark:bg-violet-950/60 text-[#7D2AE8] dark:text-violet-300 ring-1 ring-violet-200/80 dark:ring-violet-800/70 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 ring-1 ring-[#F4C77B] dark:ring-amber-700/70 shadow-2xs'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-[#FAF7F2] dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white'
                     }`}
                     title={lang === 'bn' ? service.labelBn : service.labelEn}
                   >
-                    {service.icon}
-                    <span className="text-[10px] font-semibold leading-tight break-words w-full">
+                    <StudioServiceIcon mode={service.id} className="w-6 h-6 shrink-0" />
+                    <span className="text-[10.5px] font-bold leading-tight break-words w-full">
                       {lang === 'bn' ? service.labelBn : service.labelEn}
                     </span>
                   </button>
@@ -5007,7 +5002,151 @@ export default function App() {
             )}
           </nav>
 
-          {mode === 'tools' ? (
+          {mode === 'photo-editor' ? (
+            <div key="photo-editor-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
+              <AiPhotoEditorWorkspace
+                lang={lang}
+                onSendToPassportSheet={async ({ imageDataUrl, preset, copies, isCouple }) => {
+                  const id = `ai-photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                  const dims = await getImageDimensions(imageDataUrl);
+                  const sheetUrl = isCouple
+                    ? await rotateDataUrl90IfLandscape(imageDataUrl)
+                    : imageDataUrl;
+                  const newPhoto: StudioPhotoItem = {
+                    id,
+                    rawOriginalSrc: imageDataUrl,
+                    originalSrc: imageDataUrl,
+                    enhancedSrc: imageDataUrl,
+                    unenhancedSrc: imageDataUrl,
+                    processedSrc: sheetUrl,
+                    useEnhanced: true,
+                    isUserCropped: true,
+                    fileName: `ai-studio-${preset}.png`,
+                    dimensionsLabel: `${dims.width}×${dims.height}`,
+                    type: isCouple ? 'couple' : 'individual',
+                    adjustments: { ...DEFAULT_ADJUSTMENTS },
+                  };
+                  const nextPhotos = [...photos, newPhoto];
+                  const nextAlloc: PhotoCopyAllocation =
+                    preset === 'bd-stamp'
+                      ? { sizeMode: 'stamp', passportCount: 0, stampCount: copies }
+                      : { sizeMode: 'passport', passportCount: copies, stampCount: 0 };
+                  const nextAllocs = {
+                    ...photoAllocations,
+                    [id]: nextAlloc,
+                  };
+                  setPhotoPreset(preset);
+                  setPhotos(nextPhotos);
+                  setPhotoAllocations(nextAllocs);
+                  setActivePhotoIndex(nextPhotos.length - 1);
+                  syncPlacedItemsFromAllocations(nextPhotos, nextAllocs, preset);
+                  setPassportStageView('sheet');
+                  setMode('passport');
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('preview');
+                }}
+                onSendToPhotoPrint={({ imageDataUrl, sizeId }) => {
+                  const slotItem: PhotoPrintSlotItem = {
+                    id: `pp-ai-${Date.now()}`,
+                    imageSrc: imageDataUrl,
+                    name: `AI Studio ${sizeId.toUpperCase()}`,
+                    rotation: 0,
+                    fitMode: 'cover',
+                  };
+                  setPhotoPrintSettings((prev) => ({
+                    ...prev,
+                    sizeId,
+                    fillMode: 'repeat-all',
+                    slots: [slotItem],
+                  }));
+                  setMode('photoprint');
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('preview');
+                }}
+              />
+            </div>
+          ) : mode === 'bg-remover' ? (
+            <div key="bg-remover-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
+              <BgRemoverWorkspace
+                lang={lang}
+                onSendToPassportSheet={async (imageDataUrl, fileName) => {
+                  const id = `bgr-pass-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                  const dims = await getImageDimensions(imageDataUrl).catch(() => ({ width: 800, height: 1000 }));
+                  const newPhoto: StudioPhotoItem = {
+                    id,
+                    rawOriginalSrc: imageDataUrl,
+                    originalSrc: imageDataUrl,
+                    enhancedSrc: imageDataUrl,
+                    unenhancedSrc: imageDataUrl,
+                    processedSrc: imageDataUrl,
+                    useEnhanced: false,
+                    isUserCropped: false,
+                    fileName: fileName || 'nobg-passport.png',
+                    dimensionsLabel: `${dims.width}×${dims.height}`,
+                    type: 'individual',
+                    adjustments: { ...DEFAULT_ADJUSTMENTS },
+                  };
+                  const nextPhotos = [...photos, newPhoto];
+                  const nextAllocs = {
+                    ...photoAllocations,
+                    [id]: { ...defaultPhotoAlloc },
+                  };
+                  setPhotos(nextPhotos);
+                  setPhotoAllocations(nextAllocs);
+                  setActivePhotoIndex(nextPhotos.length - 1);
+                  syncPlacedItemsFromAllocations(nextPhotos, nextAllocs, photoPreset);
+                  setPassportStageView('sheet');
+                  setMode('passport');
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('preview');
+                }}
+                onSendToPhotoPrint={(imageDataUrl, fileName) => {
+                  const slotItem: PhotoPrintSlotItem = {
+                    id: `pp-bgr-${Date.now()}`,
+                    imageSrc: imageDataUrl,
+                    name: fileName || 'Cutout Print',
+                    rotation: 0,
+                    fitMode: 'contain',
+                  };
+                  setPhotoPrintSettings((prev) => ({
+                    ...prev,
+                    fillMode: 'repeat-all',
+                    slots: [slotItem],
+                  }));
+                  setMode('photoprint');
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('preview');
+                }}
+                onSendToCustomCanvas={async (imageDataUrl, fileName) => {
+                  const assetId = uid('cmedia');
+                  const [dims, extractedColors] = await Promise.all([
+                    getImageDimensions(imageDataUrl).catch(() => ({ width: 500, height: 500 })),
+                    extractColorsFromImageSrc(imageDataUrl),
+                  ]);
+                  const asset: CustomUploadedAsset = {
+                    id: assetId,
+                    kind: 'image',
+                    name: fileName || 'cutout.png',
+                    src: imageDataUrl,
+                    mimeType: 'image/png',
+                    width: dims.width,
+                    height: dims.height,
+                    extractedColors,
+                    createdAt: Date.now(),
+                  };
+                  setCustomStudioState((prev) => ({
+                    ...prev,
+                    uploadedAssets: [asset, ...prev.uploadedAssets],
+                  }));
+                  placeCustomAssetOnPage(asset, customActivePage.id);
+                  setMode('custom');
+                  setCustomTab('uploads');
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('preview');
+                }}
+              />
+            </div>
+          ) : mode === 'tools' ? (
             <div key="tools-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
               <ToolsWorkspace lang={lang} initialTool={toolsInitialTool} />
             </div>
@@ -5343,11 +5482,11 @@ export default function App() {
             mobileTab === 'controls' ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          {/* Canva Drawer Edge Collapse/Expand Tab (Desktop) */}
+          {/* Drawer Edge Collapse/Expand Tab (Desktop) */}
           <button
             type="button"
             onClick={() => setIsCanvaDrawerOpen((v) => !v)}
-            className="hidden lg:flex items-center justify-center w-4 h-12 rounded-r-lg bg-white dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-[#7D2AE8] shadow-sm absolute left-0 top-1/2 -translate-y-1/2 z-30 cursor-pointer transition"
+            className="hidden lg:flex items-center justify-center w-4 h-12 rounded-r-lg bg-white dark:bg-slate-800 border border-l-0 border-[#EAE4D8] dark:border-slate-700 text-slate-500 hover:text-[#D97706] shadow-sm absolute left-0 top-1/2 -translate-y-1/2 z-30 cursor-pointer transition"
             title={
               isCanvaDrawerOpen
                 ? lang === 'bn'
@@ -5693,13 +5832,13 @@ export default function App() {
               {/* Passport Mode Dual-Stage View Switcher (Before/After Inspector vs Print Sheet) */}
               {mode === 'passport' && (photos.length > 0 || isAiGenerating) && (
                 <div className="px-4 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap shrink-0">
-                  <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 gap-1">
+                  <div className="inline-flex rounded-xl p-1 bg-[#F5F1E9] dark:bg-slate-800 gap-1">
                     <button
                       type="button"
                       onClick={() => setPassportStageView('inspector')}
                       className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'inspector'
-                          ? 'text-[#7D2AE8] dark:text-violet-300'
+                          ? 'text-[#D97706] dark:text-amber-300'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                     >
@@ -5707,7 +5846,7 @@ export default function App() {
                         <motion.span
                           layoutId="passportStagePill"
                           transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.5 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-[#F4C77B]/70"
                           aria-hidden="true"
                         />
                       )}
@@ -5721,7 +5860,7 @@ export default function App() {
                       onClick={() => setPassportStageView('sheet')}
                       className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'sheet'
-                          ? 'text-[#7D2AE8] dark:text-violet-300'
+                          ? 'text-[#D97706] dark:text-amber-300'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                     >
@@ -5729,7 +5868,7 @@ export default function App() {
                         <motion.span
                           layoutId="passportStagePill"
                           transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.5 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-[#F4C77B]/70"
                           aria-hidden="true"
                         />
                       )}
@@ -5753,8 +5892,8 @@ export default function App() {
                           onClick={() => setActivePhotoIndex(idx)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer shrink-0 ${
                             idx === activePhotoIndex
-                              ? 'bg-[#7D2AE8] border-[#7D2AE8] text-white'
-                              : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                              ? 'bg-[#E58D00] border-[#E58D00] text-white'
+                              : 'bg-white dark:bg-slate-800 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           <img
@@ -6034,8 +6173,8 @@ export default function App() {
         className="hidden"
       />
 
-      {/* Mobile Sticky Bottom Action Bar (Mobile Only — Hidden in Tools mode which has dedicated actions) */}
-      {mode !== 'tools' && (
+      {/* Mobile Sticky Bottom Action Bar (Mobile Only — Hidden in Tools, Remove BG & AI Photo Editor modes) */}
+      {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (
       <div className="lg:hidden no-print fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-b-0 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] px-3 flex items-center justify-between gap-2 shadow-2xl">
         {mode === 'passport' && photos.length > 0 && (
           <button
