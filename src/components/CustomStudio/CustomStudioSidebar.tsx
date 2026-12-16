@@ -1,12 +1,16 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Award,
   ChevronLeft,
   Film,
   Image as ImageIcon,
-  Layers,
+  LayoutGrid,
+  LayoutTemplate,
   Maximize2,
+  Minus,
   Palette,
   Pipette,
+  PlayCircle,
   Plus,
   RotateCcw,
   Search,
@@ -33,8 +37,10 @@ import {
   CUSTOM_GRAPHICS,
   CUSTOM_SHAPES,
   CUSTOM_SOLID_COLORS,
+  CUSTOM_STARTER_TEMPLATES,
+  CUSTOM_TEXT_PRESETS,
 } from '../../utils/customStudioData';
-import { CustomGraphicSvg, CustomShapeSvg } from './CustomElementRenderer';
+import { CustomGraphicSvg, CustomShapeSvg, FramePreviewThumb } from './CustomElementRenderer';
 
 interface CustomStudioSidebarProps {
   lang: 'bn' | 'en';
@@ -53,11 +59,15 @@ interface CustomStudioSidebarProps {
     text: string;
     fontSize: number;
     fontWeight?: 'normal' | 'bold';
+    fontFamily?: string;
+    letterSpacing?: number;
+    lineHeight?: number;
     isPageNumber?: boolean;
     textEffect?: CustomTextEffectType;
     effectColor?: string;
     color?: string;
   }) => void;
+  onApplyTemplate: (templateId: string) => void;
   onPlaceAsset: (assetId: string) => void;
   onUploadMediaFiles: (files: FileList | File[]) => void;
   onDeleteAsset: (assetId: string) => void;
@@ -65,6 +75,7 @@ interface CustomStudioSidebarProps {
   onDeleteCustomFont: (fontId: string) => void;
   onApplyPreset: (presetId: string) => void;
   onApplyCustomCanvasSize: (wPx: number, hPx: number) => void;
+  onApplyPageBackground: (bg: string) => void;
   onOpenPageBgPicker: () => void;
   onResetCustomStudio: () => void;
 }
@@ -83,6 +94,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   onAddGraphic,
   onAddFrame,
   onAddText,
+  onApplyTemplate,
   onPlaceAsset,
   onUploadMediaFiles,
   onDeleteAsset,
@@ -90,12 +102,16 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   onDeleteCustomFont,
   onApplyPreset,
   onApplyCustomCanvasSize,
+  onApplyPageBackground,
   onOpenPageBgPicker,
   onResetCustomStudio,
 }) => {
   const [elementSearch, setElementSearch] = useState('');
   const [elementCategory, setElementCategory] = useState<
-    'all' | 'shapes' | 'graphics' | 'animations' | 'frames'
+    'all' | 'shapes' | 'lines' | 'graphics' | 'animations' | 'frames'
+  >('all');
+  const [templateCategory, setTemplateCategory] = useState<
+    'all' | 'poster' | 'card' | 'certificate' | 'social' | 'notice'
   >('all');
   const [uploadFilter, setUploadFilter] = useState<'all' | 'image' | 'video'>('all');
   const [colorSearch, setColorSearch] = useState('');
@@ -108,7 +124,6 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   const activePage =
     state.pages.find((p) => p.id === state.activePageId) || state.pages[0];
 
-  // Collect unique colors currently used across the design
   const designColors = useMemo(() => {
     const set = new Set<string>();
     for (const page of state.pages) {
@@ -117,7 +132,9 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
       }
       for (const el of page.elements) {
         if (el.color && !el.color.startsWith('linear-gradient')) set.add(el.color.toUpperCase());
-        if (el.fill && !el.fill.startsWith('linear-gradient')) set.add(el.fill.toUpperCase());
+        if (el.fill && !el.fill.startsWith('linear-gradient') && el.fill !== 'transparent') {
+          set.add(el.fill.toUpperCase());
+        }
         if (el.strokeColor && el.strokeWidth) set.add(el.strokeColor.toUpperCase());
       }
     }
@@ -167,10 +184,23 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
     () =>
       CUSTOM_SHAPES.filter(
         (s) =>
-          !searchQ ||
-          s.labelEn.toLowerCase().includes(searchQ) ||
-          s.labelBn.includes(searchQ) ||
-          s.keywords.includes(searchQ)
+          s.kind !== 'line' &&
+          (!searchQ ||
+            s.labelEn.toLowerCase().includes(searchQ) ||
+            s.labelBn.includes(searchQ) ||
+            s.keywords.includes(searchQ))
+      ),
+    [searchQ]
+  );
+  const filteredLines = useMemo(
+    () =>
+      CUSTOM_SHAPES.filter(
+        (s) =>
+          s.kind === 'line' &&
+          (!searchQ ||
+            s.labelEn.toLowerCase().includes(searchQ) ||
+            s.labelBn.includes(searchQ) ||
+            s.keywords.includes(searchQ))
       ),
     [searchQ]
   );
@@ -185,6 +215,16 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
       ),
     [searchQ]
   );
+  const filteredAnimations = useMemo(
+    () =>
+      CUSTOM_ANIMATED_ELEMENTS.filter(
+        (a) =>
+          !searchQ ||
+          a.labelEn.toLowerCase().includes(searchQ) ||
+          a.labelBn.includes(searchQ)
+      ),
+    [searchQ]
+  );
   const filteredFrames = useMemo(
     () =>
       CUSTOM_FRAMES.filter(
@@ -196,19 +236,28 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
     [searchQ]
   );
 
+  const filteredTemplates = useMemo(
+    () =>
+      CUSTOM_STARTER_TEMPLATES.filter(
+        (t) => templateCategory === 'all' || t.category === templateCategory
+      ),
+    [templateCategory]
+  );
+
   const subTabs: {
     id: CustomSidebarTab;
     icon: React.ReactNode;
     labelEn: string;
     labelBn: string;
   }[] = [
-    { id: 'elements', icon: <Shapes className="w-4 h-4" />, labelEn: 'Elements', labelBn: 'এলিমেন্টস' },
+    { id: 'elements', icon: <Shapes className="w-4 h-4" />, labelEn: 'Elements', labelBn: 'এলিমেন্ট' },
+    { id: 'templates', icon: <LayoutTemplate className="w-4 h-4" />, labelEn: 'Templates', labelBn: 'টেমপ্লেট' },
     { id: 'text', icon: <Type className="w-4 h-4" />, labelEn: 'Text', labelBn: 'টেক্সট' },
     { id: 'uploads', icon: <Upload className="w-4 h-4" />, labelEn: 'Uploads', labelBn: 'আপলোড' },
-    { id: 'design', icon: <Maximize2 className="w-4 h-4" />, labelEn: 'Size & BG', labelBn: 'সাইজ/BG' },
+    { id: 'design', icon: <Maximize2 className="w-4 h-4" />, labelEn: 'Size/BG', labelBn: 'সাইজ/BG' },
   ];
 
-  // Canva-style Color Picker Drawer view (matches screenshot 5)
+  // Canva-style Color Picker Drawer view
   if (colorTarget) {
     const title =
       colorTarget.kind === 'text'
@@ -234,8 +283,8 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
     const allowsGradient = colorTarget.kind === 'fill' || colorTarget.kind === 'page-bg';
 
     return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+      <div className="space-y-4 w-full min-w-0">
+        <div className="flex items-center justify-between pb-2 border-b border-[#EAE4D8] dark:border-slate-700">
           <h3 className="text-sm font-bold text-slate-800 dark:text-white">{title}</h3>
           <button
             type="button"
@@ -247,19 +296,17 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           </button>
         </div>
 
-        {/* Search input */}
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={colorSearch}
             onChange={(e) => setColorSearch(e.target.value)}
-            placeholder={lang === 'bn' ? 'রঙ খুঁজুন যেমন "blue" বা "#00c4cc"' : 'Try "blue" or "#00c4cc"'}
+            placeholder={lang === 'bn' ? 'রঙ খুঁজুন যেমন "gold" বা "#E58D00"' : 'Try "gold" or "#E58D00"'}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl glass-input text-slate-800 dark:text-slate-100"
           />
         </div>
 
-        {/* Document / Custom Picker + Eyedropper + Active Swatch */}
         <div>
           <div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
             {lang === 'bn' ? 'কাস্টম রঙ ও আইড্রপার' : 'Colors in this design'}
@@ -325,7 +372,6 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           )}
         </div>
 
-        {/* Auto-Extracted Photo Colors */}
         {photoAssetsWithColors.length > 0 && (
           <div>
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
@@ -358,7 +404,6 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           </div>
         )}
 
-        {/* Default Solid Colors */}
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
             <Palette className="w-3.5 h-3.5 text-slate-400" />
@@ -382,7 +427,6 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           </div>
         </div>
 
-        {/* Default Gradient Colors */}
         {allowsGradient && (
           <div>
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
@@ -412,7 +456,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 w-full min-w-0">
       {/* Hidden File Inputs */}
       <input
         ref={mediaInputRef}
@@ -441,8 +485,8 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
         className="hidden"
       />
 
-      {/* Sub-navigation Tabs (Elements | Text | Uploads | Size & BG) */}
-      <div className="grid grid-cols-4 gap-1 glass-track p-1 rounded-xl">
+      {/* Sub-navigation Tabs (Elements | Templates | Text | Uploads | Size/BG) */}
+      <div className="grid grid-cols-5 gap-1 glass-track p-1 rounded-xl">
         {subTabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -450,14 +494,14 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer ${
+              className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition cursor-pointer whitespace-nowrap min-w-0 ${
                 active
                   ? 'glass-tab-active text-[#D97706] dark:text-amber-300'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {tab.icon}
-              <span className="truncate">{lang === 'bn' ? tab.labelBn : tab.labelEn}</span>
+              <span className="truncate max-w-full">{lang === 'bn' ? tab.labelBn : tab.labelEn}</span>
             </button>
           );
         })}
@@ -465,14 +509,18 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
 
       {/* 1. ELEMENTS TAB */}
       {activeTab === 'elements' && (
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={elementSearch}
               onChange={(e) => setElementSearch(e.target.value)}
-              placeholder={lang === 'bn' ? 'শেপ, স্টিকার বা ফ্রেম খুঁজুন...' : 'Search elements'}
+              placeholder={
+                lang === 'bn'
+                  ? 'শেপ, লাইন, স্টিকার বা ফ্রেম খুঁজুন...'
+                  : 'Search shapes, stickers, lines, frames...'
+              }
               className="w-full pl-9 pr-3 py-2 text-xs rounded-xl glass-input text-slate-800 dark:text-slate-100"
             />
           </div>
@@ -491,7 +539,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           {/* Recently Used */}
           {elementCategory === 'all' && !searchQ && state.recentElementIds.length > 0 && (
             <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                 <span>{lang === 'bn' ? 'সম্প্রতি ব্যবহৃত' : 'Recently used'}</span>
                 <button
                   type="button"
@@ -514,7 +562,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                       {isGraphic ? (
                         <CustomGraphicSvg graphicId={sid} />
                       ) : (
-                        <CustomShapeSvg shapeId={sid} fill="#1e293b" gradIdPrefix={`rec-${sid}`} />
+                        <CustomShapeSvg shapeId={sid} fill="#111827" gradIdPrefix={`rec-${sid}`} />
                       )}
                     </button>
                   );
@@ -523,10 +571,10 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </div>
           )}
 
-          {/* Browse Categories Tiles (Canva Grid Style) */}
+          {/* Browse Categories Tiles (Unified Amber-Gold + Charcoal + Cream Theme) */}
           {elementCategory === 'all' && !searchQ && (
             <div>
-              <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                 {lang === 'bn' ? 'ক্যাটাগরি ব্রাউজ করুন' : 'Browse categories'}
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -535,11 +583,24 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setElementCategory('shapes')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-500 flex items-center justify-center text-white shadow-xs">
-                    <Shapes className="w-6 h-6" />
+                  <div className="w-11 h-11 rounded-xl bg-[#111827] flex items-center justify-center text-[#F59E0B] shadow-xs">
+                    <Shapes className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                     {lang === 'bn' ? 'শেপস' : 'Shapes'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setElementCategory('lines')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#FAF7F2] border border-[#E6DFD3] dark:bg-slate-800 dark:border-slate-700 flex items-center justify-center text-[#111827] dark:text-amber-300 shadow-xs">
+                    <Minus className="w-6 h-6 stroke-[2.5]" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                    {lang === 'bn' ? 'লাইন' : 'Lines'}
                   </span>
                 </button>
 
@@ -548,10 +609,10 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setElementCategory('graphics')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-xs">
-                    <Sparkles className="w-6 h-6" />
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] flex items-center justify-center text-white shadow-xs">
+                    <Award className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                     {lang === 'bn' ? 'গ্রাফিক্স' : 'Graphics'}
                   </span>
                 </button>
@@ -561,37 +622,11 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setElementCategory('animations')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center text-white shadow-xs">
-                    <Sparkles className="w-6 h-6" />
+                  <div className="w-11 h-11 rounded-xl bg-[#FFF4E0] border border-[#F3D79B] dark:bg-amber-950/50 dark:border-amber-800/60 flex items-center justify-center text-[#D97706] dark:text-amber-300 shadow-xs">
+                    <PlayCircle className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                     {lang === 'bn' ? 'অ্যানিমেশন' : 'Animations'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('uploads')}
-                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
-                >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-xs">
-                    <ImageIcon className="w-6 h-6" />
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {lang === 'bn' ? 'ফটোস' : 'Photos'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('uploads')}
-                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
-                >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white shadow-xs">
-                    <Film className="w-6 h-6" />
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {lang === 'bn' ? 'ভিডিওস' : 'Videos'}
                   </span>
                 </button>
 
@@ -600,11 +635,24 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   onClick={() => setElementCategory('frames')}
                   className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-amber-400 shadow-xs">
-                    <Layers className="w-6 h-6" />
+                  <div className="w-11 h-11 rounded-xl bg-[#1F2937] flex items-center justify-center text-[#FDE047] shadow-xs">
+                    <LayoutGrid className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {lang === 'bn' ? 'ফ্রেম ও গ্রিড' : 'Frames & Grids'}
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                    {lang === 'bn' ? 'ফ্রেম ও গ্রিড' : 'Frames'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('templates')}
+                  className="p-2.5 rounded-xl glass-tile flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#E58D00] flex items-center justify-center text-white shadow-xs">
+                    <LayoutTemplate className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                    {lang === 'bn' ? 'টেমপ্লেট' : 'Templates'}
                   </span>
                 </button>
               </div>
@@ -615,15 +663,15 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           {(elementCategory === 'all' || elementCategory === 'shapes' || Boolean(searchQ)) &&
             filteredShapes.length > 0 && (
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
-                  <span>{lang === 'bn' ? 'শেপস (Shapes)' : 'Shapes'}</span>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'শেপস' : 'Shapes'}</span>
                   {elementCategory === 'all' && (
                     <button
                       type="button"
                       onClick={() => setElementCategory('shapes')}
-                      className="text-[11px] font-semibold text-[#D97706] cursor-pointer"
+                      className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
                     >
-                      {lang === 'bn' ? 'সবগুলো' : 'See all'}
+                      {lang === 'bn' ? `সবগুলো (${filteredShapes.length})` : `See all (${filteredShapes.length})`}
                     </button>
                   )}
                 </div>
@@ -641,7 +689,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     >
                       <CustomShapeSvg
                         shapeId={shape.id}
-                        fill="#64748B"
+                        fill="#475569"
                         gradIdPrefix={`cat-${shape.id}`}
                       />
                     </button>
@@ -650,19 +698,51 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               </div>
             )}
 
-          {/* Graphics Grid */}
+          {/* Lines & Dividers */}
+          {(elementCategory === 'all' || elementCategory === 'lines' || Boolean(searchQ)) &&
+            filteredLines.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'লাইন ও ডিভাইডার' : 'Lines & Dividers'}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {filteredLines.map((line) => (
+                    <button
+                      key={line.id}
+                      type="button"
+                      onClick={() => onAddShape(line.id)}
+                      title={lang === 'bn' ? line.labelBn : line.labelEn}
+                      className="px-2.5 py-3 rounded-xl glass-tile flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <div className="w-full h-3">
+                        <CustomShapeSvg
+                          shapeId={line.id}
+                          fill="#111827"
+                          gradIdPrefix={`line-${line.id}`}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate max-w-full">
+                        {lang === 'bn' ? line.labelBn : line.labelEn}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          {/* Graphics & Stickers Grid */}
           {(elementCategory === 'all' || elementCategory === 'graphics' || Boolean(searchQ)) &&
             filteredGraphics.length > 0 && (
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                   <span>{lang === 'bn' ? 'গ্রাফিক্স ও স্টিকার' : 'Graphics & Stickers'}</span>
                   {elementCategory === 'all' && (
                     <button
                       type="button"
                       onClick={() => setElementCategory('graphics')}
-                      className="text-[11px] font-semibold text-[#D97706] cursor-pointer"
+                      className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
                     >
-                      {lang === 'bn' ? 'সবগুলো' : 'See all'}
+                      {lang === 'bn' ? `সবগুলো (${filteredGraphics.length})` : `See all (${filteredGraphics.length})`}
                     </button>
                   )}
                 </div>
@@ -686,52 +766,89 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             )}
 
           {/* Animated Stickers */}
-          {(elementCategory === 'animations' || elementCategory === 'all') && !searchQ && (
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
-                <span>{lang === 'bn' ? 'অ্যানিমেটেড স্টিকার' : 'Animated Stickers'}</span>
+          {(elementCategory === 'animations' || elementCategory === 'all' || Boolean(searchQ)) &&
+            filteredAnimations.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                  <span>{lang === 'bn' ? 'অ্যানিমেটেড স্টিকার' : 'Animated Stickers'}</span>
+                  {elementCategory === 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setElementCategory('animations')}
+                      className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
+                    >
+                      {lang === 'bn' ? `সবগুলো (${filteredAnimations.length})` : `See all (${filteredAnimations.length})`}
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(elementCategory === 'animations' || searchQ
+                    ? filteredAnimations
+                    : filteredAnimations.slice(0, 6)
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onAddGraphic(item.graphicId, item.animation)}
+                      className="p-2 rounded-xl glass-tile flex flex-col items-center gap-1 cursor-pointer"
+                    >
+                      <div className={`w-10 h-10 custom-anim-${item.animation}`}>
+                        <CustomGraphicSvg graphicId={item.graphicId} />
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate w-full text-center">
+                        {lang === 'bn' ? item.labelBn : item.labelEn}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                {CUSTOM_ANIMATED_ELEMENTS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onAddGraphic(item.graphicId, item.animation)}
-                    className="p-2 rounded-xl glass-tile flex flex-col items-center gap-1 cursor-pointer"
-                  >
-                    <div className={`w-10 h-10 custom-anim-${item.animation}`}>
-                      <CustomGraphicSvg graphicId={item.graphicId} />
-                    </div>
-                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate w-full text-center">
-                      {lang === 'bn' ? item.labelBn : item.labelEn}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Frames & Grids */}
+          {/* Frames & Photo Grids (Visual Illustrated Previews - No 1x Text Boxes!) */}
           {(elementCategory === 'frames' || elementCategory === 'all' || Boolean(searchQ)) &&
             filteredFrames.length > 0 && (
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                   <span>{lang === 'bn' ? 'ফটো ফ্রেম ও গ্রিড' : 'Frames & Grids'}</span>
+                  {elementCategory === 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setElementCategory('frames')}
+                      className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
+                    >
+                      {lang === 'bn' ? `সবগুলো (${filteredFrames.length})` : `See all (${filteredFrames.length})`}
+                    </button>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {filteredFrames.map((f) => (
+                  {(elementCategory === 'frames' || searchQ
+                    ? filteredFrames
+                    : filteredFrames.slice(0, 8)
+                  ).map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => onAddFrame(f.id)}
-                      className="p-2.5 rounded-xl glass-tile flex items-center gap-2 text-left cursor-pointer"
+                      className="p-2 rounded-xl glass-tile flex items-center gap-2.5 text-left cursor-pointer hover:scale-[1.01]"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-sky-100 border border-sky-200 flex items-center justify-center shrink-0 text-sky-600 text-[11px] font-bold">
-                        {f.slots}×
+                      <div className="w-10 h-10 shrink-0 rounded-lg bg-[#FAF7F2] dark:bg-slate-900 border border-[#EAE4D8] dark:border-slate-700 p-1 flex items-center justify-center">
+                        <FramePreviewThumb frameId={f.id} />
                       </div>
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-tight">
-                        {lang === 'bn' ? f.labelBn : f.labelEn}
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">
+                          {lang === 'bn' ? f.labelBn : f.labelEn}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                          {f.slots}{' '}
+                          {lang === 'bn'
+                            ? f.slots === 1
+                              ? 'টি ছবির স্লট'
+                              : 'টি ছবির গ্রিড'
+                            : f.slots === 1
+                            ? 'photo slot'
+                            : 'photo grid'}
+                        </div>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -740,7 +857,97 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
         </div>
       )}
 
-      {/* 2. TEXT TAB (Matches Screenshot 4) */}
+      {/* 2. TEMPLATES TAB (Canva-style 1-Click Starter Designs) */}
+      {activeTab === 'templates' && (
+        <div className="space-y-3.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {(
+              [
+                ['all', lang === 'bn' ? 'সবগুলো' : 'All'],
+                ['poster', lang === 'bn' ? 'পোস্টার' : 'Posters'],
+                ['card', lang === 'bn' ? 'কার্ড' : 'Cards'],
+                ['certificate', lang === 'bn' ? 'সার্টিফিকেট' : 'Certificate'],
+                ['social', lang === 'bn' ? 'সোশ্যাল' : 'Social'],
+                ['notice', lang === 'bn' ? 'নোটিশ' : 'Notice'],
+              ] as const
+            ).map(([cat, label]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setTemplateCategory(cat)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition border ${
+                  templateCategory === cat
+                    ? 'bg-[#111827] text-[#F59E0B] border-[#111827] dark:bg-[#E58D00] dark:text-white dark:border-[#E58D00]'
+                    : 'bg-[#FAF7F2] dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-[#EAE4D8] dark:border-slate-700 hover:border-[#E58D00]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {filteredTemplates.map((tpl) => {
+              const preset = CUSTOM_CANVAS_PRESETS.find((p) => p.id === tpl.presetId);
+              const isDarkTpl =
+                tpl.background.includes('#111827') || tpl.background.includes('#0F172A');
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => onApplyTemplate(tpl.id)}
+                  className="group rounded-xl glass-tile overflow-hidden text-left cursor-pointer flex flex-col"
+                >
+                  {/* Visual Miniature Template Preview */}
+                  <div
+                    className="w-full h-28 p-2.5 flex flex-col justify-between relative overflow-hidden border-b border-[#EAE4D8] dark:border-slate-700"
+                    style={{ background: tpl.background }}
+                  >
+                    <div
+                      className="h-1.5 w-10 rounded-full"
+                      style={{ backgroundColor: tpl.accentHex }}
+                    />
+                    <div className="space-y-1">
+                      <div
+                        className="text-[11px] font-extrabold leading-tight line-clamp-2"
+                        style={{ color: isDarkTpl ? '#FDE047' : tpl.secondaryHex }}
+                      >
+                        {lang === 'bn' ? tpl.nameBn : tpl.nameEn}
+                      </div>
+                      <div
+                        className="h-1 w-14 rounded-full opacity-55"
+                        style={{ backgroundColor: isDarkTpl ? '#E2E8F0' : '#475569' }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="w-6 h-6 rounded-md opacity-90"
+                        style={{ backgroundColor: tpl.accentHex }}
+                      />
+                      <span
+                        className="text-[9px] font-bold uppercase tracking-wider opacity-80"
+                        style={{ color: isDarkTpl ? '#FFFFFF' : '#111827' }}
+                      >
+                        {lang === 'bn' ? 'প্রয়োগ করুন' : 'Use'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-2">
+                    <div className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                      {lang === 'bn' ? tpl.nameBn : tpl.nameEn}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {preset ? (lang === 'bn' ? preset.nameBn : preset.nameEn) : tpl.presetId}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3. TEXT TAB */}
       {activeTab === 'text' && (
         <div className="space-y-3.5">
           <button
@@ -760,7 +967,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           </button>
 
           {/* Brand Fonts / Custom Font Upload */}
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+          <div className="p-3 rounded-xl border border-[#EAE4D8] dark:border-slate-700 bg-[#FAF7F2]/80 dark:bg-slate-800/40 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                 {lang === 'bn' ? 'কাস্টম / ব্র্যান্ড ফন্ট' : 'Brand Fonts'}
@@ -780,7 +987,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 {state.customFonts.map((cf) => (
                   <div
                     key={cf.id}
-                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-[#EAE4D8] dark:border-slate-700 text-xs"
                   >
                     <span
                       className="font-semibold truncate text-slate-700 dark:text-slate-200"
@@ -815,7 +1022,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                     text: lang === 'bn' ? 'বড় হেডিং লিখুন' : 'Add a heading',
                     fontSize: 44,
                     fontWeight: 'bold',
-                    color: '#0F172A',
+                    color: '#111827',
                   })
                 }
                 className="w-full text-left px-3.5 py-3 rounded-xl glass-tile text-xl font-extrabold text-slate-900 dark:text-white cursor-pointer"
@@ -871,7 +1078,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
               }
               className="w-full p-2.5 rounded-xl glass-tile flex items-center gap-3 cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#111827] text-[#F59E0B] font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                 1 / 2
               </div>
               <div className="text-left">
@@ -885,67 +1092,58 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </button>
           </div>
 
-          {/* Offline Stylized Text Presets */}
+          {/* Curated Font Combinations & Effects (Bangla + English) */}
           <div>
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
-              {lang === 'bn' ? 'অফলাইন টাইপ স্টুডিও স্টাইল' : 'Font combinations & effects'}
+              {lang === 'bn' ? 'স্টাইলিশ ফন্ট কম্বিনেশন' : 'Font combinations & effects'}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  onAddText({
-                    text: 'GLOW',
-                    fontSize: 48,
-                    fontWeight: 'bold',
-                    color: '#FFFFFF',
-                    textEffect: 'neon',
-                    effectColor: '#EC4899',
-                  })
-                }
-                className="p-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
-                style={{ textShadow: '0 0 8px #EC4899, 0 0 16px #EC4899' }}
-              >
-                NEON
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onAddText({
-                    text: 'BOLD',
-                    fontSize: 48,
-                    fontWeight: 'bold',
-                    color: '#1E293B',
-                    textEffect: 'splice',
-                    effectColor: '#38BDF8',
-                  })
-                }
-                className="p-2.5 rounded-xl glass-tile text-xs font-extrabold tracking-wider text-slate-900 dark:text-white cursor-pointer hover:scale-[1.03] transition"
-              >
-                SPLICE
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onAddText({
-                    text: 'OFFER',
-                    fontSize: 34,
-                    fontWeight: 'bold',
-                    color: '#FFFFFF',
-                    textEffect: 'background',
-                    effectColor: '#E58D00',
-                  })
-                }
-                className="p-2.5 rounded-xl bg-[#E58D00] text-white text-xs font-extrabold tracking-wider cursor-pointer hover:scale-[1.03] transition"
-              >
-                BADGE
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {CUSTOM_TEXT_PRESETS.map((tp) => (
+                <button
+                  key={tp.id}
+                  type="button"
+                  onClick={() =>
+                    onAddText({
+                      text: tp.text,
+                      fontFamily: tp.fontFamily,
+                      fontSize: tp.fontSize,
+                      fontWeight: tp.fontWeight,
+                      color: tp.color,
+                      textEffect: tp.textEffect,
+                      effectColor: tp.effectColor,
+                      letterSpacing: tp.letterSpacing,
+                    })
+                  }
+                  className={`p-3 rounded-xl text-left cursor-pointer transition hover:scale-[1.02] border ${
+                    tp.darkBg
+                      ? 'bg-[#111827] border-slate-800 text-white'
+                      : 'glass-tile text-slate-900 dark:text-white'
+                  }`}
+                >
+                  <div
+                    className="text-sm font-extrabold tracking-wide truncate"
+                    style={{
+                      fontFamily: tp.fontFamily,
+                      color: tp.textEffect === 'background' ? tp.effectColor : tp.darkBg ? '#FDE047' : tp.color,
+                    }}
+                  >
+                    {tp.previewTitle}
+                  </div>
+                  <div
+                    className={`text-[10px] mt-0.5 truncate ${
+                      tp.darkBg ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {tp.previewSubtitle}
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* 3. UPLOADS TAB (Photos & Videos with Temporary IndexedDB Backup) */}
+      {/* 4. UPLOADS TAB (Photos & Videos with Temporary IndexedDB Backup) */}
       {activeTab === 'uploads' && (
         <div className="space-y-3.5">
           <button
@@ -1022,7 +1220,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 .map((asset) => (
                   <div
                     key={asset.id}
-                    className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 aspect-square"
+                    className="group relative rounded-xl overflow-hidden border border-[#EAE4D8] dark:border-slate-700 bg-slate-100 dark:bg-slate-800 aspect-square"
                   >
                     <button
                       type="button"
@@ -1068,7 +1266,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
         </div>
       )}
 
-      {/* 4. SIZE & BACKGROUND TAB */}
+      {/* 5. SIZE & BACKGROUND TAB */}
       {activeTab === 'design' && (
         <div className="space-y-4">
           <div>
@@ -1087,14 +1285,14 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                       setCustomWInput(preset.widthPx);
                       setCustomHInput(preset.heightPx);
                     }}
-                    className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between text-xs border transition cursor-pointer ${
+                    className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs border transition cursor-pointer ${
                       active
                         ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold'
                         : 'glass-tile text-slate-700 dark:text-slate-200 font-semibold'
                     }`}
                   >
-                    <span>{lang === 'bn' ? preset.nameBn : preset.nameEn}</span>
-                    <span className="text-[10px] font-mono opacity-75">
+                    <span className="truncate">{lang === 'bn' ? preset.nameBn : preset.nameEn}</span>
+                    <span className="text-[10px] font-mono opacity-75 shrink-0 tabular-nums">
                       {preset.widthPx}×{preset.heightPx}
                     </span>
                   </button>
@@ -1103,7 +1301,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+          <div className="p-3 rounded-xl border border-[#EAE4D8] dark:border-slate-700 space-y-2">
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
               {lang === 'bn' ? 'কাস্টম সাইজ (px)' : 'Custom Canvas Size (px)'}
             </div>
@@ -1116,7 +1314,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   max={2400}
                   value={customWInput}
                   onChange={(e) => setCustomWInput(Number(e.target.value) || 794)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input tabular-nums"
                 />
               </div>
               <div>
@@ -1127,7 +1325,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                   max={2800}
                   value={customHInput}
                   onChange={(e) => setCustomHInput(Number(e.target.value) || 1123)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input tabular-nums"
                 />
               </div>
             </div>
@@ -1140,16 +1338,39 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </button>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
               <span>{lang === 'bn' ? 'পেইজ ব্যাকগ্রাউন্ড রঙ' : 'Page Background'}</span>
               <button
                 type="button"
                 onClick={onOpenPageBgPicker}
                 className="text-[11px] font-bold text-[#D97706] hover:underline cursor-pointer"
               >
-                {lang === 'bn' ? 'সব রঙ ও গ্রেডিয়েন্ট' : 'All colors & gradients'}
+                {lang === 'bn' ? 'সব রঙ ও গ্রেডিয়েন্ট' : 'All colors'}
               </button>
+            </div>
+            <div className="grid grid-cols-6 gap-2">
+              {[
+                '#FFFFFF',
+                '#FAF7F2',
+                '#FFF4E0',
+                '#111827',
+                'linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%)',
+                'linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%)',
+              ].map((bg) => (
+                <button
+                  key={bg}
+                  type="button"
+                  onClick={() => onApplyPageBackground(bg)}
+                  className={`h-8 rounded-lg border transition hover:scale-105 cursor-pointer ${
+                    activePage?.background === bg
+                      ? 'ring-2 ring-[#E58D00] border-white'
+                      : 'border-slate-300 dark:border-slate-600'
+                  }`}
+                  style={{ background: bg }}
+                  title={bg}
+                />
+              ))}
             </div>
             <button
               type="button"
@@ -1160,11 +1381,11 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
                 className="w-6 h-6 rounded-full border border-slate-300 shrink-0"
                 style={{ background: activePage?.background || '#ffffff' }}
               />
-              <span>{lang === 'bn' ? 'ব্যাকগ্রাউন্ড রঙ বদলান' : 'Change active page background'}</span>
+              <span>{lang === 'bn' ? 'কাস্টম রঙ বা গ্রেডিয়েন্ট বাছুন' : 'Custom color or gradient'}</span>
             </button>
           </div>
 
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
+          <div className="pt-2 border-t border-[#EAE4D8] dark:border-slate-700">
             <button
               type="button"
               onClick={onResetCustomStudio}

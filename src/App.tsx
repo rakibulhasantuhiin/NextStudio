@@ -114,6 +114,7 @@ import {
   CUSTOM_FRAMES,
   CUSTOM_GRAPHICS,
   CUSTOM_SHAPES,
+  CUSTOM_STARTER_TEMPLATES,
   createDefaultCustomStudioState,
   extractColorsFromImageSrc,
   measureTextBoxHeight,
@@ -4258,7 +4259,7 @@ export default function App() {
       height: def.defaultH,
       rotation: 0,
       opacity: 1,
-      fill: '#94A3B8',
+      fill: def.kind === 'line' ? '#111827' : '#94A3B8',
       strokeWidth: 0,
       strokeColor: '#0F172A',
       borderRadius: def.id === 'rounded-rect' ? 14 : 0,
@@ -4304,19 +4305,25 @@ export default function App() {
     text: string;
     fontSize: number;
     fontWeight?: 'normal' | 'bold';
+    fontFamily?: string;
+    letterSpacing?: number;
+    lineHeight?: number;
     isPageNumber?: boolean;
     textEffect?: CustomTextEffectType;
     effectColor?: string;
     color?: string;
   }) => {
+    const family = opts.fontFamily || 'Plus Jakarta Sans';
+    const lh = opts.lineHeight ?? 1.25;
     const boxW = Math.min(customStudioState.canvasWidthPx - 60, Math.max(200, Math.round(opts.fontSize * 8.5)));
     const boxH = measureTextBoxHeight({
       text: opts.text,
       isPageNumber: opts.isPageNumber,
-      fontFamily: 'Plus Jakarta Sans',
+      fontFamily: family,
       fontSize: opts.fontSize,
       fontWeight: opts.fontWeight || 'normal',
-      lineHeight: 1.25,
+      letterSpacing: opts.letterSpacing ?? 0,
+      lineHeight: lh,
       width: boxW,
     });
     const el: CustomCanvasElement = {
@@ -4332,14 +4339,14 @@ export default function App() {
       height: boxH,
       rotation: 0,
       opacity: 1,
-      fontFamily: 'Plus Jakarta Sans',
+      fontFamily: family,
       fontSize: opts.fontSize,
       fontWeight: opts.fontWeight || 'normal',
       fontStyle: 'normal',
       textDecoration: 'none',
       textAlign: 'center',
-      letterSpacing: 0,
-      lineHeight: 1.25,
+      letterSpacing: opts.letterSpacing ?? 0,
+      lineHeight: lh,
       color: opts.color || '#111827',
       textEffect: opts.textEffect || 'none',
       effectColor: opts.effectColor || '#E58D00',
@@ -4348,6 +4355,42 @@ export default function App() {
   };
   const handleCustomAddTextRef = useRef(handleCustomAddText);
   handleCustomAddTextRef.current = handleCustomAddText;
+
+  const handleCustomApplyTemplate = (templateId: string) => {
+    const tpl = CUSTOM_STARTER_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    const preset = CUSTOM_CANVAS_PRESETS.find((p) => p.id === tpl.presetId);
+    const stampedElements: CustomCanvasElement[] = tpl.elements.map((item) => ({
+      ...item,
+      id: uid('cel'),
+      frameImages: item.frameImages ? [...item.frameImages] : undefined,
+    }));
+    setCustomStudioState((prev) => ({
+      ...prev,
+      ...(preset
+        ? {
+            presetId: preset.id,
+            canvasWidthPx: preset.widthPx,
+            canvasHeightPx: preset.heightPx,
+            canvasWidthMm: preset.widthMm,
+            canvasHeightMm: preset.heightMm,
+          }
+        : {}),
+      pages: prev.pages.map((p) =>
+        p.id === prev.activePageId
+          ? {
+              ...p,
+              title: lang === 'bn' ? tpl.nameBn : tpl.nameEn,
+              background: tpl.background,
+              elements: stampedElements,
+            }
+          : p
+      ),
+    }));
+    setCustomSelectedElementId(null);
+    setCustomEditingElementId(null);
+    setCustomColorTarget(null);
+  };
 
   const placeCustomAssetOnPage = (
     asset: CustomUploadedAsset,
@@ -4762,6 +4805,11 @@ export default function App() {
     labelBn: string;
   }[] = [
     {
+      id: 'custom',
+      labelEn: 'Custom',
+      labelBn: 'কাস্টম',
+    },
+    {
       id: 'photo-editor',
       labelEn: 'Photo Editor',
       labelBn: 'ফটো এডিটর',
@@ -4795,11 +4843,6 @@ export default function App() {
       id: 'document',
       labelEn: 'My Files',
       labelBn: 'আমার ফাইল',
-    },
-    {
-      id: 'custom',
-      labelEn: 'AI Templates',
-      labelBn: 'এআই টেমপ্লেট',
     },
     {
       id: 'cv',
@@ -5155,15 +5198,15 @@ export default function App() {
 
           {/* Canva Collapsible Studio Inspector Drawer */}
           <aside
-            className={`w-full shrink-0 glass-panel overflow-y-auto overflow-x-hidden lg:h-[calc(100vh-3.25rem)] transition-all duration-200 ${
+            className={`w-full shrink-0 bg-white dark:bg-[#0f1422] overflow-y-auto overflow-x-hidden lg:h-[calc(100vh-3.25rem)] transition-all duration-200 ${
               mobileTab === 'preview' ? 'hidden lg:block' : 'block'
             } ${
               isCanvaDrawerOpen
-                ? 'lg:w-[376px] xl:w-[404px] border-r border-slate-200 dark:border-slate-800 p-3.5 sm:p-4'
+                ? 'lg:w-[392px] xl:w-[420px] border-r border-[#EAE4D8] dark:border-slate-800 px-4 py-4'
                 : 'lg:w-0 lg:p-0 lg:border-r-0 lg:overflow-hidden'
             }`}
           >
-          <div key={mode} className="studio-panel-enter">
+          <div key={mode} className="studio-panel-enter min-w-0">
           {mode === 'custom' ? (
             <CustomStudioSidebar
               lang={lang}
@@ -5182,6 +5225,7 @@ export default function App() {
               onAddGraphic={handleCustomAddGraphic}
               onAddFrame={handleCustomAddFrame}
               onAddText={handleCustomAddText}
+              onApplyTemplate={handleCustomApplyTemplate}
               onPlaceAsset={(assetId) => {
                 const found = customStudioState.uploadedAssets.find((a) => a.id === assetId);
                 if (found) placeCustomAssetOnPage(found);
@@ -5228,6 +5272,14 @@ export default function App() {
                   canvasHeightMm: Math.round((clampedH * 25.4) / 96),
                 }));
               }}
+              onApplyPageBackground={(bg) =>
+                setCustomStudioState((prev) => ({
+                  ...prev,
+                  pages: prev.pages.map((p) =>
+                    p.id === prev.activePageId ? { ...p, background: bg } : p
+                  ),
+                }))
+              }
               onOpenPageBgPicker={() =>
                 setCustomColorTarget({ kind: 'page-bg', pageId: customActivePage.id })
               }

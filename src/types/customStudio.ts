@@ -29,10 +29,23 @@ export type CustomAnimationType =
   | 'spin';
 
 export type CustomSidebarTab =
+  | 'templates'
   | 'elements'
   | 'text'
   | 'uploads'
   | 'design';
+
+export interface CustomTemplateDefinition {
+  id: string;
+  nameEn: string;
+  nameBn: string;
+  category: 'poster' | 'card' | 'certificate' | 'social' | 'notice';
+  presetId: string;
+  background: string;
+  accentHex: string;
+  secondaryHex: string;
+  elements: Omit<CustomCanvasElement, 'id'>[];
+}
 
 export type CustomColorTarget =
   | { kind: 'text'; elementId: string }

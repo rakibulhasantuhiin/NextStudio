@@ -97,6 +97,13 @@ export const Header: React.FC<HeaderProps> = ({
     shortBn: string;
   }[] = [
     {
+      id: 'custom',
+      labelEn: 'Custom',
+      labelBn: 'কাস্টম',
+      shortEn: 'Custom',
+      shortBn: 'কাস্টম',
+    },
+    {
       id: 'photo-editor',
       labelEn: 'AI Photo Editor',
       labelBn: 'ফটো এডিটর',
@@ -144,13 +151,6 @@ export const Header: React.FC<HeaderProps> = ({
       labelBn: 'আমার ফাইল',
       shortEn: 'Files',
       shortBn: 'আমার ফাইল',
-    },
-    {
-      id: 'custom',
-      labelEn: 'AI Templates',
-      labelBn: 'এআই টেমপ্লেট',
-      shortEn: 'Templates',
-      shortBn: 'টেমপ্লেট',
     },
     {
       id: 'cv',

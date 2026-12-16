@@ -116,14 +116,14 @@ export function StudioServiceIcon({
       );
 
     case 'custom':
-      // AI Templates / Custom Studio (Purple-Indigo grid matching "এআই টেমপ্লেট")
+      // Custom Studio (Amber-Gold + Deep Charcoal + Warm Cream Bento Canvas Grid)
       return (
         <svg viewBox="0 0 28 28" className={className} fill="none">
-          <rect x="3.5" y="3.5" width="9.5" height="9.5" rx="2.5" fill="#F3E8FF" stroke="#7C3AED" strokeWidth="1.6" />
-          <rect x="15" y="3.5" width="9.5" height="9.5" rx="2.5" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
+          <rect x="3.5" y="3.5" width="9.5" height="9.5" rx="2.5" fill="#FFF4E0" stroke="#D97706" strokeWidth="1.6" />
+          <rect x="15" y="3.5" width="9.5" height="9.5" rx="2.5" fill="#111827" stroke="#111827" strokeWidth="1.6" />
           <rect x="3.5" y="15" width="9.5" height="9.5" rx="2.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.6" />
-          <rect x="15" y="15" width="9.5" height="9.5" rx="2.5" fill="#7C3AED" />
-          <path d="M19.75 17.5V22M17.5 19.75H22" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+          <rect x="15" y="15" width="9.5" height="9.5" rx="2.5" fill="#E58D00" />
+          <path d="M19.75 17.4V22.1M17.4 19.75H22.1" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
       );
 
