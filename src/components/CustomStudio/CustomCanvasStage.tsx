@@ -6,6 +6,7 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  CopyPlus,
   Eye,
   EyeOff,
   FilePlus2,
@@ -51,6 +52,7 @@ interface CustomCanvasStageProps {
   onAddPage: (afterPageId?: string) => void;
   onUpdateElement: (pageId: string, elementId: string, patch: Partial<CustomCanvasElement>) => void;
   onDeleteElement: (pageId: string, elementId: string) => void;
+  onCopyElement?: (pageId: string, elementId: string, domNode?: HTMLElement | null) => void;
   onDuplicateElement: (pageId: string, elementId: string) => void;
   onReorderElement: (pageId: string, elementId: string, dir: 'forward' | 'backward') => void;
   onDropFilesToPage: (pageId: string, files: FileList | File[], dropX?: number, dropY?: number) => void;
@@ -83,6 +85,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
   onAddPage,
   onUpdateElement,
   onDeleteElement,
+  onCopyElement,
   onDuplicateElement,
   onReorderElement,
   onDropFilesToPage,
@@ -613,6 +616,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                       return (
                         <div
                           key={el.id}
+                          data-custom-el-id={el.id}
                           ref={(node) => {
                             elementDomRefs.current[el.id] = node;
                           }}
@@ -771,13 +775,25 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                   <Unlock className="w-3.5 h-3.5" />
                                 )}
                               </button>
+                              {onCopyElement && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onCopyElement(page.id, selEl.id, elementDomRefs.current[selEl.id])
+                                  }
+                                  className="p-1.5 rounded-full hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-700 hover:text-[#D97706] dark:text-slate-200 cursor-pointer"
+                                  title={lang === 'bn' ? 'কপি করুন (Ctrl+C)' : 'Copy (Ctrl+C)'}
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onDuplicateElement(page.id, selEl.id)}
                                 className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                                title="Duplicate"
+                                title={lang === 'bn' ? 'ডুপ্লিকেট (Ctrl+D)' : 'Duplicate (Ctrl+D)'}
                               >
-                                <Copy className="w-3.5 h-3.5" />
+                                <CopyPlus className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
@@ -909,36 +925,63 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
       {/* Right-Click Context Menu */}
       {contextMenu && (
         <div
-          style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+          style={{
+            left: `${Math.max(8, Math.min(contextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 230))}px`,
+            top: `${Math.max(8, Math.min(contextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 720) - (contextMenu.elementId ? 280 : 60)))}px`,
+          }}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-50 w-52 glass-dropdown rounded-xl py-1.5 text-xs text-slate-800 dark:text-slate-100 shadow-2xl"
+          className="fixed z-50 w-56 glass-dropdown rounded-xl py-1.5 text-xs text-slate-800 dark:text-slate-100 shadow-2xl"
         >
+          {contextMenu.elementId && onCopyElement && (
+            <button
+              type="button"
+              onClick={() => {
+                const elId = contextMenu.elementId!;
+                onCopyElement(contextMenu.pageId, elId, elementDomRefs.current[elId]);
+                setContextMenu(null);
+              }}
+              className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center justify-between gap-2 cursor-pointer font-semibold"
+            >
+              <span className="flex items-center gap-2">
+                <Copy className="w-3.5 h-3.5 text-[#D97706]" />
+                <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               onPasteToPage(contextMenu.pageId);
               setContextMenu(null);
             }}
-            className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+            className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
           >
-            <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>{lang === 'bn' ? 'পেস্ট করুন (Ctrl+V)' : 'Paste Photo / Text'}</span>
+            <span className="flex items-center gap-2">
+              <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706]" />
+              <span>{lang === 'bn' ? 'পেস্ট করুন' : contextMenu.elementId ? 'Paste' : 'Paste Photo / Text'}</span>
+            </span>
+            <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
           </button>
 
           {contextMenu.elementId && (
             <>
-              <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
               <button
                 type="button"
                 onClick={() => {
                   onDuplicateElement(contextMenu.pageId, contextMenu.elementId!);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5 text-slate-500" />
-                <span>{lang === 'bn' ? 'ডুপ্লিকেট' : 'Duplicate'}</span>
+                <span className="flex items-center gap-2">
+                  <CopyPlus className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{lang === 'bn' ? 'ডুপ্লিকেট' : 'Duplicate'}</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+D</span>
               </button>
+              <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
               <button
                 type="button"
                 onClick={() => {

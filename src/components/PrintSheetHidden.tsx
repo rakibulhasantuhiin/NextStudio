@@ -124,7 +124,14 @@ export const PrintSheetHidden: React.FC<Props> = ({
               style={{
                 width: '100%',
                 height: '100%',
-                objectFit: 'cover',
+                objectFit: (() => {
+                  if (!item.photo.preserveFullCrop || !item.photo.dimensionsLabel) return 'cover';
+                  const parts = item.photo.dimensionsLabel.split('×').map(Number);
+                  if (parts.length !== 2 || !parts[0] || !parts[1] || !item.width || !item.height) return 'cover';
+                  const imgRatio = parts[0] / parts[1];
+                  const slotRatio = item.width / item.height;
+                  return Math.abs(imgRatio - slotRatio) / slotRatio <= 0.25 ? 'fill' : 'cover';
+                })(),
                 display: 'block',
                 boxShadow: 'none',
                 border: 'none',

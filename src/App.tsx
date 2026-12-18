@@ -130,6 +130,7 @@ import {
 } from './utils/customStudioData';
 import { CustomFontComboItem } from './utils/customFontCombinations';
 import {
+  bakeCustomElementToPngDataUrl,
   exportCustomStudioToImage,
   exportCustomStudioToPdf,
   exportCustomStudioWithSettings,
@@ -343,9 +344,26 @@ export default function App() {
   const [copiedPassportPhoto, setCopiedPassportPhoto] = useState<{
     src: string;
     fileName?: string;
+    copiedAt?: number;
+    osClipboardSynced?: boolean;
+    source?: 'custom' | 'passport';
+    preserveFullCrop?: boolean;
   } | null>(null);
-  const copiedPassportPhotoRef = useRef<{ src: string; fileName?: string } | null>(null);
+  const copiedPassportPhotoRef = useRef<{
+    src: string;
+    fileName?: string;
+    copiedAt?: number;
+    osClipboardSynced?: boolean;
+    source?: 'custom' | 'passport';
+    preserveFullCrop?: boolean;
+  } | null>(null);
   copiedPassportPhotoRef.current = copiedPassportPhoto;
+  const copiedCustomElementRef = useRef<{
+    element: CustomCanvasElement;
+    copiedAt: number;
+    bakedPngDataUrl?: string;
+  } | null>(null);
+  const windowBlurredSinceCopyRef = useRef<boolean>(false);
   const [clipboardNotice, setClipboardNotice] = useState<{
     type: 'success' | 'info' | 'error';
     text: string;
@@ -1142,18 +1160,57 @@ export default function App() {
         handleExportBackup();
         return;
       }
-      // Copy Active / Selected Passport Photo: Ctrl+C or Cmd+C (only when no text is selected or edited)
+      // Copy Active / Selected Photo or Custom Element: Ctrl+C or Cmd+C
       if (
         hasPrimaryMod &&
         key === 'c' &&
-        mode === 'passport' &&
         !modalOpen &&
-        photos.length > 0 &&
         !isTypingText &&
         !(window.getSelection()?.toString()?.trim())
       ) {
+        if (mode === 'custom' && customSelectedElementId && !customEditingElementId) {
+          e.preventDefault();
+          void handleCustomCopyElementRef.current(
+            customStudioState.activePageId,
+            customSelectedElementId
+          );
+          return;
+        }
+        if (mode === 'passport' && photos.length > 0) {
+          e.preventDefault();
+          void handleCopyPassportPhotoRef.current();
+          return;
+        }
+      }
+      // Duplicate selected Custom Studio element: Ctrl+D or Cmd+D
+      if (
+        hasPrimaryMod &&
+        key === 'd' &&
+        mode === 'custom' &&
+        customSelectedElementId &&
+        !customEditingElementId &&
+        !isTypingText
+      ) {
         e.preventDefault();
-        void handleCopyPassportPhotoRef.current();
+        setCustomStudioState((prev) => {
+          const pg = prev.pages.find((p) => p.id === prev.activePageId);
+          const src = pg?.elements.find((el) => el.id === customSelectedElementId);
+          if (!src) return prev;
+          const cloned: CustomCanvasElement = {
+            ...src,
+            id: uid('cel'),
+            x: src.x + 24,
+            y: src.y + 24,
+            locked: false,
+          };
+          setCustomSelectedElementId(cloned.id);
+          return {
+            ...prev,
+            pages: prev.pages.map((p) =>
+              p.id === prev.activePageId ? { ...p, elements: [...p.elements, cloned] } : p
+            ),
+          };
+        });
         return;
       }
       // Delete selected Custom Studio element: Delete or Backspace
@@ -1277,11 +1334,26 @@ export default function App() {
           void handleCustomUploadMediaRef.current(imgFiles, customStudioState.activePageId);
           return;
         }
+        if (!windowBlurredSinceCopyRef.current && (copiedCustomElementRef.current || copiedPassportPhotoRef.current?.src)) {
+          e.preventDefault();
+          void handleCustomPasteToPageRef.current(customStudioState.activePageId);
+          return;
+        }
         const plain = e.clipboardData?.getData('text/plain')?.trim();
         if (plain) {
           e.preventDefault();
           handleCustomAddTextRef.current({ text: plain, fontSize: 28, color: '#111827' });
         }
+        return;
+      }
+
+      if (
+        !windowBlurredSinceCopyRef.current &&
+        copiedPassportPhotoRef.current?.src &&
+        copiedPassportPhotoRef.current.source === 'custom'
+      ) {
+        e.preventDefault();
+        void handlePastePassportImagesRef.current('direct');
         return;
       }
 
@@ -1299,8 +1371,16 @@ export default function App() {
       }
     };
 
+    const handleWindowBlur = () => {
+      windowBlurredSinceCopyRef.current = true;
+    };
+
     window.addEventListener('paste', handleGlobalPaste);
-    return () => window.removeEventListener('paste', handleGlobalPaste);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('paste', handleGlobalPaste);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
   }, [
     mode,
     customStudioState.activePageId,
@@ -1513,6 +1593,13 @@ export default function App() {
     });
 
   const buildDefaultPhotoAlloc = (targetPreset: PhotoPresetType): PhotoCopyAllocation => {
+    if (targetPreset === 'bd-stamp') {
+      return {
+        sizeMode: 'stamp',
+        passportCount: 0,
+        stampCount: Math.max(1, defaultPhotoAlloc.stampCount || defaultPhotoAlloc.passportCount || 4),
+      };
+    }
     if (targetPreset === 'couple' && defaultPhotoAlloc.sizeMode === 'stamp') {
       return {
         sizeMode: 'passport',
@@ -1658,7 +1745,16 @@ export default function App() {
       return;
     }
 
-    const copiedPayload = { src: targetSrc, fileName: targetName };
+    const copiedAt = Date.now();
+    windowBlurredSinceCopyRef.current = false;
+    const copiedPayload = {
+      src: targetSrc,
+      fileName: targetName,
+      copiedAt,
+      osClipboardSynced: false,
+      source: 'passport' as const,
+      preserveFullCrop: false,
+    };
     setCopiedPassportPhoto(copiedPayload);
     copiedPassportPhotoRef.current = copiedPayload;
 
@@ -1666,6 +1762,9 @@ export default function App() {
       if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
         const pngBlob = await dataUrlToPngBlob(targetSrc);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        const syncedPayload = { ...copiedPayload, osClipboardSynced: true };
+        setCopiedPassportPhoto(syncedPayload);
+        copiedPassportPhotoRef.current = syncedPayload;
       }
     } catch {
       // Browser may restrict ClipboardItem write in iframes; internal copy buffer still works cleanly
@@ -1687,11 +1786,11 @@ export default function App() {
     explicitFiles?: File[],
     targetPageIndex?: number
   ) => {
-    const routeFiles = async (filesToLoad: File[]) => {
+    const routeFiles = async (filesToLoad: File[], preserveFullCrop = false) => {
       if (target === 'auto-studio') {
         await handleSmartUploadFiles(filesToLoad);
       } else {
-        await handleDirectUploadFiles(filesToLoad, targetPageIndex);
+        await handleDirectUploadFiles(filesToLoad, targetPageIndex, { preserveFullCrop });
       }
       showClipboardNotice(
         'success',
@@ -1702,7 +1801,21 @@ export default function App() {
     };
 
     if (explicitFiles && explicitFiles.length > 0) {
-      await routeFiles(explicitFiles);
+      await routeFiles(explicitFiles, false);
+      return;
+    }
+
+    // Prefer fresh in-app copied image (e.g., exact cropped Custom Studio photo) when user hasn't left the app
+    if (
+      !windowBlurredSinceCopyRef.current &&
+      copiedPassportPhotoRef.current?.src &&
+      (copiedPassportPhotoRef.current.source === 'custom' || !copiedPassportPhotoRef.current.osClipboardSynced)
+    ) {
+      const f = await dataUrlToFile(
+        copiedPassportPhotoRef.current.src,
+        copiedPassportPhotoRef.current.fileName || `pasted-copy-${Date.now()}.png`
+      );
+      await routeFiles([f], Boolean(copiedPassportPhotoRef.current.preserveFullCrop));
       return;
     }
 
@@ -1751,7 +1864,7 @@ export default function App() {
     }
 
     if (extractedFromOs.length > 0) {
-      await routeFiles(extractedFromOs);
+      await routeFiles(extractedFromOs, false);
       return;
     }
 
@@ -1760,7 +1873,7 @@ export default function App() {
         copiedPassportPhotoRef.current.src,
         copiedPassportPhotoRef.current.fileName || `pasted-copy-${Date.now()}.png`
       );
-      await routeFiles([f]);
+      await routeFiles([f], Boolean(copiedPassportPhotoRef.current.preserveFullCrop));
       return;
     }
 
@@ -1776,7 +1889,11 @@ export default function App() {
   handlePastePassportImagesRef.current = handlePastePassportImages;
 
   // Direct Upload -> No editing, no crop modal, no BG removal; place directly on Print Sheet (supports targetPageIndex)
-  const handleDirectUploadFiles = async (files: File[], targetPageIndex?: number) => {
+  const handleDirectUploadFiles = async (
+    files: File[],
+    targetPageIndex?: number,
+    opts?: { preserveFullCrop?: boolean }
+  ) => {
     if (!files || files.length === 0) return;
 
     const targetPage = Math.max(0, targetPageIndex ?? activePassportPageIndex);
@@ -1803,6 +1920,7 @@ export default function App() {
           fileSizeBytes: file.size,
           dimensionsLabel: `${dims.width}×${dims.height}`,
           type: 'individual',
+          preserveFullCrop: Boolean(opts?.preserveFullCrop),
           adjustments: { ...DEFAULT_ADJUSTMENTS, backgroundMode: 'original' },
         });
       }
@@ -5479,7 +5597,129 @@ export default function App() {
     setCustomActiveColorEditHex(null);
   };
 
+  const handleCustomCopyElement = async (
+    pageId: string,
+    elementId: string,
+    domNode?: HTMLElement | null
+  ) => {
+    const pg = customStudioState.pages.find((p) => p.id === pageId);
+    const el = pg?.elements.find((e) => e.id === elementId);
+    if (!el) return;
+
+    const copiedAt = Date.now();
+    windowBlurredSinceCopyRef.current = false;
+    const clonedEl: CustomCanvasElement =
+      typeof structuredClone === 'function'
+        ? structuredClone(el)
+        : (JSON.parse(JSON.stringify(el)) as CustomCanvasElement);
+
+    copiedCustomElementRef.current = {
+      element: clonedEl,
+      copiedAt,
+    };
+
+    if (el.type === 'text' && el.text) {
+      try {
+        await navigator.clipboard?.writeText(el.text);
+      } catch {
+        // Ignore OS clipboard write error in iframes
+      }
+      showClipboardNotice(
+        'success',
+        lang === 'bn'
+          ? 'টেক্সট কপি হয়েছে — পেস্ট করতে Ctrl+V বা রাইট-ক্লিক Paste ব্যবহার করুন'
+          : 'Text copied — press Ctrl+V or right-click Paste'
+      );
+      return;
+    }
+
+    const targetDom =
+      domNode ||
+      (typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>(`[data-custom-el-id="${elementId}"]`)
+        : null);
+
+    const bakedPng = await bakeCustomElementToPngDataUrl(el, targetDom);
+    if (bakedPng) {
+      if (copiedCustomElementRef.current?.copiedAt === copiedAt) {
+        copiedCustomElementRef.current.bakedPngDataUrl = bakedPng;
+      }
+
+      const payload = {
+        src: bakedPng,
+        fileName: `studio-cropped-${Date.now()}.png`,
+        copiedAt,
+        osClipboardSynced: false,
+        source: 'custom' as const,
+        preserveFullCrop: true,
+      };
+      setCopiedPassportPhoto(payload);
+      copiedPassportPhotoRef.current = payload;
+
+      try {
+        if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+          const pngBlob = await dataUrlToPngBlob(bakedPng);
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          const syncedPayload = { ...payload, osClipboardSynced: true };
+          setCopiedPassportPhoto(syncedPayload);
+          copiedPassportPhotoRef.current = syncedPayload;
+        }
+      } catch {
+        // Browser may block ClipboardItem in iframes; internal cross-studio clipboard still works
+      }
+
+      showClipboardNotice(
+        'success',
+        lang === 'bn'
+          ? 'ছবিটি বর্তমান ক্রপ ও এডিট করা সাইজসহ কপি হয়েছে — ম্যানুয়াল স্টুডিওতে পেস্ট করুন (Ctrl+V)'
+          : 'Copied exact cropped & edited image — switch to Manual Studio and click Paste (Ctrl+V)'
+      );
+    }
+  };
+
+  const handleCustomCopyElementRef = useRef(handleCustomCopyElement);
+  handleCustomCopyElementRef.current = handleCustomCopyElement;
+
   const handleCustomPasteToPage = async (pageId: string) => {
+    const pasteClonedElement = (srcEl: CustomCanvasElement) => {
+      const cw = customStudioState.canvasWidthPx;
+      const ch = customStudioState.canvasHeightPx;
+      const nextId = uid('cel');
+      const cloned: CustomCanvasElement = {
+        ...(typeof structuredClone === 'function'
+          ? structuredClone(srcEl)
+          : (JSON.parse(JSON.stringify(srcEl)) as CustomCanvasElement)),
+        id: nextId,
+        x: Math.min(Math.max(0, cw - 40), srcEl.x + 24),
+        y: Math.min(Math.max(0, ch - 40), srcEl.y + 24),
+        locked: false,
+      };
+      setCustomStudioState((prev) => ({
+        ...prev,
+        pages: prev.pages.map((p) =>
+          p.id === pageId ? { ...p, elements: [...p.elements, cloned] } : p
+        ),
+      }));
+      setCustomSelectedElementId(nextId);
+    };
+
+    if (!windowBlurredSinceCopyRef.current) {
+      const customCopy = copiedCustomElementRef.current;
+      const passportCopy = copiedPassportPhotoRef.current;
+      if (customCopy && (!passportCopy?.copiedAt || customCopy.copiedAt >= passportCopy.copiedAt)) {
+        pasteClonedElement(customCopy.element);
+        return;
+      }
+      if (passportCopy?.src) {
+        const f = await dataUrlToFile(
+          passportCopy.src,
+          passportCopy.fileName || `pasted-photo-${Date.now()}.png`
+        );
+        await handleCustomUploadMediaFiles([f], pageId);
+        return;
+      }
+    }
+
     try {
       if (navigator.clipboard && 'read' in navigator.clipboard) {
         const items = await navigator.clipboard.read();
@@ -5504,6 +5744,20 @@ export default function App() {
     } catch {
       // Clipboard API fallback
     }
+
+    if (copiedCustomElementRef.current) {
+      pasteClonedElement(copiedCustomElementRef.current.element);
+      return;
+    }
+    if (copiedPassportPhotoRef.current?.src) {
+      const f = await dataUrlToFile(
+        copiedPassportPhotoRef.current.src,
+        copiedPassportPhotoRef.current.fileName || `pasted-photo-${Date.now()}.png`
+      );
+      await handleCustomUploadMediaFiles([f], pageId);
+      return;
+    }
+
     showClipboardNotice(
       'info',
       lang === 'bn'
@@ -5511,6 +5765,9 @@ export default function App() {
         : 'Press Ctrl+V to paste photos or text directly onto the page.'
     );
   };
+
+  const handleCustomPasteToPageRef = useRef(handleCustomPasteToPage);
+  handleCustomPasteToPageRef.current = handleCustomPasteToPage;
 
   const handleFitZoom = () => {
     // Computes ideal zoom for current viewport (exact fit on mobile, 85% default on desktop)
@@ -6662,6 +6919,9 @@ export default function App() {
                   })
                 }
                 onUpdateElement={handleCustomUpdateElement}
+                onCopyElement={(pageId, elementId, domNode) =>
+                  void handleCustomCopyElement(pageId, elementId, domNode)
+                }
                 onDeleteElement={(pageId, elementId) => {
                   setCustomStudioState((prev) => ({
                     ...prev,

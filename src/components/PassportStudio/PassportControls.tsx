@@ -731,9 +731,13 @@ export const PassportControls: React.FC<Props> = ({
                   type="button"
                   disabled={isAiGenerating || isUploading}
                   onClick={() => onPasteImage('direct')}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                    hasCopiedPhoto
+                      ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200'
+                  }`}
                 >
-                  <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <ClipboardPaste className={`w-3.5 h-3.5 shrink-0 ${hasCopiedPhoto ? 'text-[#D97706] dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`} />
                   <span>
                     {lang === 'bn'
                       ? hasCopiedPhoto

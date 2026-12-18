@@ -180,6 +180,7 @@ export interface StudioPhotoItem {
   adjustments: PhotoAdjustments;
   label?: string;
   type?: 'individual' | 'couple';
+  preserveFullCrop?: boolean;
 }
 
 export interface PhotoCopyAllocation {

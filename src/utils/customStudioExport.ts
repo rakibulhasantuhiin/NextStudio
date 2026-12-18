@@ -1,6 +1,7 @@
 import { toCanvas } from 'html-to-image';
 import jsPDF from 'jspdf';
 import {
+  CustomCanvasElement,
   CustomDownloadSettings,
   CustomPage,
   CustomStudioState,
@@ -860,3 +861,204 @@ export async function exportCustomStudioToImage(
   a.click();
   document.body.removeChild(a);
 }
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  if (rad <= 0.1) {
+    ctx.rect(x, y, w, h);
+  } else {
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+  }
+  ctx.closePath();
+}
+
+function loadImgElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to load image for baking'));
+    img.src = src;
+  });
+}
+
+/**
+ * Bakes the exact currently visible cropped/styled state of a Custom Studio element
+ * into a high-resolution PNG DataURL (for copying to Manual Studio, OS clipboard, etc.).
+ */
+export async function bakeCustomElementToPngDataUrl(
+  element: CustomCanvasElement,
+  domNode?: HTMLElement | null
+): Promise<string | null> {
+  if (element.type === 'image' && element.src) {
+    try {
+      const img = await loadImgElement(element.src);
+      const cropL = Math.max(0, Math.min(0.88, element.cropLeft || 0));
+      const cropT = Math.max(0, Math.min(0.88, element.cropTop || 0));
+      const cropR = Math.max(0, Math.min(0.88, element.cropRight || 0));
+      const cropB = Math.max(0, Math.min(0.88, element.cropBottom || 0));
+      const visW = Math.max(0.08, 1 - cropL - cropR);
+      const visH = Math.max(0.08, 1 - cropT - cropB);
+
+      const elW = Math.max(1, element.width);
+      const elH = Math.max(1, element.height);
+      const imgBoxW = elW / visW;
+      const imgBoxH = elH / visH;
+      const imgBoxX = -cropL * imgBoxW;
+      const imgBoxY = -cropT * imgBoxH;
+
+      const natW = img.naturalWidth || imgBoxW;
+      const natH = img.naturalHeight || imgBoxH;
+      const boxRatio = imgBoxW / imgBoxH;
+      const imgRatio = natW / Math.max(1, natH);
+
+      let drawW = imgBoxW;
+      let drawH = imgBoxH;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if ((element.objectFit || 'cover') === 'contain') {
+        if (imgRatio > boxRatio) {
+          drawW = imgBoxW;
+          drawH = imgBoxW / imgRatio;
+          offsetY = (imgBoxH - drawH) / 2;
+        } else {
+          drawH = imgBoxH;
+          drawW = imgBoxH * imgRatio;
+          offsetX = (imgBoxW - drawW) / 2;
+        }
+      } else {
+        if (imgRatio > boxRatio) {
+          drawH = imgBoxH;
+          drawW = imgBoxH * imgRatio;
+          offsetX = (imgBoxW - drawW) / 2;
+        } else {
+          drawW = imgBoxW;
+          drawH = imgBoxW / imgRatio;
+          offsetY = (imgBoxH - drawH) / 2;
+        }
+      }
+
+      const dx = imgBoxX + offsetX;
+      const dy = imgBoxY + offsetY;
+      const natScale = Math.max(natW / Math.max(1, drawW), natH / Math.max(1, drawH));
+      const maxDimCap = 2400 / Math.max(elW, elH);
+      const S = Math.max(1, Math.min(maxDimCap, Math.max(2, natScale)));
+
+      const outW = Math.max(2, Math.round(elW * S));
+      const outH = Math.max(2, Math.round(elH * S));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return element.src;
+
+      ctx.save();
+      ctx.globalAlpha = element.opacity ?? 1;
+
+      if (element.flipH || element.flipV) {
+        ctx.translate(element.flipH ? outW : 0, element.flipV ? outH : 0);
+        ctx.scale(element.flipH ? -1 : 1, element.flipV ? -1 : 1);
+      }
+
+      const borderR = (element.borderRadius ?? 0) * S;
+      if (borderR > 0) {
+        drawRoundedRectPath(ctx, 0, 0, outW, outH, borderR);
+        ctx.clip();
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, dx * S, dy * S, drawW * S, drawH * S);
+
+      const strokeW = (element.strokeWidth ?? 0) * S;
+      if (strokeW > 0) {
+        const half = strokeW / 2;
+        drawRoundedRectPath(
+          ctx,
+          half,
+          half,
+          Math.max(1, outW - strokeW),
+          Math.max(1, outH - strokeW),
+          Math.max(0, borderR - half)
+        );
+        ctx.strokeStyle = element.strokeColor || '#0f172a';
+        ctx.lineWidth = strokeW;
+        if (element.strokeStyle === 'dashed') {
+          ctx.setLineDash([8 * S, 5 * S]);
+        } else if (element.strokeStyle === 'dotted') {
+          ctx.setLineDash([2 * S, 4 * S]);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const rotDeg = ((element.rotation || 0) % 360 + 360) % 360;
+      if (rotDeg > 0.2 && rotDeg < 359.8) {
+        const rad = (rotDeg * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const rotW = Math.max(2, Math.round(outW * cos + outH * sin));
+        const rotH = Math.max(2, Math.round(outW * sin + outH * cos));
+        const rotCanvas = document.createElement('canvas');
+        rotCanvas.width = rotW;
+        rotCanvas.height = rotH;
+        const rCtx = rotCanvas.getContext('2d');
+        if (rCtx) {
+          rCtx.imageSmoothingEnabled = true;
+          rCtx.imageSmoothingQuality = 'high';
+          rCtx.translate(rotW / 2, rotH / 2);
+          rCtx.rotate(rad);
+          rCtx.drawImage(canvas, -outW / 2, -outH / 2);
+          return rotCanvas.toDataURL('image/png');
+        }
+      }
+
+      return canvas.toDataURL('image/png');
+    } catch {
+      return element.src;
+    }
+  }
+
+  if (domNode) {
+    try {
+      const rendered = await toCanvas(domNode, {
+        width: Math.max(16, Math.round(element.width)),
+        height: Math.max(16, Math.round(element.height)),
+        pixelRatio: 3,
+        cacheBust: true,
+        skipFonts: typeof navigator !== 'undefined' && !navigator.onLine,
+        style: {
+          transform: 'none',
+          left: '0',
+          top: '0',
+          margin: '0',
+        },
+      });
+      return rendered.toDataURL('image/png');
+    } catch {
+      // Fallback below
+    }
+  }
+
+  if (element.type === 'frame' && element.frameImages?.length) {
+    const firstSlot = element.frameImages.find(Boolean);
+    if (firstSlot) return firstSlot;
+  }
+
+  return null;
+}
+

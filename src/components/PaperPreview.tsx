@@ -1648,11 +1648,15 @@ export const PaperPreview: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => onPastePassportImage('direct', activePassportPageIndex)}
-                  className="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
+                    hasCopiedPhoto
+                      ? 'bg-amber-50 hover:bg-amber-100 text-[#B45309] border border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
+                  }`}
                   title={lang === 'bn' ? 'ক্লিপবোর্ড থেকে ছবি পেস্ট করুন (Ctrl+V)' : 'Paste image from clipboard (Ctrl+V)'}
                 >
                   <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
-                  <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
+                  <span>{lang === 'bn' ? (hasCopiedPhoto ? 'পেস্ট করুন' : 'পেস্ট') : 'Paste'}</span>
                 </button>
               )}
 
@@ -2930,7 +2934,14 @@ export const PaperPreview: React.FC<Props> = ({
                                 <img
                                   src={item.photo.processedSrc || item.photo.originalSrc}
                                   alt="Photo"
-                                  className="w-full h-full object-cover pointer-events-none select-none block"
+                                  className={`w-full h-full pointer-events-none select-none block ${(() => {
+                                    if (!item.photo.preserveFullCrop || !item.photo.dimensionsLabel) return 'object-cover';
+                                    const parts = item.photo.dimensionsLabel.split('×').map(Number);
+                                    if (parts.length !== 2 || !parts[0] || !parts[1] || !item.width || !item.height) return 'object-cover';
+                                    const imgRatio = parts[0] / parts[1];
+                                    const slotRatio = item.width / item.height;
+                                    return Math.abs(imgRatio - slotRatio) / slotRatio <= 0.25 ? 'object-fill' : 'object-cover';
+                                  })()}`}
                                 />
 
                                 {bleedArea > 0 && (
