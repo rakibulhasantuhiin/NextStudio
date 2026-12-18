@@ -42,6 +42,7 @@ interface Props {
   cvData?: CvData;
   readyDocState?: ReadyDocState;
   customStudioState?: CustomStudioState;
+  customPrintPageIndexes?: number[] | null;
 }
 
 export const PrintSheetHidden: React.FC<Props> = ({
@@ -61,6 +62,7 @@ export const PrintSheetHidden: React.FC<Props> = ({
   cvData,
   readyDocState,
   customStudioState,
+  customPrintPageIndexes = null,
 }) => {
   const readyTemplate =
     mode === 'readydocs' && readyDocState
@@ -915,11 +917,17 @@ export const PrintSheetHidden: React.FC<Props> = ({
         customStudioState &&
         (() => {
           const visiblePages = customStudioState.pages.filter((p) => !p.hidden);
-          const pagesToPrint = visiblePages.length > 0 ? visiblePages : customStudioState.pages;
+          const allPages = visiblePages.length > 0 ? visiblePages : customStudioState.pages;
+          const entriesToPrint =
+            customPrintPageIndexes && customPrintPageIndexes.length > 0
+              ? allPages
+                  .map((pg, idx) => ({ pg, originalIdx: idx }))
+                  .filter(({ originalIdx }) => customPrintPageIndexes.includes(originalIdx))
+              : allPages.map((pg, idx) => ({ pg, originalIdx: idx }));
           const scaleToMmX = customStudioState.canvasWidthMm / Math.max(1, customStudioState.canvasWidthPx);
           const scaleToMmY = customStudioState.canvasHeightMm / Math.max(1, customStudioState.canvasHeightPx);
 
-          return pagesToPrint.map((pg, idx) => (
+          return entriesToPrint.map(({ pg, originalIdx }, listIdx) => (
             <div
               key={`custom-print-${pg.id}`}
               className="print-page"
@@ -930,8 +938,8 @@ export const PrintSheetHidden: React.FC<Props> = ({
                 background: pg.background || '#ffffff',
                 backgroundColor: pg.background?.startsWith('#') ? pg.background : '#ffffff',
                 overflow: 'hidden',
-                pageBreakAfter: idx < pagesToPrint.length - 1 ? 'always' : 'auto',
-                breakAfter: idx < pagesToPrint.length - 1 ? 'page' : 'auto',
+                pageBreakAfter: listIdx < entriesToPrint.length - 1 ? 'always' : 'auto',
+                breakAfter: listIdx < entriesToPrint.length - 1 ? 'page' : 'auto',
               }}
             >
               <div
@@ -957,7 +965,7 @@ export const PrintSheetHidden: React.FC<Props> = ({
                       zIndex: elIdx + 1,
                     }}
                   >
-                    <CustomElementRenderer element={el} pageNumber={idx + 1} />
+                    <CustomElementRenderer element={el} pageNumber={originalIdx + 1} />
                   </div>
                 ))}
               </div>

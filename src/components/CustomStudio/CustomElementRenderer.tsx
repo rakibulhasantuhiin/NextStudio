@@ -13,6 +13,65 @@ interface ShapeVisualProps {
   gradIdPrefix?: string;
 }
 
+function buildPolygonPts(sides: number, outerR = 46, startAngleDeg = -90): string {
+  const pts: string[] = [];
+  for (let i = 0; i < sides; i++) {
+    const a = ((startAngleDeg + (360 / sides) * i) * Math.PI) / 180;
+    pts.push(`${(50 + outerR * Math.cos(a)).toFixed(2)},${(50 + outerR * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+function buildStarPts(
+  points: number,
+  outerR = 47,
+  innerR = 20,
+  startAngleDeg = -90
+): string {
+  const pts: string[] = [];
+  const total = points * 2;
+  for (let i = 0; i < total; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = ((startAngleDeg + (360 / total) * i) * Math.PI) / 180;
+    pts.push(`${(50 + r * Math.cos(a)).toFixed(2)},${(50 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+function buildCogOuterPath(
+  teeth: number,
+  outerR: number,
+  rootR: number,
+  toothSpanRatio = 0.42
+): string {
+  const step = (Math.PI * 2) / teeth;
+  const cmds: string[] = [];
+  for (let i = 0; i < teeth; i++) {
+    const base = -Math.PI / 2 + i * step;
+    const tHalf = step * toothSpanRatio * 0.5;
+    const bHalf = step * (toothSpanRatio * 0.72) * 0.5;
+    const p1x = 50 + rootR * Math.cos(base - bHalf);
+    const p1y = 50 + rootR * Math.sin(base - bHalf);
+    const p2x = 50 + outerR * Math.cos(base - tHalf);
+    const p2y = 50 + outerR * Math.sin(base - tHalf);
+    const p3x = 50 + outerR * Math.cos(base + tHalf);
+    const p3y = 50 + outerR * Math.sin(base + tHalf);
+    const p4x = 50 + rootR * Math.cos(base + bHalf);
+    const p4y = 50 + rootR * Math.sin(base + bHalf);
+    cmds.push(`${i === 0 ? 'M' : 'L'} ${p1x.toFixed(2)},${p1y.toFixed(2)}`);
+    cmds.push(`L ${p2x.toFixed(2)},${p2y.toFixed(2)}`);
+    cmds.push(`L ${p3x.toFixed(2)},${p3y.toFixed(2)}`);
+    cmds.push(`L ${p4x.toFixed(2)},${p4y.toFixed(2)}`);
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function buildCircleHoleSubpath(holeR: number): string {
+  // Counter-clockwise circle for evenodd cutout
+  return ` M ${(50 + holeR).toFixed(2)},50 A ${holeR},${holeR} 0 1,0 ${(50 - holeR).toFixed(2)},50 A ${holeR},${holeR} 0 1,0 ${(50 + holeR).toFixed(2)},50 Z`;
+}
+
 export const CustomShapeSvg: React.FC<ShapeVisualProps> = ({
   shapeId,
   fill,
@@ -35,6 +94,7 @@ export const CustomShapeSvg: React.FC<ShapeVisualProps> = ({
   }
   const gradId = `${gradIdPrefix}-grad`;
   const effectiveFill = isGradient ? `url(#${gradId})` : fill;
+  const lineCol = isGradient ? gradStops[0] : fill || '#111827';
 
   const commonProps = {
     fill: effectiveFill,
@@ -44,10 +104,12 @@ export const CustomShapeSvg: React.FC<ShapeVisualProps> = ({
     vectorEffect: 'non-scaling-stroke' as const,
   };
 
+  const lineSw = Math.max(4, strokeWidth || 6);
+
   return (
     <svg
       viewBox="0 0 100 100"
-      preserveAspectRatio="none"
+      preserveAspectRatio={shapeId.startsWith('line') ? 'none' : 'xMidYMid meet'}
       className="w-full h-full overflow-visible block"
     >
       {isGradient && (
@@ -58,121 +120,729 @@ export const CustomShapeSvg: React.FC<ShapeVisualProps> = ({
           </linearGradient>
         </defs>
       )}
+
+      {/* ==================== 1. LINES ==================== */}
+      {(shapeId === 'line' || shapeId === 'line-dashed' || shapeId === 'line-dotted') && (
+        <line
+          x1="4"
+          y1="50"
+          x2="96"
+          y2="50"
+          stroke={lineCol}
+          strokeWidth={lineSw}
+          strokeDasharray={
+            shapeId === 'line-dashed'
+              ? '10 6'
+              : shapeId === 'line-dotted'
+              ? '2 7'
+              : dashArray
+          }
+          strokeLinecap="round"
+        />
+      )}
+      {shapeId === 'line-wave-s' && (
+        <path
+          d="M4,52 Q27,76 50,50 T96,48"
+          fill="none"
+          stroke={lineCol}
+          strokeWidth={Math.max(10, lineSw * 1.8)}
+          strokeLinecap="butt"
+        />
+      )}
+      {shapeId === 'line-wave-multi' && (
+        <path
+          d="M4,50 Q15,24 26,50 T48,50 T70,50 T92,50"
+          fill="none"
+          stroke={lineCol}
+          strokeWidth={Math.max(9, lineSw * 1.6)}
+          strokeLinecap="butt"
+        />
+      )}
+      {(shapeId === 'line-square-outline' || shapeId === 'line-square-solid') && (
+        <g stroke={lineCol} strokeWidth={Math.max(3.5, lineSw * 0.6)}>
+          <line x1="14" y1="50" x2="86" y2="50" />
+          <rect
+            x="4"
+            y="40"
+            width="10"
+            height="20"
+            fill={shapeId === 'line-square-solid' ? lineCol : '#FFFFFF'}
+          />
+          <rect
+            x="86"
+            y="40"
+            width="10"
+            height="20"
+            fill={shapeId === 'line-square-solid' ? lineCol : '#FFFFFF'}
+          />
+        </g>
+      )}
+      {(shapeId === 'line-circle-outline' || shapeId === 'line-circle-solid') && (
+        <g stroke={lineCol} strokeWidth={Math.max(3.5, lineSw * 0.6)}>
+          <line x1="14" y1="50" x2="86" y2="50" />
+          <ellipse
+            cx="9"
+            cy="50"
+            rx="5"
+            ry="11"
+            fill={shapeId === 'line-circle-solid' ? lineCol : '#FFFFFF'}
+          />
+          <ellipse
+            cx="91"
+            cy="50"
+            rx="5"
+            ry="11"
+            fill={shapeId === 'line-circle-solid' ? lineCol : '#FFFFFF'}
+          />
+        </g>
+      )}
+      {(shapeId === 'line-diamond-outline' || shapeId === 'line-diamond-solid') && (
+        <g stroke={lineCol} strokeWidth={Math.max(3.5, lineSw * 0.6)}>
+          <line x1="15" y1="50" x2="85" y2="50" />
+          <polygon
+            points="3,50 9,36 15,50 9,64"
+            fill={shapeId === 'line-diamond-solid' ? lineCol : '#FFFFFF'}
+          />
+          <polygon
+            points="85,50 91,36 97,50 91,64"
+            fill={shapeId === 'line-diamond-solid' ? lineCol : '#FFFFFF'}
+          />
+        </g>
+      )}
+      {shapeId === 'line-bar-ends' && (
+        <g stroke={lineCol} strokeWidth={Math.max(3.5, lineSw * 0.6)} strokeLinecap="round">
+          <line x1="5" y1="50" x2="95" y2="50" />
+          <line x1="5" y1="34" x2="5" y2="66" />
+          <line x1="95" y1="34" x2="95" y2="66" />
+        </g>
+      )}
+      {shapeId === 'line-arrow-right' && (
+        <g>
+          <line x1="4" y1="50" x2="84" y2="50" stroke={lineCol} strokeWidth={Math.max(4, lineSw * 0.7)} />
+          <polygon points="82,34 97,50 82,66" fill={lineCol} />
+        </g>
+      )}
+      {shapeId === 'line-dotted-arrow-right' && (
+        <g stroke={lineCol} strokeWidth={Math.max(4, lineSw * 0.65)} strokeLinecap="round" fill="none">
+          <line x1="4" y1="50" x2="88" y2="50" strokeDasharray="2 7" />
+          <polyline points="83,35 95,50 83,65" />
+        </g>
+      )}
+      {shapeId === 'line-dotted-arrow-both' && (
+        <g stroke={lineCol} strokeWidth={Math.max(4, lineSw * 0.65)} fill="none">
+          <line x1="15" y1="50" x2="85" y2="50" strokeDasharray="2 6" strokeLinecap="round" />
+          <polygon points="16,35 4,50 16,65" fill={lineCol} stroke="none" />
+          <polygon points="84,35 96,50 84,65" fill={lineCol} stroke="none" />
+        </g>
+      )}
+      {shapeId === 'line-open-arrow-both' && (
+        <g stroke={lineCol} strokeWidth={Math.max(4, lineSw * 0.65)} strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <line x1="8" y1="50" x2="92" y2="50" />
+          <polyline points="17,34 5,50 17,66" />
+          <polyline points="83,34 95,50 83,66" />
+        </g>
+      )}
+      {shapeId === 'line-open-arrow-right' && (
+        <g stroke={lineCol} strokeWidth={Math.max(4, lineSw * 0.65)} strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <line x1="4" y1="50" x2="92" y2="50" />
+          <polyline points="83,34 95,50 83,66" />
+        </g>
+      )}
+
+      {/* ==================== 2. BASIC SHAPES ==================== */}
       {shapeId === 'square' && (
-        <rect x="2" y="2" width="96" height="96" rx={Math.min(48, borderRadius)} {...commonProps} />
+        <rect x="4" y="4" width="92" height="92" rx={Math.min(46, borderRadius)} {...commonProps} />
       )}
       {shapeId === 'rounded-rect' && (
         <rect
-          x="2"
-          y="2"
-          width="96"
-          height="96"
-          rx={Math.max(12, Math.min(48, borderRadius || 14))}
+          x="4"
+          y="4"
+          width="92"
+          height="92"
+          rx={Math.max(14, Math.min(46, borderRadius || 16))}
           {...commonProps}
         />
       )}
-      {shapeId === 'pill' && (
-        <rect x="2" y="10" width="96" height="80" rx="40" {...commonProps} />
-      )}
-      {shapeId === 'circle' && <circle cx="50" cy="50" r="47" {...commonProps} />}
-      {shapeId === 'triangle' && <polygon points="50,4 97,94 3,94" {...commonProps} />}
-      {shapeId === 'triangle-down' && <polygon points="3,6 97,6 50,96" {...commonProps} />}
-      {shapeId === 'diamond' && <polygon points="50,3 97,50 50,97 3,50" {...commonProps} />}
-      {shapeId === 'pentagon' && (
-        <polygon points="50,4 96,38 78,94 22,94 4,38" {...commonProps} />
-      )}
-      {shapeId === 'hexagon' && (
-        <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" {...commonProps} />
-      )}
-      {shapeId === 'octagon' && (
-        <polygon points="30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30" {...commonProps} />
-      )}
-      {shapeId === 'star' && (
+      {shapeId === 'circle' && <circle cx="50" cy="50" r="46" {...commonProps} />}
+      {shapeId === 'triangle' && <polygon points="50,5 96,94 4,94" {...commonProps} />}
+      {shapeId === 'triangle-down' && <polygon points="4,6 96,6 50,95" {...commonProps} />}
+      {shapeId === 'diamond' && <polygon points="50,4 96,50 50,96 4,50" {...commonProps} />}
+      {shapeId === 'plus-cross' && (
         <polygon
-          points="50,4 62,36 96,38 69,59 78,93 50,74 22,93 31,59 4,38 38,36"
+          points="36,5 64,5 64,36 95,36 95,64 64,64 64,95 36,95 36,64 5,64 5,36 36,36"
           {...commonProps}
         />
       )}
-      {shapeId === 'star-8' && (
-        <polygon
-          points="50,3 60,26 83,17 74,40 97,50 74,60 83,83 60,74 50,97 40,74 17,83 26,60 3,50 26,40 17,17 40,26"
+      {shapeId === 'wide-hexagon' && (
+        <polygon points="50,12 96,22 96,78 50,88 4,78 4,22" {...commonProps} />
+      )}
+      {shapeId === 'concave-square' && (
+        <path
+          d="M16,4 H84 A12,12 0 0 0 96,16 V84 A12,12 0 0 0 84,96 H16 A12,12 0 0 0 4,84 V16 A12,12 0 0 0 16,4 Z"
           {...commonProps}
         />
       )}
+      {shapeId === 'parallelogram' && (
+        <polygon points="22,12 96,12 78,88 4,88" {...commonProps} />
+      )}
+      {shapeId === 'parallelogram-left' && (
+        <polygon points="4,12 78,12 96,88 22,88" {...commonProps} />
+      )}
+      {shapeId === 'trapezoid' && (
+        <polygon points="24,10 76,10 96,90 4,90" {...commonProps} />
+      )}
+      {shapeId === 'trapezoid-down' && (
+        <polygon points="4,10 96,10 76,90 24,90" {...commonProps} />
+      )}
+      {shapeId === 'u-shape' && (
+        <path d="M12,6 H88 V54 A38,38 0 0 1 12,54 Z" {...commonProps} />
+      )}
+      {shapeId === 'arch-shape' && (
+        <path d="M12,94 V46 A38,38 0 0 1 88,46 V94 Z" {...commonProps} />
+      )}
+      {shapeId === 'right-triangle' && (
+        <polygon points="6,6 94,94 6,94" {...commonProps} />
+      )}
+      {shapeId === 'semi-circle' && (
+        <path d="M4,74 A46,46 0 0 1 96,74 Z" {...commonProps} />
+      )}
+      {shapeId === 'quarter-circle' && (
+        <path d="M8,92 L8,8 A84,84 0 0 1 92,92 Z" {...commonProps} />
+      )}
+      {shapeId === 'quarter-ring' && (
+        <path
+          d="M8,8 A84,84 0 0 1 92,92 H52 A44,44 0 0 0 8,48 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'half-ring' && (
+        <path
+          d="M4,74 A46,46 0 0 1 96,74 H72 A22,22 0 0 0 28,74 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 3. POLYGONS ==================== */}
+      {shapeId === 'pentagon' && <polygon points={buildPolygonPts(5, 46, -90)} {...commonProps} />}
+      {shapeId === 'hexagon' && <polygon points={buildPolygonPts(6, 46, -90)} {...commonProps} />}
+      {shapeId === 'hexagon-flat' && (
+        <polygon points={buildPolygonPts(6, 46, 0)} {...commonProps} />
+      )}
+      {shapeId === 'octagon' && <polygon points={buildPolygonPts(8, 47, -67.5)} {...commonProps} />}
+      {shapeId === 'chamfer-square' && (
+        <polygon points="20,4 80,4 96,20 96,80 80,96 20,96 4,80 4,20" {...commonProps} />
+      )}
+      {shapeId === 'heptagon' && <polygon points={buildPolygonPts(7, 46, -90)} {...commonProps} />}
+      {shapeId === 'decagon' && <polygon points={buildPolygonPts(10, 46, -90)} {...commonProps} />}
+
+      {/* ==================== 4. STARS ==================== */}
+      {shapeId === 'star-4' && <polygon points={buildStarPts(4, 47, 17, -90)} {...commonProps} />}
+      {shapeId === 'star' && <polygon points={buildStarPts(5, 47, 19, -90)} {...commonProps} />}
+      {shapeId === 'star-6' && <polygon points={buildStarPts(6, 47, 29, -90)} {...commonProps} />}
+      {shapeId === 'star-7' && <polygon points={buildStarPts(7, 47, 25, -90)} {...commonProps} />}
+      {shapeId === 'star-8' && <polygon points={buildStarPts(8, 47, 32, -90)} {...commonProps} />}
+      {shapeId === 'star-10' && <polygon points={buildStarPts(10, 47, 40, -90)} {...commonProps} />}
+      {shapeId === 'star-12' && <polygon points={buildStarPts(12, 47, 33, -90)} {...commonProps} />}
+      {shapeId === 'star-16' && <polygon points={buildStarPts(16, 47, 36, -90)} {...commonProps} />}
+      {shapeId === 'star-20' && <polygon points={buildStarPts(20, 47, 41, -90)} {...commonProps} />}
+      {shapeId === 'burst' && <polygon points={buildStarPts(24, 47, 41, -90)} {...commonProps} />}
+      {shapeId === 'star-spiky-10' && (
+        <polygon points={buildStarPts(10, 48, 9, -90)} {...commonProps} />
+      )}
+      {shapeId === 'star-sun-12' && (
+        <polygon points={buildStarPts(12, 48, 17, -90)} {...commonProps} />
+      )}
+      {shapeId === 'star-spiky-14' && (
+        <polygon points={buildStarPts(14, 48, 15, -90)} {...commonProps} />
+      )}
+      {shapeId === 'star-seal-32' && (
+        <polygon points={buildStarPts(32, 47, 43, -90)} {...commonProps} />
+      )}
+
+      {/* ==================== 5. ARROWS ==================== */}
       {shapeId === 'arrow-right' && (
-        <polygon points="4,28 58,28 58,8 96,50 58,92 58,72 4,72" {...commonProps} />
+        <polygon points="4,26 54,26 54,6 96,50 54,94 54,74 4,74" {...commonProps} />
       )}
       {shapeId === 'arrow-left' && (
-        <polygon points="96,28 42,28 42,8 4,50 42,92 42,72 96,72" {...commonProps} />
+        <polygon points="96,26 46,26 46,6 4,50 46,94 46,74 96,74" {...commonProps} />
+      )}
+      {shapeId === 'arrow-up' && (
+        <polygon points="50,4 94,46 74,46 74,96 26,96 26,46 6,46" {...commonProps} />
+      )}
+      {shapeId === 'arrow-down' && (
+        <polygon points="26,4 74,4 74,54 94,54 50,96 6,54 26,54" {...commonProps} />
       )}
       {shapeId === 'arrow-both' && (
         <polygon
-          points="4,50 30,14 30,32 70,32 70,14 96,50 70,86 70,68 30,68 30,86"
+          points="4,50 32,16 32,34 68,34 68,16 96,50 68,84 68,66 32,66 32,84"
           {...commonProps}
         />
       )}
-      {shapeId === 'heart' && (
+      {shapeId === 'arrow-vertical' && (
+        <polygon
+          points="50,4 84,32 66,32 66,68 84,68 50,96 16,68 34,68 34,32 16,32"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'arrow-pentagon' && (
+        <polygon points="4,22 72,22 96,50 72,78 4,78" {...commonProps} />
+      )}
+      {shapeId === 'arrow-chevron' && (
+        <polygon points="4,22 72,22 96,50 72,78 4,78 24,50" {...commonProps} />
+      )}
+      {shapeId === 'arrow-notched-left' && (
+        <polygon points="4,50 42,16 34,38 96,38 96,62 34,62 42,84" {...commonProps} />
+      )}
+      {shapeId === 'arrow-flared-both' && (
+        <polygon
+          points="4,50 34,18 28,38 72,38 66,18 96,50 66,82 72,62 28,62 34,82"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 6. FLOWCHART SHAPES ==================== */}
+      {shapeId === 'flow-preparation' && (
+        <polygon points="24,18 76,18 96,50 76,82 24,82 4,50" {...commonProps} />
+      )}
+      {shapeId === 'pill' && (
+        <rect x="4" y="18" width="92" height="64" rx="32" {...commonProps} />
+      )}
+      {shapeId === 'flow-process' && (
+        <rect x="4" y="12" width="92" height="76" rx="8" {...commonProps} />
+      )}
+      {shapeId === 'flow-decision' && (
         <path
-          d="M50 90 C46 86, 8 60, 8 34 C8 18, 20 8, 34 8 C43 8, 48 13, 50 19 C52 13, 57 8, 66 8 C80 8, 92 18, 92 34 C92 60, 54 86, 50 90 Z"
+          d="M46,8 Q50,4 54,8 L92,46 Q96,50 92,54 L54,92 Q50,96 46,92 L8,54 Q4,50 8,46 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-document' && (
+        <path
+          d="M12,12 H88 A8,8 0 0 1 96,20 V82 Q72,66 50,82 T4,82 V20 A8,8 0 0 1 12,12 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-data' && (
+        <path
+          d="M28,12 H88 Q96,12 92,20 L74,80 Q71,88 62,88 H12 Q4,88 8,80 L22,20 Q24,12 28,12 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-manual-op' && (
+        <path
+          d="M12,12 H88 Q95,12 93,20 L82,80 Q80,88 72,88 H28 Q20,88 18,80 L7,20 Q5,12 12,12 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-delay' && (
+        <path
+          d="M12,14 H58 A36,36 0 0 1 58,86 H12 A8,8 0 0 1 4,78 V22 A8,8 0 0 1 12,14 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-merge' && (
+        <path
+          d="M12,12 H88 Q95,12 91,19 L55,86 Q50,94 45,86 L9,19 Q5,12 12,12 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'flow-display' && (
+        <path
+          d="M26,14 H80 C94,14 96,86 80,86 H26 L4,50 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 7. SPEECH BUBBLES ==================== */}
+      {shapeId === 'speech-bubble-rect' && (
+        <path d="M4,8 H96 V76 H50 L20,94 L24,76 H4 Z" {...commonProps} />
+      )}
+      {shapeId === 'speech-bubble-oval' && (
+        <path
+          d="M42,10 H58 A36,33 0 0 1 58,76 H38 L16,92 L22,72 A36,33 0 0 1 42,10 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'thought-bubble' && (
+        <path
+          d="M26,72 A15,15 0 0 1 20,42 A18,18 0 0 1 50,24 A20,20 0 0 1 82,42 A15,15 0 0 1 74,74 A18,18 0 0 1 48,76 L26,90 L34,74 A16,16 0 0 1 26,72 Z"
           {...commonProps}
         />
       )}
       {shapeId === 'speech-bubble' && (
         <path
-          d="M12,10 H88 A8,8 0 0 1 96,18 V66 A8,8 0 0 1 88,74 H40 L18,92 L22,74 H12 A8,8 0 0 1 4,66 V18 A8,8 0 0 1 12,10 Z"
+          d="M16,10 H84 A12,12 0 0 1 96,22 V64 A12,12 0 0 1 84,76 H42 L20,92 L24,76 H16 A12,12 0 0 1 4,64 V22 A12,12 0 0 1 16,10 Z"
           {...commonProps}
         />
       )}
+      {shapeId === 'speech-bubble-curved' && (
+        <path
+          d="M36,12 H64 C84,12 96,26 96,46 C96,66 84,78 64,78 H38 Q26,88 18,90 Q24,80 22,72 C10,66 4,56 4,46 C4,26 16,12 36,12 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 8. CLOUDS ==================== */}
       {shapeId === 'cloud' && (
         <path
-          d="M25,82 H78 A16,16 0 0 0 80,50 A22,22 0 0 0 40,32 A18,18 0 0 0 14,50 A16,16 0 0 0 25,82 Z"
+          d="M24,78 A16,16 0 0 1 18,46 A20,20 0 0 1 44,24 A20,20 0 0 1 76,34 A16,16 0 0 1 86,62 A18,18 0 0 1 58,78 A18,18 0 0 1 24,78 Z"
           {...commonProps}
         />
       )}
-      {shapeId === 'burst' && (
-        <polygon
-          points="50,2 60,15 76,8 78,24 95,26 88,42 98,55 85,66 90,82 74,84 70,98 55,89 42,98 34,84 18,86 20,70 4,62 14,48 5,32 21,28 22,12 38,16"
+      {shapeId === 'cloud-cumulus' && (
+        <path
+          d="M18,74 H82 A14,14 0 0 0 82,46 A18,18 0 0 0 40,34 A18,18 0 0 0 18,50 A12,12 0 0 0 18,74 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'cloud-twin' && (
+        <path
+          d="M18,74 H84 A13,13 0 0 0 82,48 A14,14 0 0 0 60,40 A24,24 0 0 0 18,48 A13,13 0 0 0 18,74 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'cloud-billow' && (
+        <path
+          d="M20,76 H82 A14,14 0 0 0 74,48 A24,24 0 0 0 26,44 A16,16 0 0 0 20,76 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'cloud-dome' && (
+        <path
+          d="M22,82 H80 A14,14 0 0 0 76,54 A26,26 0 0 0 24,48 A17,17 0 0 0 22,82 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 9. HEARTS ==================== */}
+      {shapeId === 'heart' && (
+        <path
+          d="M50,90 C44,85 8,58 8,33 C8,18 20,8 34,8 C43,8 48,13 50,19 C52,13 57,8 66,8 C80,8 92,18 92,33 C92,58 56,85 50,90 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'heart-wide' && (
+        <path
+          d="M50,92 C40,84 4,58 4,32 C4,15 17,6 32,6 C42,6 47,12 50,18 C53,12 58,6 68,6 C83,6 96,15 96,32 C96,58 60,84 50,92 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'heart-round' && (
+        <path
+          d="M50,88 C36,82 8,62 8,34 C8,16 22,8 35,8 C44,8 48,14 50,20 C52,14 56,8 65,8 C78,8 92,16 92,34 C92,62 64,82 50,88 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'heart-tall' && (
+        <path
+          d="M50,95 C42,84 14,56 14,30 C14,14 25,6 37,6 C44,6 48,11 50,17 C52,11 56,6 63,6 C75,6 86,14 86,30 C86,56 58,84 50,95 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'heart-notch' && (
+        <path
+          d="M50,95 C42,84 14,56 14,30 C14,14 25,6 36,6 C45,6 48,16 50,25 C52,16 55,6 64,6 C75,6 86,14 86,30 C86,56 58,84 50,95 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 10. BANNERS ==================== */}
+      {shapeId === 'ribbon' && (
+        <polygon points="4,18 96,18 86,50 96,82 4,82 14,50" {...commonProps} />
+      )}
+      {shapeId === 'banner-point' && (
+        <polygon points="14,4 86,4 86,80 50,96 14,80" {...commonProps} />
+      )}
+      {shapeId === 'bookmark' && (
+        <polygon points="14,4 86,4 86,96 50,78 14,96" {...commonProps} />
+      )}
+      {shapeId === 'banner-rounded-point' && (
+        <path
+          d="M24,4 H76 A10,10 0 0 1 86,14 V68 L50,96 L14,68 V14 A10,10 0 0 1 24,4 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'banner-rounded-notch' && (
+        <path
+          d="M24,4 H76 A10,10 0 0 1 86,14 V96 L50,76 L14,96 V14 A10,10 0 0 1 24,4 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 11. TEARDROPS ==================== */}
+      {shapeId === 'drop-narrow' && (
+        <path d="M50,4 C66,34 74,56 74,70 A24,24 0 1 1 26,70 C26,56 34,34 50,4 Z" {...commonProps} />
+      )}
+      {shapeId === 'drop-classic' && (
+        <path d="M50,5 C72,34 78,56 78,68 A28,28 0 1 1 22,68 C22,56 28,34 50,5 Z" {...commonProps} />
+      )}
+      {shapeId === 'drop-wide' && (
+        <path d="M50,6 C76,34 84,54 84,65 A34,34 0 1 1 16,65 C16,54 24,34 50,6 Z" {...commonProps} />
+      )}
+      {shapeId === 'drop-round' && (
+        <path d="M50,6 C78,34 88,50 88,62 A38,38 0 1 1 12,62 C12,50 22,34 50,6 Z" {...commonProps} />
+      )}
+      {shapeId === 'drop-flame' && (
+        <path
+          d="M52,4 C66,24 44,44 34,60 C24,78 36,96 54,96 C74,96 82,78 78,56 C74,34 62,18 52,4 Z"
+          {...commonProps}
+        />
+      )}
+
+      {/* ==================== 12. COGS ==================== */}
+      {shapeId === 'cog-ring-12' && (
+        <path d={buildCogOuterPath(16, 47, 39, 0.48) + buildCircleHoleSubpath(28)} fillRule="evenodd" {...commonProps} />
+      )}
+      {shapeId === 'cog-12' && (
+        <path d={buildCogOuterPath(12, 47, 37, 0.46) + buildCircleHoleSubpath(22)} fillRule="evenodd" {...commonProps} />
+      )}
+      {shapeId === 'cog-sun-12' && (
+        <path d={buildCogOuterPath(12, 48, 30, 0.34) + buildCircleHoleSubpath(15)} fillRule="evenodd" {...commonProps} />
+      )}
+      {shapeId === 'cog-med-12' && (
+        <path d={buildCogOuterPath(12, 48, 33, 0.36) + buildCircleHoleSubpath(21)} fillRule="evenodd" {...commonProps} />
+      )}
+      {shapeId === 'cog-pin-12' && (
+        <path d={buildCogOuterPath(14, 47, 38, 0.45) + buildCircleHoleSubpath(9)} fillRule="evenodd" {...commonProps} />
+      )}
+      {shapeId === 'cog-hub-12' && (
+        <path d={buildCogOuterPath(12, 47, 34, 0.42) + buildCircleHoleSubpath(14)} fillRule="evenodd" {...commonProps} />
+      )}
+
+      {/* ==================== 13. SQUARE STARS ==================== */}
+      {shapeId === 'sqstar-8-thin' && (
+        <g fill={effectiveFill}>
+          {[0, 45, 90, 135].map((deg) => (
+            <rect
+              key={deg}
+              x="44"
+              y="4"
+              width="12"
+              height="92"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+      {shapeId === 'sqstar-8-chunky' && (
+        <g fill={effectiveFill}>
+          {[0, 45, 90, 135].map((deg) => (
+            <rect
+              key={deg}
+              x="38"
+              y="6"
+              width="24"
+              height="88"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+      {shapeId === 'sqstar-5-block' && (
+        <g fill={effectiveFill}>
+          {[0, 72, 144, 216, 288].map((deg) => (
+            <rect
+              key={deg}
+              x="37"
+              y="50"
+              width="26"
+              height="44"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+          <circle cx="50" cy="50" r="22" />
+        </g>
+      )}
+      {shapeId === 'sqstar-5-asterisk' && (
+        <g fill={effectiveFill}>
+          {[0, 72, 144, 216, 288].map((deg) => (
+            <rect
+              key={deg}
+              x="42"
+              y="50"
+              width="16"
+              height="44"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+          <circle cx="50" cy="50" r="14" />
+        </g>
+      )}
+      {shapeId === 'sqstar-6-asterisk' && (
+        <g fill={effectiveFill}>
+          {[0, 60, 120].map((deg) => (
+            <rect
+              key={deg}
+              x="42"
+              y="5"
+              width="16"
+              height="90"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+
+      {/* ==================== 14. ORGANIC SHAPES ==================== */}
+      {shapeId === 'org-flower-8' && (
+        <g fill={effectiveFill}>
+          {[0, 45, 90, 135].map((deg) => (
+            <ellipse
+              key={deg}
+              cx="50"
+              cy="50"
+              rx="8"
+              ry="45"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+      {shapeId === 'org-flower-6' && (
+        <g fill={effectiveFill}>
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <ellipse
+              key={deg}
+              cx="50"
+              cy="28"
+              rx="12"
+              ry="23"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+      {shapeId === 'org-daisy-8' && (
+        <g fill={effectiveFill}>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+            <ellipse
+              key={deg}
+              cx="50"
+              cy="26"
+              rx="11"
+              ry="22"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+          <circle cx="50" cy="50" r="16" />
+        </g>
+      )}
+      {shapeId === 'org-flower-ring' && (
+        <g>
+          <g fill={effectiveFill}>
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
+              <ellipse
+                key={deg}
+                cx="50"
+                cy="24"
+                rx="13"
+                ry="21"
+                transform={`rotate(${deg} 50 50)`}
+              />
+            ))}
+            <circle cx="50" cy="50" r="22" />
+          </g>
+          <circle cx="50" cy="50" r="9" fill="#FFFFFF" />
+        </g>
+      )}
+      {shapeId === 'org-clover-4' && (
+        <g fill={effectiveFill}>
+          <path d="M50,50 C34,26 10,36 22,52 C10,68 34,76 50,50 Z" transform="rotate(90 50 50)" />
+          <path d="M50,50 C34,26 10,36 22,52 C10,68 34,76 50,50 Z" transform="rotate(180 50 50)" />
+          <path d="M50,50 C34,26 10,36 22,52 C10,68 34,76 50,50 Z" transform="rotate(270 50 50)" />
+          <path d="M50,50 C34,26 10,36 22,52 C10,68 34,76 50,50 Z" />
+          <circle cx="50" cy="50" r="16" />
+        </g>
+      )}
+      {shapeId === 'org-petal-4' && (
+        <g fill={effectiveFill}>
+          {[45, 135, 225, 315].map((deg) => (
+            <path
+              key={deg}
+              d="M50,50 C34,34 34,14 50,4 C66,14 66,34 50,50 Z"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+        </g>
+      )}
+      {shapeId === 'org-leaf' && (
+        <path d="M8,8 H50 A44,44 0 0 1 94,52 V92 H50 A44,44 0 0 1 8,48 Z" {...commonProps} />
+      )}
+      {shapeId === 'org-wave-multi' && (
+        <path
+          d="M4,50 Q15,34 27,50 T50,50 T73,50 T96,50"
+          fill="none"
+          stroke={lineCol}
+          strokeWidth="16"
+          strokeLinecap="butt"
+        />
+      )}
+      {shapeId === 'org-wave-s' && (
+        <path
+          d="M4,52 Q27,68 50,50 T96,48"
+          fill="none"
+          stroke={lineCol}
+          strokeWidth="16"
+          strokeLinecap="butt"
+        />
+      )}
+
+      {/* ==================== 15. ABSTRACT SHAPES ==================== */}
+      {shapeId === 'abs-wavy-4' && (
+        <path
+          d="M16,12 C28,4 42,16 50,16 C58,16 72,4 84,12 C96,20 84,38 84,50 C84,62 96,80 84,88 C72,96 58,84 50,84 C42,84 28,96 16,88 C4,80 16,62 16,50 C16,38 4,20 16,12 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'abs-hourglass' && (
+        <path
+          d="M8,16 H92 C92,38 72,44 72,46 C72,48 92,54 92,70 C92,84 78,90 50,90 C22,90 8,84 8,70 C8,54 28,48 28,46 C28,44 8,38 8,16 Z"
+          {...commonProps}
+        />
+      )}
+      {shapeId === 'abs-semis-3' && (
+        <g fill={effectiveFill}>
+          <path d="M36,10 A36,40 0 0 0 36,90 Z" />
+          <path d="M68,10 A36,40 0 0 0 68,90 Z" />
+          <path d="M96,10 A36,40 0 0 0 96,90 Z" />
+        </g>
+      )}
+      {shapeId === 'abs-pills-2' && (
+        <g fill={effectiveFill}>
+          <path d="M6,10 H72 A20,20 0 0 1 72,50 H6 Z" />
+          <path d="M94,52 H28 A20,20 0 0 0 28,92 H94 Z" />
+        </g>
+      )}
+      {shapeId === 'abs-chamfer-diag' && (
+        <polygon points="48,6 94,6 94,52 52,94 6,94 6,48" {...commonProps} />
+      )}
+      {shapeId === 'abs-pinwheel' && (
+        <g fill={effectiveFill}>
+          {[0, 90, 180, 270].map((deg) => (
+            <path
+              key={deg}
+              d="M50,50 L28,12 C48,8 68,26 56,50 Z"
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+          <circle cx="50" cy="50" r="18" />
+        </g>
+      )}
+      {shapeId === 'abs-twin-spark' && (
+        <g fill={effectiveFill}>
+          <path d="M28,6 C32,34 42,46 50,50 C42,54 32,66 28,94 C24,66 14,54 4,50 C14,46 24,34 28,6 Z" />
+          <path d="M72,6 C76,34 86,46 96,50 C86,54 76,66 72,94 C68,66 58,54 50,50 C58,46 68,34 72,6 Z" />
+        </g>
+      )}
+      {shapeId === 'abs-clover-hole' && (
+        <path
+          d="M50,6 A22,22 0 0 1 72,28 A22,22 0 0 1 94,50 A22,22 0 0 1 72,72 A22,22 0 0 1 50,94 A22,22 0 0 1 28,72 A22,22 0 0 1 6,50 A22,22 0 0 1 28,28 A22,22 0 0 1 50,6 Z M38,38 V62 H62 V38 Z"
+          fillRule="evenodd"
           {...commonProps}
         />
       )}
       {shapeId === 'shield' && (
-        <path
-          d="M50,4 L90,18 V48 C90,72 72,88 50,96 C28,88 10,72 10,48 V18 Z"
-          {...commonProps}
-        />
-      )}
-      {shapeId === 'ribbon' && (
-        <polygon points="4,16 96,16 86,50 96,84 4,84 14,50" {...commonProps} />
-      )}
-      {shapeId === 'bookmark' && (
-        <polygon points="16,4 84,4 84,96 50,74 16,96" {...commonProps} />
-      )}
-      {shapeId === 'parallelogram' && (
-        <polygon points="18,10 96,10 82,90 4,90" {...commonProps} />
-      )}
-      {shapeId === 'plus-cross' && (
-        <polygon
-          points="36,6 64,6 64,36 94,36 94,64 64,64 64,94 36,94 36,64 6,64 6,36 36,36"
-          {...commonProps}
-        />
-      )}
-      {(shapeId === 'line' || shapeId === 'line-dashed' || shapeId === 'line-dotted') && (
-        <line
-          x1="2"
-          y1="50"
-          x2="98"
-          y2="50"
-          stroke={fill.startsWith('linear-gradient') ? '#111827' : fill}
-          strokeWidth={Math.max(4, strokeWidth || 8)}
-          strokeDasharray={
-            shapeId === 'line-dashed'
-              ? '10 6'
-              : shapeId === 'line-dotted'
-              ? '2 8'
-              : dashArray
-          }
-          strokeLinecap="round"
-        />
+        <path d="M50,4 L90,18 V48 C90,72 72,88 50,96 C28,88 10,72 10,48 V18 Z" {...commonProps} />
       )}
     </svg>
   );

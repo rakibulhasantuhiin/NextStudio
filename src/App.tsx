@@ -17,7 +17,9 @@ import {
 import { AiPhotoEditorWorkspace } from './components/AiPhotoEditor/AiPhotoEditorWorkspace';
 import { BgRemoverWorkspace } from './components/BgRemoverStudio/BgRemoverWorkspace';
 import { CustomCanvasStage } from './components/CustomStudio/CustomCanvasStage';
+import { CustomDownloadModal } from './components/CustomStudio/CustomDownloadModal';
 import { CustomElementRenderer } from './components/CustomStudio/CustomElementRenderer';
+import { CustomMagicEraserModal } from './components/CustomStudio/CustomMagicEraserModal';
 import { CustomStudioSidebar } from './components/CustomStudio/CustomStudioSidebar';
 import { CustomToolbar } from './components/CustomStudio/CustomToolbar';
 import { CvControls } from './components/CvStudio/CvControls';
@@ -50,10 +52,15 @@ import {
   CustomAnimationType,
   CustomCanvasElement,
   CustomColorTarget,
+  CustomDownloadSettings,
   CustomFontAsset,
+  CustomImageAdjustments,
+  CustomImageEditSubView,
+  CustomImageFilterId,
   CustomPage,
   CustomSidebarTab,
   CustomStudioState,
+  CustomStyleMatchId,
   CustomTextEffectType,
   CustomUploadedAsset,
   CuttingGuideStyle,
@@ -121,13 +128,35 @@ import {
   registerOfflineFontFace,
   uid,
 } from './utils/customStudioData';
-import { exportCustomStudioToImage, exportCustomStudioToPdf } from './utils/customStudioExport';
+import { CustomFontComboItem } from './utils/customFontCombinations';
+import {
+  exportCustomStudioToImage,
+  exportCustomStudioToPdf,
+  exportCustomStudioWithSettings,
+  loadSavedCustomDownloadSettings,
+  persistCustomDownloadSettings,
+} from './utils/customStudioExport';
+import {
+  DEFAULT_IMAGE_ADJUSTMENTS,
+  buildInpaintedBackgroundPlate,
+  computeAutoAdjustments,
+  renderEditedCustomImage,
+  upscaleImageDataUrl,
+} from './utils/customImageEditor';
 import {
   compositeCutoutWithBackdrop,
   enhanceStudioPortrait4k,
   generateFreeAiCouplePassport,
   generateFreeAiSinglePassport,
 } from './utils/freeAiPassportStudio';
+import {
+  BgRemoverBackdropType,
+  BgRemoverGradientId,
+  BgRemoverSceneId,
+  BgRemoverShadowMode,
+  compositeCutoutScene,
+  removeBackgroundUniversal,
+} from './utils/universalBgRemover';
 import {
   DEFAULT_PHOTO_PRINT_SETTINGS,
   calculatePhotoPrintGrid,
@@ -420,7 +449,27 @@ export default function App() {
   const [copiedCustomStyle, setCopiedCustomStyle] = useState<Partial<CustomCanvasElement> | null>(
     null
   );
+  const [customImageEditView, setCustomImageEditView] = useState<CustomImageEditSubView>(null);
+  const [customActiveColorEditHex, setCustomActiveColorEditHex] = useState<string | null>(null);
+  const [customImageProcessing, setCustomImageProcessing] = useState<boolean>(false);
+  const [customImageProcessingLabel, setCustomImageProcessingLabel] = useState<string>('');
+  const [customMagicEraserOpen, setCustomMagicEraserOpen] = useState<boolean>(false);
+  const [customDownloadModalOpen, setCustomDownloadModalOpen] = useState<boolean>(false);
+  const [customDownloadSettings, setCustomDownloadSettings] = useState<CustomDownloadSettings>(() =>
+    loadSavedCustomDownloadSettings()
+  );
+  const [customExportProgress, setCustomExportProgress] = useState<string>('');
+  const [customPrintPageIndexes, setCustomPrintPageIndexes] = useState<number[] | null>(null);
   const customFontUploadQuickRef = useRef<HTMLInputElement>(null);
+  const customReplaceImageInputRef = useRef<HTMLInputElement>(null);
+  const customImageRenderTimerRef = useRef<number | null>(null);
+  const customImageRenderSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onAfterPrint = () => setCustomPrintPageIndexes(null);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
+  }, []);
 
   useEffect(() => {
     if (mode !== 'tools' && toolsInitialTool !== 'dashboard') {
@@ -4227,6 +4276,75 @@ export default function App() {
     [customActivePage, customSelectedElementId]
   );
 
+  useEffect(() => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') {
+      setCustomImageEditView(null);
+      setCustomActiveColorEditHex(null);
+      setCustomMagicEraserOpen(false);
+    }
+  }, [customSelectedElement]);
+
+  useEffect(() => {
+    if (
+      !customSelectedElement ||
+      customSelectedElement.type !== 'image' ||
+      !customSelectedElement.src
+    ) {
+      return;
+    }
+    const targetPageId = customActivePage.id;
+    const targetElId = customSelectedElement.id;
+    const baseSrc = customSelectedElement.baseSrc || customSelectedElement.src;
+    const originalSrc = customSelectedElement.originalSrc || baseSrc;
+    const needsBaseInit = !customSelectedElement.baseSrc || !customSelectedElement.originalSrc;
+    const needsColors =
+      !customSelectedElement.extractedColors || customSelectedElement.extractedColors.length === 0;
+
+    if (!needsBaseInit && !needsColors) return;
+
+    let cancelled = false;
+    (async () => {
+      const colors = needsColors
+        ? await extractColorsFromImageSrc(baseSrc).catch(() => [])
+        : customSelectedElement.extractedColors || [];
+      if (cancelled) return;
+      setCustomStudioState((prev) => ({
+        ...prev,
+        pages: prev.pages.map((p) =>
+          p.id === targetPageId
+            ? {
+                ...p,
+                elements: p.elements.map((el) =>
+                  el.id === targetElId
+                    ? {
+                        ...el,
+                        baseSrc: el.baseSrc || baseSrc,
+                        originalSrc: el.originalSrc || originalSrc,
+                        extractedColors:
+                          el.extractedColors && el.extractedColors.length > 0
+                            ? el.extractedColors
+                            : colors,
+                      }
+                    : el
+                ),
+              }
+            : p
+        ),
+      }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    customActivePage.id,
+    customSelectedElement?.id,
+    customSelectedElement?.type,
+    customSelectedElement?.src,
+    customSelectedElement?.baseSrc,
+    customSelectedElement?.originalSrc,
+    customSelectedElement?.extractedColors,
+  ]);
+
   const insertElementOnCustomPage = (
     el: CustomCanvasElement,
     targetPageId?: string,
@@ -4356,6 +4474,102 @@ export default function App() {
   const handleCustomAddTextRef = useRef(handleCustomAddText);
   handleCustomAddTextRef.current = handleCustomAddText;
 
+  const handleCustomAddFontCombination = (combo: CustomFontComboItem) => {
+    const newElements: CustomCanvasElement[] = combo.parts.map((part) => {
+      const lh = part.lineHeight ?? 1.12;
+      const boxW =
+        part.boxWidth ??
+        Math.min(
+          customStudioState.canvasWidthPx - 48,
+          Math.max(220, Math.round(part.fontSize * 9.5))
+        );
+      const boxH = measureTextBoxHeight({
+        text: part.text,
+        fontFamily: part.fontFamily,
+        fontSize: part.fontSize,
+        fontWeight: part.fontWeight || 'normal',
+        fontStyle: part.fontStyle || 'normal',
+        letterSpacing: part.letterSpacing ?? 0,
+        lineHeight: lh,
+        width: boxW,
+      });
+      return {
+        id: uid('cel'),
+        type: 'text',
+        text: part.text,
+        x: Math.round((customStudioState.canvasWidthPx - boxW) / 2),
+        y: Math.round((customStudioState.canvasHeightPx - boxH) / 2 + (part.offsetY ?? 0)),
+        width: boxW,
+        height: boxH,
+        rotation: part.tiltDeg || 0,
+        opacity: 1,
+        fontFamily: part.fontFamily,
+        fontSize: part.fontSize,
+        fontWeight: part.fontWeight || 'bold',
+        fontStyle: part.fontStyle || 'normal',
+        textDecoration: 'none',
+        textAlign: 'center',
+        textTransform: part.textTransform || 'none',
+        letterSpacing: part.letterSpacing ?? 0,
+        lineHeight: lh,
+        color: part.color,
+        textEffect: part.textEffect || 'none',
+        effectColor: part.effectColor || '#E58D00',
+      };
+    });
+
+    if (newElements.length === 0) return;
+    setCustomStudioState((prev) => ({
+      ...prev,
+      pages: prev.pages.map((p) =>
+        p.id === prev.activePageId
+          ? { ...p, elements: [...p.elements, ...newElements] }
+          : p
+      ),
+    }));
+    setCustomSelectedElementId(newElements[0].id);
+    setCustomColorTarget(null);
+  };
+
+  const handleUpdateCustomDownloadSettings = (next: CustomDownloadSettings) => {
+    setCustomDownloadSettings(next);
+    persistCustomDownloadSettings(next);
+  };
+
+  const handleExecuteCustomDownload = async () => {
+    const exportNode = document.getElementById('custom-clean-export-node');
+    if (!exportNode) return;
+    const visiblePages = customStudioState.pages.filter((p) => !p.hidden);
+    const activeIdx = Math.max(
+      0,
+      visiblePages.findIndex((p) => p.id === customStudioState.activePageId)
+    );
+    setIsExporting(true);
+    setCustomExportProgress(lang === 'bn' ? 'প্রস্তুত হচ্ছে...' : 'Preparing...');
+    await yieldToPaintFrame();
+    try {
+      await exportCustomStudioWithSettings(
+        exportNode,
+        customStudioState,
+        customDownloadSettings,
+        activeIdx,
+        (lbl) => setCustomExportProgress(lbl)
+      );
+      setCustomDownloadModalOpen(false);
+    } finally {
+      setIsExporting(false);
+      setCustomExportProgress('');
+    }
+  };
+
+  const handlePrintCustomPages = (pageIndexes: number[]) => {
+    setCustomPrintPageIndexes(pageIndexes.length > 0 ? pageIndexes : null);
+    setCustomDownloadModalOpen(false);
+    window.setTimeout(() => {
+      handleDirectPrint();
+    }, 80);
+  };
+
   const handleCustomApplyTemplate = (templateId: string) => {
     const tpl = CUSTOM_STARTER_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
@@ -4415,6 +4629,9 @@ export default function App() {
       id: uid('cel'),
       type: asset.kind === 'video' ? 'video' : 'image',
       src: asset.src,
+      baseSrc: asset.kind === 'image' ? asset.src : undefined,
+      originalSrc: asset.kind === 'image' ? asset.src : undefined,
+      extractedColors: asset.extractedColors,
       mediaAssetId: asset.id,
       x,
       y,
@@ -4617,6 +4834,649 @@ export default function App() {
       }
     }
     setIsEyedropperActive((v) => !v);
+  };
+
+  const applyCustomImagePipeline = (
+    el: CustomCanvasElement,
+    pageId: string,
+    nextAdj: CustomImageAdjustments,
+    nextFilter: CustomImageFilterId,
+    nextFilterIntensity: number,
+    nextStyleMatch: CustomStyleMatchId
+  ) => {
+    const baseSrc = el.baseSrc || el.src;
+    if (!baseSrc) return;
+
+    // Immediately save adjustment/filter/style metadata for instant UI feedback
+    handleCustomUpdateElement(pageId, el.id, {
+      baseSrc,
+      originalSrc: el.originalSrc || baseSrc,
+      imageAdjustments: nextAdj,
+      imageFilter: nextFilter,
+      imageFilterIntensity: nextFilterIntensity,
+      styleMatch: nextStyleMatch,
+    });
+
+    if (customImageRenderTimerRef.current) {
+      window.clearTimeout(customImageRenderTimerRef.current);
+      customImageRenderTimerRef.current = null;
+    }
+
+    const seq = ++customImageRenderSeqRef.current;
+
+    const runRender = async (cutoutOverride?: string) => {
+      try {
+        const previewUrl = await renderEditedCustomImage(baseSrc, {
+          adjustments: nextAdj,
+          filterId: nextFilter,
+          filterIntensity: nextFilterIntensity,
+          styleMatch: nextStyleMatch,
+          cutoutSrc: cutoutOverride ?? el.cutoutSrc,
+          maxDim: 820,
+        });
+        if (customImageRenderSeqRef.current !== seq) return;
+        handleCustomUpdateElement(pageId, el.id, {
+          src: previewUrl,
+          ...(cutoutOverride ? { cutoutSrc: cutoutOverride } : {}),
+        });
+
+        // Upgrade asynchronously to crisp 1800px HD result
+        customImageRenderTimerRef.current = window.setTimeout(async () => {
+          try {
+            const hdUrl = await renderEditedCustomImage(baseSrc, {
+              adjustments: nextAdj,
+              filterId: nextFilter,
+              filterIntensity: nextFilterIntensity,
+              styleMatch: nextStyleMatch,
+              cutoutSrc: cutoutOverride ?? el.cutoutSrc,
+              maxDim: 1800,
+            });
+            if (customImageRenderSeqRef.current !== seq) return;
+            handleCustomUpdateElement(pageId, el.id, { src: hdUrl });
+          } catch {
+            // Keep fast preview URL if HD render fails
+          }
+        }, 160);
+      } catch {
+        // Ignore transient decode failure
+      }
+    };
+
+    if ((nextAdj.selectTarget === 'foreground' || nextAdj.selectTarget === 'background') && !el.cutoutSrc) {
+      setCustomImageProcessing(true);
+      setCustomImageProcessingLabel(
+        lang === 'bn' ? 'সাবজেক্ট আলাদা করা হচ্ছে...' : 'Detecting subject mask...'
+      );
+      removeBackgroundUniversal(baseSrc, { subjectMode: 'auto' })
+        .then((res) => runRender(res.cutoutDataUrl))
+        .catch(() => runRender())
+        .finally(() => {
+          setCustomImageProcessing(false);
+          setCustomImageProcessingLabel('');
+        });
+    } else {
+      window.setTimeout(() => void runRender(), 35);
+    }
+  };
+
+  const handleCustomImageUpdateAdjustments = (nextAdj: CustomImageAdjustments) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    applyCustomImagePipeline(
+      customSelectedElement,
+      customActivePage.id,
+      nextAdj,
+      customSelectedElement.imageFilter || 'none',
+      customSelectedElement.imageFilterIntensity ?? 100,
+      customSelectedElement.styleMatch || 'none'
+    );
+  };
+
+  const handleCustomImageUpdateFilter = (filterId: CustomImageFilterId, intensity?: number) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const nextInt = intensity ?? customSelectedElement.imageFilterIntensity ?? 100;
+    applyCustomImagePipeline(
+      customSelectedElement,
+      customActivePage.id,
+      customSelectedElement.imageAdjustments || DEFAULT_IMAGE_ADJUSTMENTS,
+      filterId,
+      nextInt,
+      customSelectedElement.styleMatch || 'none'
+    );
+  };
+
+  const handleCustomImageUpdateStyleMatch = (styleId: CustomStyleMatchId) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    applyCustomImagePipeline(
+      customSelectedElement,
+      customActivePage.id,
+      customSelectedElement.imageAdjustments || DEFAULT_IMAGE_ADJUSTMENTS,
+      customSelectedElement.imageFilter || 'none',
+      customSelectedElement.imageFilterIntensity ?? 100,
+      styleId
+    );
+  };
+
+  const handleCustomImageAutoAdjust = async () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const baseSrc = customSelectedElement.baseSrc || customSelectedElement.src;
+    if (!baseSrc) return;
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'অটো ব্যালেন্স করা হচ্ছে...' : 'Auto-adjusting tone & balance...'
+    );
+    try {
+      const nextAdj = await computeAutoAdjustments(baseSrc, customSelectedElement.imageAdjustments);
+      applyCustomImagePipeline(
+        customSelectedElement,
+        customActivePage.id,
+        nextAdj,
+        customSelectedElement.imageFilter || 'none',
+        customSelectedElement.imageFilterIntensity ?? 100,
+        customSelectedElement.styleMatch || 'none'
+      );
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageResetAdjustments = () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const resetAdj: CustomImageAdjustments = {
+      ...DEFAULT_IMAGE_ADJUSTMENTS,
+      selectTarget: customSelectedElement.imageAdjustments?.selectTarget || 'all',
+    };
+    applyCustomImagePipeline(
+      customSelectedElement,
+      customActivePage.id,
+      resetAdj,
+      customSelectedElement.imageFilter || 'none',
+      customSelectedElement.imageFilterIntensity ?? 100,
+      customSelectedElement.styleMatch || 'none'
+    );
+    setCustomActiveColorEditHex(null);
+  };
+
+  const handleCustomImageRevertToOriginal = async () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const orig = customSelectedElement.originalSrc || customSelectedElement.baseSrc || customSelectedElement.src;
+    if (!orig) return;
+    if (customImageRenderTimerRef.current) {
+      window.clearTimeout(customImageRenderTimerRef.current);
+      customImageRenderTimerRef.current = null;
+    }
+    customImageRenderSeqRef.current++;
+    const colors = await extractColorsFromImageSrc(orig).catch(
+      () => customSelectedElement.extractedColors || []
+    );
+    handleCustomUpdateElement(customActivePage.id, customSelectedElement.id, {
+      src: orig,
+      baseSrc: orig,
+      originalSrc: orig,
+      cutoutSrc: undefined,
+      extractedColors: colors,
+      imageAdjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+      imageFilter: 'none',
+      imageFilterIntensity: 100,
+      styleMatch: 'none',
+    });
+    setCustomActiveColorEditHex(null);
+  };
+
+  const handleCustomImageBgRemover = async () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const baseSrc = elSnapshot.baseSrc || elSnapshot.src;
+    if (!baseSrc) return;
+
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...' : 'Removing background HD...'
+    );
+    try {
+      const res = await removeBackgroundUniversal(baseSrc, {
+        subjectMode: 'auto',
+        onProgress: (upd) => {
+          setCustomImageProcessingLabel(lang === 'bn' ? upd.labelBn : upd.labelEn);
+        },
+      });
+      const colors = await extractColorsFromImageSrc(res.cutoutDataUrl).catch(
+        () => elSnapshot.extractedColors || []
+      );
+      const rendered = await renderEditedCustomImage(res.cutoutDataUrl, {
+        adjustments: elSnapshot.imageAdjustments,
+        filterId: elSnapshot.imageFilter,
+        filterIntensity: elSnapshot.imageFilterIntensity,
+        styleMatch: elSnapshot.styleMatch,
+        cutoutSrc: res.cutoutDataUrl,
+        maxDim: 1800,
+      });
+      handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+        src: rendered,
+        baseSrc: res.cutoutDataUrl,
+        originalSrc: elSnapshot.originalSrc || baseSrc,
+        cutoutSrc: res.cutoutDataUrl,
+        extractedColors: colors,
+      });
+    } catch {
+      // Non-fatal; keep existing image
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageUpscale = async () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const baseSrc = elSnapshot.baseSrc || elSnapshot.src;
+    if (!baseSrc) return;
+
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'HD কোয়ালিটি আপস্কেল হচ্ছে...' : 'Upscaling to 2x crisp HD...'
+    );
+    try {
+      const up = await upscaleImageDataUrl(baseSrc, 2);
+      const rendered = await renderEditedCustomImage(up.dataUrl, {
+        adjustments: elSnapshot.imageAdjustments,
+        filterId: elSnapshot.imageFilter,
+        filterIntensity: elSnapshot.imageFilterIntensity,
+        styleMatch: elSnapshot.styleMatch,
+        cutoutSrc: elSnapshot.cutoutSrc,
+        maxDim: 2200,
+      });
+      handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+        src: rendered,
+        baseSrc: up.dataUrl,
+        originalSrc: elSnapshot.originalSrc || baseSrc,
+      });
+    } catch {
+      // Keep current image if error
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageMagicLayers = async () => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const baseSrc = elSnapshot.baseSrc || elSnapshot.src;
+    if (!baseSrc) return;
+
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'ম্যাজিক লেয়ার আলাদা করা হচ্ছে...' : 'Splitting Foreground & Background layers...'
+    );
+    try {
+      const cutout =
+        elSnapshot.cutoutSrc ||
+        (await removeBackgroundUniversal(baseSrc, { subjectMode: 'auto' })).cutoutDataUrl;
+      const bgPlate = await buildInpaintedBackgroundPlate(baseSrc, cutout);
+      const [bgColors, fgColors] = await Promise.all([
+        extractColorsFromImageSrc(bgPlate).catch(() => []),
+        extractColorsFromImageSrc(cutout).catch(() => []),
+      ]);
+
+      const bgEl: CustomCanvasElement = {
+        ...elSnapshot,
+        src: bgPlate,
+        baseSrc: bgPlate,
+        originalSrc: bgPlate,
+        cutoutSrc: undefined,
+        extractedColors: bgColors,
+        imageAdjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+        imageFilter: 'none',
+        styleMatch: 'none',
+      };
+      const fgEl: CustomCanvasElement = {
+        ...elSnapshot,
+        id: uid('cel'),
+        x: elSnapshot.x + 12,
+        y: elSnapshot.y + 12,
+        src: cutout,
+        baseSrc: cutout,
+        originalSrc: cutout,
+        cutoutSrc: cutout,
+        extractedColors: fgColors,
+        imageAdjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+        imageFilter: 'none',
+        styleMatch: 'none',
+      };
+
+      setCustomStudioState((prev) => ({
+        ...prev,
+        pages: prev.pages.map((p) => {
+          if (p.id !== targetPageId) return p;
+          const nextElements: CustomCanvasElement[] = [];
+          for (const item of p.elements) {
+            if (item.id === elSnapshot.id) {
+              nextElements.push(bgEl, fgEl);
+            } else {
+              nextElements.push(item);
+            }
+          }
+          return { ...p, elements: nextElements };
+        }),
+      }));
+      setCustomSelectedElementId(fgEl.id);
+    } catch {
+      // Non-fatal
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageApplyGeneratedBg = async (opts: {
+    bgType: BgRemoverBackdropType;
+    solidColor: string;
+    gradientId: BgRemoverGradientId;
+    sceneId: BgRemoverSceneId;
+    shadowMode: BgRemoverShadowMode;
+    stickerOutlinePx: number;
+  }) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const baseSrc = elSnapshot.baseSrc || elSnapshot.src;
+    if (!baseSrc) return;
+
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'নতুন স্টুডিও ব্যাকগ্রাউন্ড তৈরি হচ্ছে...' : 'Generating studio backdrop...'
+    );
+    try {
+      const cutout =
+        elSnapshot.cutoutSrc ||
+        (
+          await removeBackgroundUniversal(elSnapshot.originalSrc || baseSrc, {
+            subjectMode: 'auto',
+          })
+        ).cutoutDataUrl;
+      const composited = await compositeCutoutScene(
+        cutout,
+        {
+          bgType: opts.bgType,
+          solidColor: opts.solidColor,
+          gradientId: opts.gradientId,
+          sceneId: opts.sceneId,
+          bgBlur: 0,
+          shadowMode: opts.shadowMode,
+          shadowOpacity: 62,
+          stickerOutlinePx: opts.stickerOutlinePx,
+          stickerOutlineColor: '#FFFFFF',
+          edgeFeatherPx: 1,
+          scale: 1,
+          offsetX: 0,
+          offsetY: 0,
+          aspectRatio: 'original',
+        },
+        'image/png',
+        0.96
+      );
+      const colors = await extractColorsFromImageSrc(composited).catch(
+        () => elSnapshot.extractedColors || []
+      );
+      const rendered = await renderEditedCustomImage(composited, {
+        adjustments: elSnapshot.imageAdjustments,
+        filterId: elSnapshot.imageFilter,
+        filterIntensity: elSnapshot.imageFilterIntensity,
+        styleMatch: elSnapshot.styleMatch,
+        cutoutSrc: cutout,
+        maxDim: 1800,
+      });
+      handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+        src: rendered,
+        baseSrc: composited,
+        originalSrc: elSnapshot.originalSrc || baseSrc,
+        cutoutSrc: cutout,
+        extractedColors: colors,
+      });
+    } catch {
+      // Keep previous image if anything fails
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageMagicEdit = async (modeOrPrompt: string) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const baseSrc = elSnapshot.baseSrc || elSnapshot.src;
+    if (!baseSrc) return;
+
+    const key = modeOrPrompt.trim().toLowerCase();
+    setCustomImageProcessing(true);
+    setCustomImageProcessingLabel(
+      lang === 'bn' ? 'ম্যাজিক এডিট প্রয়োগ হচ্ছে...' : 'Applying Magic Edit...'
+    );
+    try {
+      const wantWhiteBg =
+        key === 'white-bg' ||
+        key.includes('white background') ||
+        key.includes('সাদা ব্যাকগ্রাউন্ড') ||
+        key.includes('সাদা');
+      const wantBlueBg =
+        key === 'blue-bg' ||
+        key.includes('blue background') ||
+        key.includes('নীল ব্যাকগ্রাউন্ড') ||
+        key.includes('নীল');
+      const wantRemoveBg =
+        key.includes('remove bg') ||
+        key.includes('remove background') ||
+        key.includes('ব্যাকগ্রাউন্ড রিমুভ') ||
+        key.includes('transparent');
+
+      if (wantWhiteBg || wantBlueBg || wantRemoveBg) {
+        const cutout =
+          elSnapshot.cutoutSrc ||
+          (
+            await removeBackgroundUniversal(elSnapshot.originalSrc || baseSrc, {
+              subjectMode: 'auto',
+            })
+          ).cutoutDataUrl;
+        const composited = wantRemoveBg
+          ? cutout
+          : await compositeCutoutScene(
+              cutout,
+              {
+                bgType: 'solid',
+                solidColor: wantWhiteBg ? '#FFFFFF' : '#1877F2',
+                gradientId: 'warm-amber',
+                sceneId: 'cyclorama',
+                bgBlur: 0,
+                shadowMode: wantRemoveBg ? 'none' : 'contact',
+                shadowOpacity: 28,
+                stickerOutlinePx: 0,
+                stickerOutlineColor: '#FFFFFF',
+                edgeFeatherPx: 1,
+                scale: 1,
+                offsetX: 0,
+                offsetY: 0,
+                aspectRatio: 'original',
+              },
+              'image/png',
+              0.96
+            );
+        const colors = await extractColorsFromImageSrc(composited).catch(
+          () => elSnapshot.extractedColors || []
+        );
+        handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+          src: composited,
+          baseSrc: composited,
+          originalSrc: elSnapshot.originalSrc || baseSrc,
+          cutoutSrc: cutout,
+          extractedColors: colors,
+        });
+        return;
+      }
+
+      // Compute tailored tonal preset for built-in smart modes or natural prompt keywords
+      let nextAdj: CustomImageAdjustments = {
+        ...(elSnapshot.imageAdjustments || DEFAULT_IMAGE_ADJUSTMENTS),
+      };
+      let nextFilter: CustomImageFilterId = elSnapshot.imageFilter || 'none';
+
+      if (key === 'studio-portrait' || key.includes('portrait') || key.includes('উজ্জ্বল') || key.includes('bright')) {
+        const auto = await computeAutoAdjustments(baseSrc, nextAdj);
+        nextAdj = {
+          ...auto,
+          brightness: Math.min(45, (auto.brightness ?? 0) + 10),
+          shadows: Math.min(50, (auto.shadows ?? 0) + 14),
+          vibrance: 20,
+          sharpness: 22,
+          clarity: 14,
+        };
+        nextFilter = 'natural';
+      } else if (key === 'golden-glow' || key.includes('warm') || key.includes('golden') || key.includes('সোনালি')) {
+        nextAdj = { ...nextAdj, temperature: 32, brightness: 10, vibrance: 24, saturation: 10 };
+        nextFilter = 'warm';
+      } else if (key === 'crisp-bw' || key.includes('black and white') || key.includes('b&w') || key.includes('সাদাকালো') || key.includes('mono')) {
+        nextAdj = { ...nextAdj, contrast: 28, blacks: -12, whites: 12, clarity: 24, sharpness: 18 };
+        nextFilter = 'mono';
+      } else if (key === 'product-crisp' || key.includes('product') || key.includes('sharp') || key.includes('শার্প')) {
+        nextAdj = { ...nextAdj, contrast: 18, vibrance: 22, sharpness: 38, clarity: 28 };
+        nextFilter = 'vivid';
+      } else if (key.includes('vintage') || key.includes('ভিন্টেজ')) {
+        nextFilter = 'vintage';
+      } else if (key.includes('cinema') || key.includes('সিনেমা')) {
+        nextFilter = 'cinema';
+      } else {
+        // Optional AI server route when configured; falls back smoothly to intelligent auto-polish
+        let usedAi = false;
+        try {
+          const resp = await fetch('/api/ai-photo-edit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageDataUrl: baseSrc,
+              photoSize: 'passport',
+              bgColor: 'none',
+              outfitStyle: 'none',
+              instructions: ['beautify', 'studio-light'],
+              customPrompt: modeOrPrompt,
+              qualityMode: 'hd',
+            }),
+          });
+          if (resp.ok) {
+            const json = await resp.json();
+            if (typeof json?.editedDataUrl === 'string' && json.editedDataUrl.startsWith('data:image')) {
+              const colors = await extractColorsFromImageSrc(json.editedDataUrl).catch(() => []);
+              handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+                src: json.editedDataUrl,
+                baseSrc: json.editedDataUrl,
+                originalSrc: elSnapshot.originalSrc || baseSrc,
+                extractedColors: colors,
+                imageAdjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+                imageFilter: 'none',
+                styleMatch: 'none',
+              });
+              usedAi = true;
+            }
+          }
+        } catch {
+          // Offline or API key absent -> graceful local polish below
+        }
+        if (usedAi) return;
+        nextAdj = await computeAutoAdjustments(baseSrc, nextAdj);
+        nextFilter = 'vivid';
+      }
+
+      applyCustomImagePipeline(
+        elSnapshot,
+        targetPageId,
+        nextAdj,
+        nextFilter,
+        100,
+        elSnapshot.styleMatch || 'none'
+      );
+    } finally {
+      setCustomImageProcessing(false);
+      setCustomImageProcessingLabel('');
+    }
+  };
+
+  const handleCustomImageMagicEraserApply = async (healedDataUrl: string) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const colors = await extractColorsFromImageSrc(healedDataUrl).catch(
+      () => elSnapshot.extractedColors || []
+    );
+    const rendered = await renderEditedCustomImage(healedDataUrl, {
+      adjustments: elSnapshot.imageAdjustments,
+      filterId: elSnapshot.imageFilter,
+      filterIntensity: elSnapshot.imageFilterIntensity,
+      styleMatch: elSnapshot.styleMatch,
+      cutoutSrc: elSnapshot.cutoutSrc,
+      maxDim: 1800,
+    });
+    handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+      src: rendered,
+      baseSrc: healedDataUrl,
+      originalSrc: elSnapshot.originalSrc || elSnapshot.baseSrc || elSnapshot.src,
+      extractedColors: colors,
+    });
+    setCustomMagicEraserOpen(false);
+  };
+
+  const handleCustomReplaceImageFile = async (file: File) => {
+    if (!customSelectedElement || customSelectedElement.type !== 'image') return;
+    const targetPageId = customActivePage.id;
+    const elSnapshot = customSelectedElement;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    if (!dataUrl) return;
+    const [dims, extractedColors] = await Promise.all([
+      getImageDimensions(dataUrl).catch(() => ({ width: elSnapshot.width, height: elSnapshot.height })),
+      extractColorsFromImageSrc(dataUrl),
+    ]);
+    const ratio = dims.width && dims.height ? dims.width / dims.height : 1;
+    const nextHeight = Math.max(40, Math.round(elSnapshot.width / Math.max(0.15, ratio)));
+    const asset: CustomUploadedAsset = {
+      id: uid('cmedia'),
+      kind: 'image',
+      name: file.name || 'replaced-photo.png',
+      src: dataUrl,
+      mimeType: file.type,
+      width: dims.width,
+      height: dims.height,
+      extractedColors,
+      createdAt: Date.now(),
+    };
+    setCustomStudioState((prev) => ({
+      ...prev,
+      uploadedAssets: [asset, ...prev.uploadedAssets],
+    }));
+    handleCustomUpdateElement(targetPageId, elSnapshot.id, {
+      src: dataUrl,
+      baseSrc: dataUrl,
+      originalSrc: dataUrl,
+      cutoutSrc: undefined,
+      extractedColors,
+      mediaAssetId: asset.id,
+      height: nextHeight,
+      cropTop: 0,
+      cropRight: 0,
+      cropBottom: 0,
+      cropLeft: 0,
+      imageAdjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+      imageFilter: 'none',
+      imageFilterIntensity: 100,
+      styleMatch: 'none',
+    });
+    setCustomActiveColorEditHex(null);
   };
 
   const handleCustomPasteToPage = async (pageId: string) => {
@@ -4880,6 +5740,7 @@ export default function App() {
           onDownloadPdf={() => void handleDownloadPdf()}
           onDownloadPng={() => handleDownloadImage('png')}
           onDownloadJpg={() => handleDownloadImage('jpeg')}
+          onOpenCustomDownload={() => setCustomDownloadModalOpen(true)}
           onReset={handleReset}
           onExportJson={handleExportBackup}
           onImportJson={handleImportBackup}
@@ -5225,6 +6086,7 @@ export default function App() {
               onAddGraphic={handleCustomAddGraphic}
               onAddFrame={handleCustomAddFrame}
               onAddText={handleCustomAddText}
+              onAddFontCombination={handleCustomAddFontCombination}
               onApplyTemplate={handleCustomApplyTemplate}
               onPlaceAsset={(assetId) => {
                 const found = customStudioState.uploadedAssets.find((a) => a.id === assetId);
@@ -5284,6 +6146,27 @@ export default function App() {
                 setCustomColorTarget({ kind: 'page-bg', pageId: customActivePage.id })
               }
               onResetCustomStudio={handleResetCustomStudioOnly}
+              selectedImageElement={
+                customSelectedElement?.type === 'image' ? customSelectedElement : null
+              }
+              imageEditView={customImageEditView}
+              setImageEditView={setCustomImageEditView}
+              activeColorEditHex={customActiveColorEditHex}
+              setActiveColorEditHex={setCustomActiveColorEditHex}
+              isImageProcessing={customImageProcessing}
+              imageProcessingLabel={customImageProcessingLabel}
+              onUpdateImageAdjustments={handleCustomImageUpdateAdjustments}
+              onUpdateImageFilter={handleCustomImageUpdateFilter}
+              onUpdateImageStyleMatch={handleCustomImageUpdateStyleMatch}
+              onImageAutoAdjust={() => void handleCustomImageAutoAdjust()}
+              onImageResetAdjustments={handleCustomImageResetAdjustments}
+              onImageRevertToOriginal={() => void handleCustomImageRevertToOriginal()}
+              onImageRunBgRemover={() => void handleCustomImageBgRemover()}
+              onImageRunUpscale={() => void handleCustomImageUpscale()}
+              onImageRunMagicLayers={() => void handleCustomImageMagicLayers()}
+              onImageOpenMagicEraser={() => setCustomMagicEraserOpen(true)}
+              onImageApplyGeneratedBg={(opts) => void handleCustomImageApplyGeneratedBg(opts)}
+              onImageRunMagicEdit={(modeOrPrompt) => void handleCustomImageMagicEdit(modeOrPrompt)}
             />
           ) : mode === 'passport' ? (
             <PassportControls
@@ -5571,6 +6454,19 @@ export default function App() {
                 }}
                 className="hidden"
               />
+              <input
+                ref={customReplaceImageInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    void handleCustomReplaceImageFile(file);
+                    e.target.value = '';
+                  }
+                }}
+                className="hidden"
+              />
               <CustomToolbar
                 lang={lang}
                 selectedElement={customSelectedElement}
@@ -5663,6 +6559,24 @@ export default function App() {
                   setCustomTab('elements');
                   setIsCanvaDrawerOpen(true);
                   handleCustomAddShape('square');
+                }}
+                isImageEditOpen={Boolean(customImageEditView)}
+                isImageProcessing={customImageProcessing}
+                onToggleImageEdit={() => {
+                  setCustomColorTarget(null);
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('controls');
+                  setCustomImageEditView((prev) => (prev ? null : 'home'));
+                }}
+                onReplaceImage={() => customReplaceImageInputRef.current?.click()}
+                onRunBgRemover={() => void handleCustomImageBgRemover()}
+                onOpenMagicEraser={() => setCustomMagicEraserOpen(true)}
+                onSelectPhotoColorSwatch={(hex) => {
+                  setCustomColorTarget(null);
+                  setIsCanvaDrawerOpen(true);
+                  setMobileTab('controls');
+                  setCustomImageEditView('adjust');
+                  setCustomActiveColorEditHex(hex);
                 }}
               />
               <CustomCanvasStage
@@ -6490,6 +7404,46 @@ export default function App() {
         lang={lang}
       />
 
+      {/* 7B. Custom Studio Magic Eraser Modal */}
+      {customMagicEraserOpen &&
+        mode === 'custom' &&
+        customSelectedElement?.type === 'image' &&
+        (customSelectedElement.baseSrc || customSelectedElement.src) && (
+          <CustomMagicEraserModal
+            lang={lang}
+            imageSrc={customSelectedElement.baseSrc || customSelectedElement.src!}
+            onClose={() => setCustomMagicEraserOpen(false)}
+            onApply={(healed) => void handleCustomImageMagicEraserApply(healed)}
+          />
+        )}
+
+      {/* 7C. Custom Studio Multi-Format Download & Print Modal */}
+      {mode === 'custom' && (() => {
+        const visiblePages = customStudioState.pages.filter((p) => !p.hidden);
+        const effPages = visiblePages.length > 0 ? visiblePages : customStudioState.pages;
+        const activeIdx = Math.max(
+          0,
+          effPages.findIndex((p) => p.id === customStudioState.activePageId)
+        );
+        return (
+          <CustomDownloadModal
+            isOpen={customDownloadModalOpen}
+            lang={lang}
+            settings={customDownloadSettings}
+            onUpdateSettings={handleUpdateCustomDownloadSettings}
+            canvasWidthPx={customStudioState.canvasWidthPx}
+            canvasHeightPx={customStudioState.canvasHeightPx}
+            totalPages={effPages.length}
+            activePageNumber={activeIdx + 1}
+            isProcessing={isExporting}
+            progressText={customExportProgress}
+            onClose={() => setCustomDownloadModalOpen(false)}
+            onDownload={() => void handleExecuteCustomDownload()}
+            onPrintPages={handlePrintCustomPages}
+          />
+        );
+      })()}
+
       {/* Offscreen Spotless Custom Studio Export Node */}
       {mode === 'custom' && (
         <div
@@ -6623,6 +7577,7 @@ export default function App() {
         cvData={cvData}
         readyDocState={readyDocState}
         customStudioState={customStudioState}
+        customPrintPageIndexes={customPrintPageIndexes}
       />
     </div>
   );

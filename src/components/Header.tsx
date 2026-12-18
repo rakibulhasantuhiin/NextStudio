@@ -50,6 +50,7 @@ interface HeaderProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onOpenCustomDownload?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -74,6 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
   canRedo,
   onUndo,
   onRedo,
+  onOpenCustomDownload,
 }) => {
   const t = translations[lang];
   const [showFileMenu, setShowFileMenu] = useState(false);
@@ -234,7 +236,13 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setMobileMenu((v) => (v === 'download' ? 'none' : 'download'))}
+                onClick={() => {
+                  if (mode === 'custom' && onOpenCustomDownload) {
+                    onOpenCustomDownload();
+                  } else {
+                    setMobileMenu((v) => (v === 'download' ? 'none' : 'download'));
+                  }
+                }}
                 disabled={isProcessing}
                 className="bg-[#FAF7F2] dark:bg-slate-800 border border-[#E7E0D3] dark:border-slate-700 hover:border-amber-500 p-2 rounded-lg text-slate-800 dark:text-slate-100 active:scale-95 disabled:opacity-60 cursor-pointer flex items-center gap-0.5"
                 aria-label={lang === 'bn' ? 'ডাউনলোড' : 'Export'}
@@ -650,7 +658,13 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setShowDownloadMenu((v) => !v)}
+              onClick={() => {
+                if (mode === 'custom' && onOpenCustomDownload) {
+                  onOpenCustomDownload();
+                } else {
+                  setShowDownloadMenu((v) => !v);
+                }
+              }}
               disabled={isProcessing}
               className="bg-[#111827] hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white font-bold text-xs disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 transition"
             >

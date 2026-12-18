@@ -25,8 +25,13 @@ import {
   CustomAnimationType,
   CustomCanvasElement,
   CustomColorTarget,
+  CustomImageAdjustments,
+  CustomImageEditSubView,
+  CustomImageFilterId,
+  CustomShapeCategoryId,
   CustomSidebarTab,
   CustomStudioState,
+  CustomStyleMatchId,
   CustomTextEffectType,
 } from '../../types';
 import {
@@ -35,12 +40,24 @@ import {
   CUSTOM_FRAMES,
   CUSTOM_GRADIENT_COLORS,
   CUSTOM_GRAPHICS,
+  CUSTOM_SHAPE_CATEGORIES,
   CUSTOM_SHAPES,
   CUSTOM_SOLID_COLORS,
   CUSTOM_STARTER_TEMPLATES,
-  CUSTOM_TEXT_PRESETS,
+  buildTextEffectStyle,
 } from '../../utils/customStudioData';
+import {
+  CUSTOM_FONT_COMBINATIONS,
+  CustomFontComboItem,
+} from '../../utils/customFontCombinations';
+import {
+  BgRemoverBackdropType,
+  BgRemoverGradientId,
+  BgRemoverSceneId,
+  BgRemoverShadowMode,
+} from '../../utils/universalBgRemover';
 import { CustomGraphicSvg, CustomShapeSvg, FramePreviewThumb } from './CustomElementRenderer';
+import { CustomImageEditPanel } from './CustomImageEditPanel';
 
 interface CustomStudioSidebarProps {
   lang: 'bn' | 'en';
@@ -67,6 +84,7 @@ interface CustomStudioSidebarProps {
     effectColor?: string;
     color?: string;
   }) => void;
+  onAddFontCombination?: (combo: CustomFontComboItem) => void;
   onApplyTemplate: (templateId: string) => void;
   onPlaceAsset: (assetId: string) => void;
   onUploadMediaFiles: (files: FileList | File[]) => void;
@@ -78,6 +96,33 @@ interface CustomStudioSidebarProps {
   onApplyPageBackground: (bg: string) => void;
   onOpenPageBgPicker: () => void;
   onResetCustomStudio: () => void;
+  // Image Edit / Adjust Panel props
+  selectedImageElement?: CustomCanvasElement | null;
+  imageEditView?: CustomImageEditSubView;
+  setImageEditView?: (v: CustomImageEditSubView) => void;
+  activeColorEditHex?: string | null;
+  setActiveColorEditHex?: (hex: string | null) => void;
+  isImageProcessing?: boolean;
+  imageProcessingLabel?: string;
+  onUpdateImageAdjustments?: (nextAdj: CustomImageAdjustments) => void;
+  onUpdateImageFilter?: (filterId: CustomImageFilterId, intensity?: number) => void;
+  onUpdateImageStyleMatch?: (styleId: CustomStyleMatchId) => void;
+  onImageAutoAdjust?: () => void;
+  onImageResetAdjustments?: () => void;
+  onImageRevertToOriginal?: () => void;
+  onImageRunBgRemover?: () => void;
+  onImageRunUpscale?: () => void;
+  onImageRunMagicLayers?: () => void;
+  onImageOpenMagicEraser?: () => void;
+  onImageApplyGeneratedBg?: (opts: {
+    bgType: BgRemoverBackdropType;
+    solidColor: string;
+    gradientId: BgRemoverGradientId;
+    sceneId: BgRemoverSceneId;
+    shadowMode: BgRemoverShadowMode;
+    stickerOutlinePx: number;
+  }) => void;
+  onImageRunMagicEdit?: (modeOrPrompt: string) => void;
 }
 
 export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
@@ -94,6 +139,7 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   onAddGraphic,
   onAddFrame,
   onAddText,
+  onAddFontCombination,
   onApplyTemplate,
   onPlaceAsset,
   onUploadMediaFiles,
@@ -105,11 +151,31 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
   onApplyPageBackground,
   onOpenPageBgPicker,
   onResetCustomStudio,
+  selectedImageElement,
+  imageEditView = null,
+  setImageEditView,
+  activeColorEditHex = null,
+  setActiveColorEditHex,
+  isImageProcessing = false,
+  imageProcessingLabel = '',
+  onUpdateImageAdjustments,
+  onUpdateImageFilter,
+  onUpdateImageStyleMatch,
+  onImageAutoAdjust,
+  onImageResetAdjustments,
+  onImageRevertToOriginal,
+  onImageRunBgRemover,
+  onImageRunUpscale,
+  onImageRunMagicLayers,
+  onImageOpenMagicEraser,
+  onImageApplyGeneratedBg,
+  onImageRunMagicEdit,
 }) => {
   const [elementSearch, setElementSearch] = useState('');
   const [elementCategory, setElementCategory] = useState<
     'all' | 'shapes' | 'lines' | 'graphics' | 'animations' | 'frames'
   >('all');
+  const [shapeSubCategory, setShapeSubCategory] = useState<CustomShapeCategoryId | null>(null);
   const [templateCategory, setTemplateCategory] = useState<
     'all' | 'poster' | 'card' | 'certificate' | 'social' | 'notice'
   >('all');
@@ -256,6 +322,34 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
     { id: 'uploads', icon: <Upload className="w-4 h-4" />, labelEn: 'Uploads', labelBn: 'আপলোড' },
     { id: 'design', icon: <Maximize2 className="w-4 h-4" />, labelEn: 'Size/BG', labelBn: 'সাইজ/BG' },
   ];
+
+  // Canva-style Edit Image / Adjust Drawer view
+  if (imageEditView && selectedImageElement && selectedImageElement.type === 'image') {
+    return (
+      <CustomImageEditPanel
+        lang={lang}
+        element={selectedImageElement}
+        subView={imageEditView}
+        setSubView={(v) => setImageEditView?.(v)}
+        activeColorHex={activeColorEditHex}
+        setActiveColorHex={(hex) => setActiveColorEditHex?.(hex)}
+        isProcessing={isImageProcessing}
+        processingLabel={imageProcessingLabel}
+        onUpdateAdjustments={(adj) => onUpdateImageAdjustments?.(adj)}
+        onUpdateFilter={(fid, intVal) => onUpdateImageFilter?.(fid, intVal)}
+        onUpdateStyleMatch={(st) => onUpdateImageStyleMatch?.(st)}
+        onAutoAdjust={() => onImageAutoAdjust?.()}
+        onResetAdjustments={() => onImageResetAdjustments?.()}
+        onRevertToOriginal={() => onImageRevertToOriginal?.()}
+        onRunBgRemover={() => onImageRunBgRemover?.()}
+        onRunUpscale={() => onImageRunUpscale?.()}
+        onRunMagicLayers={() => onImageRunMagicLayers?.()}
+        onOpenMagicEraser={() => onImageOpenMagicEraser?.()}
+        onApplyGeneratedBackground={(opts) => onImageApplyGeneratedBg?.(opts)}
+        onRunMagicEdit={(p) => onImageRunMagicEdit?.(p)}
+      />
+    );
+  }
 
   // Canva-style Color Picker Drawer view
   if (colorTarget) {
@@ -528,11 +622,26 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
           {elementCategory !== 'all' && (
             <button
               type="button"
-              onClick={() => setElementCategory('all')}
+              onClick={() => {
+                if (elementCategory === 'shapes' && shapeSubCategory) {
+                  setShapeSubCategory(null);
+                } else {
+                  setShapeSubCategory(null);
+                  setElementCategory('all');
+                }
+              }}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#D97706] dark:text-amber-300 hover:underline cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'সব ক্যাটাগরি' : 'All categories'}</span>
+              <span>
+                {elementCategory === 'shapes' && shapeSubCategory
+                  ? lang === 'bn'
+                    ? CUSTOM_SHAPE_CATEGORIES.find((c) => c.id === shapeSubCategory)?.labelBn || 'শেপস'
+                    : CUSTOM_SHAPE_CATEGORIES.find((c) => c.id === shapeSubCategory)?.labelEn || 'Shapes'
+                  : lang === 'bn'
+                  ? 'সব ক্যাটাগরি'
+                  : 'All categories'}
+              </span>
             </button>
           )}
 
@@ -659,42 +768,119 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </div>
           )}
 
-          {/* Shapes Grid */}
+          {/* Shapes Grid / 15 Canva Categories */}
           {(elementCategory === 'all' || elementCategory === 'shapes' || Boolean(searchQ)) &&
-            filteredShapes.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
-                  <span>{lang === 'bn' ? 'শেপস' : 'Shapes'}</span>
-                  {elementCategory === 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setElementCategory('shapes')}
-                      className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
-                    >
-                      {lang === 'bn' ? `সবগুলো (${filteredShapes.length})` : `See all (${filteredShapes.length})`}
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {(elementCategory === 'shapes' || searchQ
-                    ? filteredShapes
-                    : filteredShapes.slice(0, 8)
-                  ).map((shape) => (
-                    <button
-                      key={shape.id}
-                      type="button"
-                      onClick={() => onAddShape(shape.id)}
-                      title={lang === 'bn' ? shape.labelBn : shape.labelEn}
-                      className="aspect-square p-2.5 rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]"
-                    >
-                      <CustomShapeSvg
-                        shapeId={shape.id}
-                        fill="#475569"
-                        gradIdPrefix={`cat-${shape.id}`}
-                      />
-                    </button>
-                  ))}
-                </div>
+            (filteredShapes.length > 0 || (elementCategory === 'shapes' && filteredLines.length > 0)) && (
+              <div className="space-y-4">
+                {/* Search mode or 'All' overview */}
+                {(elementCategory === 'all' || Boolean(searchQ)) && filteredShapes.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                      <span>{lang === 'bn' ? 'শেপস' : 'Shapes'}</span>
+                      {elementCategory === 'all' && !searchQ && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShapeSubCategory(null);
+                            setElementCategory('shapes');
+                          }}
+                          className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
+                        >
+                          {lang === 'bn'
+                            ? `সবগুলো (${CUSTOM_SHAPES.length})`
+                            : `See all (${CUSTOM_SHAPES.length})`}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(searchQ ? filteredShapes : filteredShapes.slice(0, 8)).map((shape) => (
+                        <button
+                          key={shape.id}
+                          type="button"
+                          onClick={() => onAddShape(shape.id)}
+                          title={lang === 'bn' ? shape.labelBn : shape.labelEn}
+                          className="aspect-square p-2.5 rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]"
+                        >
+                          <CustomShapeSvg
+                            shapeId={shape.id}
+                            fill="#475569"
+                            gradIdPrefix={`cat-${shape.id}`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Categorized Shapes Drawer (all 15 Canva categories) */}
+                {elementCategory === 'shapes' && !searchQ && (
+                  shapeSubCategory ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {CUSTOM_SHAPES.filter((s) => s.category === shapeSubCategory).map((shape) => (
+                        <button
+                          key={shape.id}
+                          type="button"
+                          onClick={() => onAddShape(shape.id)}
+                          title={lang === 'bn' ? shape.labelBn : shape.labelEn}
+                          className={`${
+                            shape.kind === 'line' ? 'h-14 px-3' : 'aspect-square p-3'
+                          } rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]`}
+                        >
+                          <CustomShapeSvg
+                            shapeId={shape.id}
+                            fill={shape.kind === 'line' ? '#111827' : '#334155'}
+                            gradIdPrefix={`sub-${shape.id}`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {CUSTOM_SHAPE_CATEGORIES.map((cat) => {
+                        const catShapes = CUSTOM_SHAPES.filter((s) => s.category === cat.id);
+                        if (catShapes.length === 0) return null;
+                        const previewCount = cat.id === 'lines' ? 6 : 6;
+                        return (
+                          <div key={cat.id}>
+                            <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                              <span>{lang === 'bn' ? cat.labelBn : cat.labelEn}</span>
+                              {catShapes.length > previewCount && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShapeSubCategory(cat.id)}
+                                  className="text-[11px] font-semibold text-[#D97706] hover:underline cursor-pointer"
+                                >
+                                  {lang === 'bn'
+                                    ? `সব দেখুন (${catShapes.length})`
+                                    : `See all (${catShapes.length})`}
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {catShapes.slice(0, previewCount).map((shape) => (
+                                <button
+                                  key={shape.id}
+                                  type="button"
+                                  onClick={() => onAddShape(shape.id)}
+                                  title={lang === 'bn' ? shape.labelBn : shape.labelEn}
+                                  className={`${
+                                    shape.kind === 'line' ? 'h-12 px-2.5' : 'aspect-square p-2.5'
+                                  } rounded-xl glass-tile flex items-center justify-center cursor-pointer hover:scale-[1.03]`}
+                                >
+                                  <CustomShapeSvg
+                                    shapeId={shape.id}
+                                    fill={shape.kind === 'line' ? '#111827' : '#334155'}
+                                    gradIdPrefix={`grp-${cat.id}-${shape.id}`}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
               </div>
             )}
 
@@ -1092,49 +1278,98 @@ export const CustomStudioSidebar: React.FC<CustomStudioSidebarProps> = ({
             </button>
           </div>
 
-          {/* Curated Font Combinations & Effects (Bangla + English) */}
+          {/* Curated Font Combinations & Effects (Screenshots 15-24 + Bangla Studio Combos) */}
           <div>
-            <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
-              {lang === 'bn' ? 'স্টাইলিশ ফন্ট কম্বিনেশন' : 'Font combinations & effects'}
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+              <span>{lang === 'bn' ? 'ফন্ট কম্বিনেশন ও ইফেক্ট' : 'Font combinations & effects'}</span>
+              <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                {CUSTOM_FONT_COMBINATIONS.length}
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {CUSTOM_TEXT_PRESETS.map((tp) => (
+              {CUSTOM_FONT_COMBINATIONS.map((combo) => (
                 <button
-                  key={tp.id}
+                  key={combo.id}
                   type="button"
-                  onClick={() =>
-                    onAddText({
-                      text: tp.text,
-                      fontFamily: tp.fontFamily,
-                      fontSize: tp.fontSize,
-                      fontWeight: tp.fontWeight,
-                      color: tp.color,
-                      textEffect: tp.textEffect,
-                      effectColor: tp.effectColor,
-                      letterSpacing: tp.letterSpacing,
-                    })
-                  }
-                  className={`p-3 rounded-xl text-left cursor-pointer transition hover:scale-[1.02] border ${
-                    tp.darkBg
+                  title={combo.label}
+                  onClick={() => {
+                    if (onAddFontCombination) {
+                      onAddFontCombination(combo);
+                    } else if (combo.parts[0]) {
+                      const p = combo.parts[0];
+                      onAddText({
+                        text: p.text,
+                        fontFamily: p.fontFamily,
+                        fontSize: p.fontSize,
+                        fontWeight: p.fontWeight,
+                        color: p.color,
+                        textEffect: p.textEffect,
+                        effectColor: p.effectColor,
+                        letterSpacing: p.letterSpacing,
+                        lineHeight: p.lineHeight,
+                      });
+                    }
+                  }}
+                  className={`p-2.5 min-h-[76px] rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition hover:scale-[1.02] border overflow-hidden ${
+                    combo.darkBg
                       ? 'bg-[#111827] border-slate-800 text-white'
                       : 'glass-tile text-slate-900 dark:text-white'
                   }`}
                 >
-                  <div
-                    className="text-sm font-extrabold tracking-wide truncate"
-                    style={{
-                      fontFamily: tp.fontFamily,
-                      color: tp.textEffect === 'background' ? tp.effectColor : tp.darkBg ? '#FDE047' : tp.color,
-                    }}
-                  >
-                    {tp.previewTitle}
-                  </div>
-                  <div
-                    className={`text-[10px] mt-0.5 truncate ${
-                      tp.darkBg ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {tp.previewSubtitle}
+                  <div className="w-full flex flex-col items-center justify-center leading-tight gap-0.5 pointer-events-none select-none">
+                    {combo.parts.map((part, pIdx) => {
+                      const previewSize = Math.max(
+                        9,
+                        Math.min(18, Math.round(part.fontSize * 0.36))
+                      );
+                      const effStyle = buildTextEffectStyle({
+                        id: `${combo.id}-${pIdx}`,
+                        type: 'text',
+                        x: 0,
+                        y: 0,
+                        width: 100,
+                        height: 40,
+                        rotation: 0,
+                        opacity: 1,
+                        color: part.color,
+                        textEffect: part.textEffect || 'none',
+                        effectColor: part.effectColor || '#E58D00',
+                      });
+                      const isBox = part.textEffect === 'background';
+                      return (
+                        <div
+                          key={`${combo.id}-part-${pIdx}`}
+                          className="max-w-full whitespace-pre-line break-words leading-[1.06]"
+                          style={{
+                            fontFamily: part.fontFamily,
+                            fontSize: `${previewSize}px`,
+                            fontWeight: part.fontWeight || 'normal',
+                            fontStyle: part.fontStyle || 'normal',
+                            letterSpacing: part.letterSpacing
+                              ? `${Math.max(-1, part.letterSpacing * 0.35)}px`
+                              : undefined,
+                            color: part.color,
+                            ...effStyle,
+                            padding: isBox ? '2px 7px' : undefined,
+                            borderRadius: isBox ? '5px' : undefined,
+                            transform: part.tiltDeg ? `rotate(${part.tiltDeg}deg)` : undefined,
+                            WebkitTextStroke:
+                              part.textEffect === 'hollow' ||
+                              part.textEffect === 'splice' ||
+                              part.textEffect === 'outline' ||
+                              part.textEffect === 'double-outline'
+                                ? `1px ${
+                                    part.textEffect === 'hollow' || part.textEffect === 'splice'
+                                      ? part.color
+                                      : part.effectColor || '#E58D00'
+                                  }`
+                                : undefined,
+                          }}
+                        >
+                          {part.text}
+                        </div>
+                      );
+                    })}
                   </div>
                 </button>
               ))}

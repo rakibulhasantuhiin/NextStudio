@@ -3,6 +3,7 @@ import {
   CustomCanvasElement,
   CustomCanvasPreset,
   CustomFontAsset,
+  CustomShapeCategoryId,
   CustomStudioState,
   CustomTemplateDefinition,
   CustomTextEffectType,
@@ -172,8 +173,33 @@ export const CUSTOM_GRADIENT_COLORS: { value: string; name: string }[] = [
   { value: 'linear-gradient(135deg, #111827 0%, #000000 100%)', name: 'Deep Matte Black' },
 ];
 
+export interface ShapeCategoryMeta {
+  id: CustomShapeCategoryId;
+  labelEn: string;
+  labelBn: string;
+}
+
+export const CUSTOM_SHAPE_CATEGORIES: ShapeCategoryMeta[] = [
+  { id: 'lines', labelEn: 'Lines', labelBn: 'লাইন (Lines)' },
+  { id: 'basic', labelEn: 'Basic shapes', labelBn: 'বেসিক শেপস' },
+  { id: 'polygons', labelEn: 'Polygons', labelBn: 'বহুভুজ (Polygons)' },
+  { id: 'stars', labelEn: 'Stars', labelBn: 'তারা ও সিল (Stars)' },
+  { id: 'arrows', labelEn: 'Arrows', labelBn: 'তীর (Arrows)' },
+  { id: 'flowchart', labelEn: 'Flowchart shapes', labelBn: 'ফ্লোচার্ট শেপস' },
+  { id: 'speech', labelEn: 'Speech bubbles', labelBn: 'স্পিচ বাবল' },
+  { id: 'clouds', labelEn: 'Clouds', labelBn: 'মেঘ (Clouds)' },
+  { id: 'hearts', labelEn: 'Hearts', labelBn: 'হৃদয় (Hearts)' },
+  { id: 'banners', labelEn: 'Banners', labelBn: 'ব্যানার ও ফিতা' },
+  { id: 'teardrops', labelEn: 'Teardrops', labelBn: 'ড্রপ শেপস' },
+  { id: 'cogs', labelEn: 'Cogs', labelBn: 'গিয়ার ও চাকা (Cogs)' },
+  { id: 'square-stars', labelEn: 'Square stars', labelBn: 'স্কয়ার স্টার' },
+  { id: 'organic', labelEn: 'Organic shapes', labelBn: 'অর্গানিক শেপস' },
+  { id: 'abstract', labelEn: 'Abstract shapes', labelBn: 'অ্যাবস্ট্র্যাক্ট শেপস' },
+];
+
 export interface ShapeCatalogItem {
   id: string;
+  category: CustomShapeCategoryId;
   labelEn: string;
   labelBn: string;
   keywords: string;
@@ -183,33 +209,167 @@ export interface ShapeCatalogItem {
 }
 
 export const CUSTOM_SHAPES: ShapeCatalogItem[] = [
-  { id: 'square', labelEn: 'Square', labelBn: 'বর্গক্ষেত্র', keywords: 'square box rectangle shape', kind: 'shape', defaultW: 180, defaultH: 180 },
-  { id: 'rounded-rect', labelEn: 'Rounded Box', labelBn: 'রাউন্ডেড বক্স', keywords: 'rounded box card pill rectangle', kind: 'shape', defaultW: 220, defaultH: 150 },
-  { id: 'circle', labelEn: 'Circle', labelBn: 'বৃত্ত', keywords: 'circle round dot ball shape', kind: 'shape', defaultW: 180, defaultH: 180 },
-  { id: 'triangle', labelEn: 'Triangle', labelBn: 'ত্রিভুজ', keywords: 'triangle pyramid arrow up', kind: 'shape', defaultW: 180, defaultH: 165 },
-  { id: 'triangle-down', labelEn: 'Inverted Triangle', labelBn: 'উল্টো ত্রিভুজ', keywords: 'triangle down inverted pointer', kind: 'shape', defaultW: 180, defaultH: 165 },
-  { id: 'diamond', labelEn: 'Diamond', labelBn: 'ডায়মন্ড', keywords: 'diamond rhombus kite', kind: 'shape', defaultW: 180, defaultH: 180 },
-  { id: 'pentagon', labelEn: 'Pentagon', labelBn: 'পঞ্চভুজ', keywords: 'pentagon polygon 5', kind: 'shape', defaultW: 180, defaultH: 175 },
-  { id: 'hexagon', labelEn: 'Hexagon', labelBn: 'ষড়ভুজ', keywords: 'hexagon polygon badge 6', kind: 'shape', defaultW: 180, defaultH: 165 },
-  { id: 'octagon', labelEn: 'Octagon', labelBn: 'অষ্টভুজ', keywords: 'octagon stop sign polygon 8', kind: 'shape', defaultW: 180, defaultH: 180 },
-  { id: 'star', labelEn: '5-Point Star', labelBn: 'তারা', keywords: 'star rating gold sparkle', kind: 'badge', defaultW: 180, defaultH: 180 },
-  { id: 'star-8', labelEn: '8-Point Star', labelBn: '৮ কোণা তারা', keywords: 'star 8 burst sparkle seal', kind: 'badge', defaultW: 185, defaultH: 185 },
-  { id: 'burst', labelEn: 'Seal Burst', labelBn: 'স্টার সিল', keywords: 'burst seal badge offer sticker', kind: 'badge', defaultW: 190, defaultH: 190 },
-  { id: 'arrow-right', labelEn: 'Arrow Right', labelBn: 'ডান তীর', keywords: 'arrow right pointer direction', kind: 'shape', defaultW: 220, defaultH: 115 },
-  { id: 'arrow-left', labelEn: 'Arrow Left', labelBn: 'বাম তীর', keywords: 'arrow left back direction', kind: 'shape', defaultW: 220, defaultH: 115 },
-  { id: 'arrow-both', labelEn: 'Double Arrow', labelBn: 'দুইমুখী তীর', keywords: 'arrow both double direction compare', kind: 'shape', defaultW: 240, defaultH: 110 },
-  { id: 'heart', labelEn: 'Heart', labelBn: 'হৃদয়', keywords: 'heart love valentine', kind: 'shape', defaultW: 180, defaultH: 165 },
-  { id: 'speech-bubble', labelEn: 'Speech Bubble', labelBn: 'কথার বেলুন', keywords: 'speech bubble chat quote message', kind: 'shape', defaultW: 210, defaultH: 165 },
-  { id: 'cloud', labelEn: 'Cloud', labelBn: 'মেঘ', keywords: 'cloud sky thought bubble', kind: 'shape', defaultW: 220, defaultH: 145 },
-  { id: 'pill', labelEn: 'Capsule Pill', labelBn: 'ক্যাপসুল', keywords: 'pill button capsule tag', kind: 'badge', defaultW: 230, defaultH: 76 },
-  { id: 'shield', labelEn: 'Shield Crest', labelBn: 'শিল্ড', keywords: 'shield crest security badge', kind: 'badge', defaultW: 165, defaultH: 190 },
-  { id: 'ribbon', labelEn: 'Ribbon Banner', labelBn: 'রিবন ব্যানার', keywords: 'ribbon banner tag header', kind: 'badge', defaultW: 260, defaultH: 90 },
-  { id: 'bookmark', labelEn: 'Bookmark Tag', labelBn: 'বুকমার্ক ট্যাগ', keywords: 'bookmark flag ribbon vertical tag', kind: 'badge', defaultW: 130, defaultH: 200 },
-  { id: 'parallelogram', labelEn: 'Slanted Box', labelBn: 'বাঁকা বক্স', keywords: 'parallelogram slant dynamic card', kind: 'shape', defaultW: 230, defaultH: 120 },
-  { id: 'plus-cross', labelEn: 'Plus / Cross', labelBn: 'প্লাস চিহ্ন', keywords: 'plus cross medical add icon', kind: 'shape', defaultW: 160, defaultH: 160 },
-  { id: 'line', labelEn: 'Solid Line', labelBn: 'সলিড লাইন', keywords: 'line divider rule bar solid', kind: 'line', defaultW: 280, defaultH: 24 },
-  { id: 'line-dashed', labelEn: 'Dashed Line', labelBn: 'ড্যাশড লাইন', keywords: 'line dashed divider cut rule', kind: 'line', defaultW: 280, defaultH: 24 },
-  { id: 'line-dotted', labelEn: 'Dotted Line', labelBn: 'ডটেড লাইন', keywords: 'line dotted divider dots rule', kind: 'line', defaultW: 280, defaultH: 24 },
+  // 1. LINES (17 items from Lines screenshot)
+  { id: 'line-wave-s', category: 'lines', labelEn: 'Wave Ribbon Line', labelBn: 'ঢেউ লাইন', keywords: 'line wave curve ribbon s', kind: 'line', defaultW: 280, defaultH: 60 },
+  { id: 'line-square-outline', category: 'lines', labelEn: 'Square Outline Ends', labelBn: 'খালি স্কয়ার লাইন', keywords: 'line square outline bracket connector', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-square-solid', category: 'lines', labelEn: 'Square Solid Ends', labelBn: 'সলিড স্কয়ার লাইন', keywords: 'line square solid connector', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-dotted', category: 'lines', labelEn: 'Dotted Line', labelBn: 'ডটেড লাইন', keywords: 'line dotted divider dots rule', kind: 'line', defaultW: 280, defaultH: 24 },
+  { id: 'line-dashed', category: 'lines', labelEn: 'Dashed Line', labelBn: 'ড্যাশড লাইন', keywords: 'line dashed divider cut rule', kind: 'line', defaultW: 280, defaultH: 24 },
+  { id: 'line-circle-solid', category: 'lines', labelEn: 'Circle Solid Ends', labelBn: 'বৃত্ত প্রান্ত লাইন', keywords: 'line circle dot solid connector', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line', category: 'lines', labelEn: 'Solid Line', labelBn: 'সলিড লাইন', keywords: 'line divider rule bar solid', kind: 'line', defaultW: 280, defaultH: 24 },
+  { id: 'line-diamond-solid', category: 'lines', labelEn: 'Diamond Solid Ends', labelBn: 'ডায়মন্ড প্রান্ত লাইন', keywords: 'line diamond connector solid', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-circle-outline', category: 'lines', labelEn: 'Circle Outline Ends', labelBn: 'খালি বৃত্ত লাইন', keywords: 'line circle outline connector', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-diamond-outline', category: 'lines', labelEn: 'Diamond Outline Ends', labelBn: 'খালি ডায়মন্ড লাইন', keywords: 'line diamond outline connector', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-bar-ends', category: 'lines', labelEn: 'Bar Cap Line', labelBn: 'বার প্রান্ত লাইন', keywords: 'line bar dimension measure tick', kind: 'line', defaultW: 280, defaultH: 30 },
+  { id: 'line-arrow-right', category: 'lines', labelEn: 'Filled Arrow Line', labelBn: 'তীর লাইন', keywords: 'line arrow right pointer', kind: 'line', defaultW: 280, defaultH: 32 },
+  { id: 'line-dotted-arrow-both', category: 'lines', labelEn: 'Dotted Double Arrow', labelBn: 'ডটেড দুইমুখী তীর', keywords: 'line dotted double arrow both', kind: 'line', defaultW: 280, defaultH: 32 },
+  { id: 'line-open-arrow-both', category: 'lines', labelEn: 'Open Double Arrow', labelBn: 'দুইমুখী তীর লাইন', keywords: 'line open arrow both', kind: 'line', defaultW: 280, defaultH: 32 },
+  { id: 'line-open-arrow-right', category: 'lines', labelEn: 'Open Arrow Line', labelBn: 'ওপেন তীর লাইন', keywords: 'line open arrow right', kind: 'line', defaultW: 280, defaultH: 32 },
+  { id: 'line-dotted-arrow-right', category: 'lines', labelEn: 'Dotted Arrow Line', labelBn: 'ডটেড তীর লাইন', keywords: 'line dotted arrow right', kind: 'line', defaultW: 280, defaultH: 32 },
+  { id: 'line-wave-multi', category: 'lines', labelEn: 'Squiggle Wave Line', labelBn: 'জিগজ্যাগ ঢেউ', keywords: 'line multi wave squiggle zig', kind: 'line', defaultW: 280, defaultH: 56 },
+
+  // 2. BASIC SHAPES (20 items from Basic shapes screenshot)
+  { id: 'square', category: 'basic', labelEn: 'Square', labelBn: 'বর্গক্ষেত্র', keywords: 'square box rectangle shape', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'rounded-rect', category: 'basic', labelEn: 'Rounded Square', labelBn: 'রাউন্ডেড বক্স', keywords: 'rounded box card pill rectangle', kind: 'shape', defaultW: 200, defaultH: 170 },
+  { id: 'circle', category: 'basic', labelEn: 'Circle', labelBn: 'বৃত্ত', keywords: 'circle round dot ball shape', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'triangle', category: 'basic', labelEn: 'Triangle', labelBn: 'ত্রিভুজ', keywords: 'triangle pyramid arrow up', kind: 'shape', defaultW: 180, defaultH: 165 },
+  { id: 'triangle-down', category: 'basic', labelEn: 'Inverted Triangle', labelBn: 'উল্টো ত্রিভুজ', keywords: 'triangle down inverted pointer', kind: 'shape', defaultW: 180, defaultH: 165 },
+  { id: 'diamond', category: 'basic', labelEn: 'Diamond', labelBn: 'ডায়মন্ড', keywords: 'diamond rhombus kite', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'plus-cross', category: 'basic', labelEn: 'Plus / Cross', labelBn: 'প্লাস চিহ্ন', keywords: 'plus cross medical add icon', kind: 'shape', defaultW: 165, defaultH: 165 },
+  { id: 'wide-hexagon', category: 'basic', labelEn: 'Wide Hexagon Badge', labelBn: 'প্রশস্ত ষড়ভুজ', keywords: 'wide hexagon shield frame basic', kind: 'shape', defaultW: 210, defaultH: 165 },
+  { id: 'concave-square', category: 'basic', labelEn: 'Ticket Notch Box', labelBn: 'টিকিট বক্স', keywords: 'ticket concave corner square label', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'parallelogram', category: 'basic', labelEn: 'Parallelogram Right', labelBn: 'ডান বাঁকা বক্স', keywords: 'parallelogram slant dynamic card', kind: 'shape', defaultW: 220, defaultH: 130 },
+  { id: 'parallelogram-left', category: 'basic', labelEn: 'Parallelogram Left', labelBn: 'বাম বাঁকা বক্স', keywords: 'parallelogram slant left card', kind: 'shape', defaultW: 220, defaultH: 130 },
+  { id: 'trapezoid', category: 'basic', labelEn: 'Trapezoid Up', labelBn: 'ট্রাপিজয়েড', keywords: 'trapezoid base stand basic', kind: 'shape', defaultW: 200, defaultH: 145 },
+  { id: 'trapezoid-down', category: 'basic', labelEn: 'Trapezoid Down', labelBn: 'উল্টো ট্রাপিজয়েড', keywords: 'trapezoid down funnel basic', kind: 'shape', defaultW: 200, defaultH: 145 },
+  { id: 'u-shape', category: 'basic', labelEn: 'U-Shield', labelBn: 'ইউ-শেপ', keywords: 'u shape rounded bottom shield badge', kind: 'shape', defaultW: 170, defaultH: 190 },
+  { id: 'arch-shape', category: 'basic', labelEn: 'Arch Door', labelBn: 'আর্চ শেপ', keywords: 'arch window dome door', kind: 'shape', defaultW: 170, defaultH: 190 },
+  { id: 'right-triangle', category: 'basic', labelEn: 'Right Triangle', labelBn: 'সমকোণী ত্রিভুজ', keywords: 'right triangle corner angle', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'semi-circle', category: 'basic', labelEn: 'Semi Circle', labelBn: 'অর্ধবৃত্ত', keywords: 'semi circle half dome', kind: 'shape', defaultW: 200, defaultH: 110 },
+  { id: 'quarter-circle', category: 'basic', labelEn: 'Quarter Circle', labelBn: 'চতুর্থাংশ বৃত্ত', keywords: 'quarter circle wedge pie', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'quarter-ring', category: 'basic', labelEn: 'Quarter Arc Ring', labelBn: 'কোয়ার্টার রিং', keywords: 'quarter ring arc curve geometric', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'half-ring', category: 'basic', labelEn: 'Half Rainbow Ring', labelBn: 'হাফ রিং আর্চ', keywords: 'half ring rainbow arch bridge', kind: 'shape', defaultW: 210, defaultH: 120 },
+
+  // 3. POLYGONS (7 items from Polygons screenshot)
+  { id: 'pentagon', category: 'polygons', labelEn: 'Pentagon', labelBn: 'পঞ্চভুজ', keywords: 'pentagon polygon 5', kind: 'shape', defaultW: 180, defaultH: 175 },
+  { id: 'hexagon', category: 'polygons', labelEn: 'Hexagon Pointed', labelBn: 'ষড়ভুজ লম্বা', keywords: 'hexagon polygon badge 6', kind: 'shape', defaultW: 165, defaultH: 190 },
+  { id: 'hexagon-flat', category: 'polygons', labelEn: 'Hexagon Flat', labelBn: 'ষড়ভুজ চ্যাপ্টা', keywords: 'hexagon flat top polygon 6', kind: 'shape', defaultW: 190, defaultH: 165 },
+  { id: 'octagon', category: 'polygons', labelEn: 'Octagon', labelBn: 'অষ্টভুজ', keywords: 'octagon stop sign polygon 8', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'chamfer-square', category: 'polygons', labelEn: 'Beveled Octagon', labelBn: 'কাটা কোণা বক্স', keywords: 'chamfer bevel octagon box', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'heptagon', category: 'polygons', labelEn: 'Heptagon', labelBn: 'সপ্তভুজ', keywords: 'heptagon polygon 7 sides', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'decagon', category: 'polygons', labelEn: 'Decagon', labelBn: 'দশভুজ', keywords: 'decagon polygon 10 sides', kind: 'shape', defaultW: 180, defaultH: 180 },
+
+  // 4. STARS (14 items from Stars screenshot)
+  { id: 'star-4', category: 'stars', labelEn: '4-Point Star', labelBn: '৪-কোণা তারা', keywords: 'star 4 sparkle diamond', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'star', category: 'stars', labelEn: '5-Point Star', labelBn: '৫-কোণা তারা', keywords: 'star rating gold sparkle', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'star-6', category: 'stars', labelEn: '6-Point Star', labelBn: '৬-কোণা তারা', keywords: 'star 6 badge seal', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'star-8', category: 'stars', labelEn: '8-Point Star', labelBn: '৮-কোণা তারা', keywords: 'star 8 burst sparkle seal', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-10', category: 'stars', labelEn: '10-Point Soft Seal', labelBn: '১০-কোণা সিল', keywords: 'star 10 soft badge sticker', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-12', category: 'stars', labelEn: '12-Point Sharp Star', labelBn: '১২-কোণা তারা', keywords: 'star 12 burst badge', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-16', category: 'stars', labelEn: '16-Point Burst Star', labelBn: '১৬-কোণা স্টার', keywords: 'star 16 offer burst promo', kind: 'badge', defaultW: 190, defaultH: 190 },
+  { id: 'star-20', category: 'stars', labelEn: '20-Point Scallop Badge', labelBn: '২০-কোণা সিল', keywords: 'star 20 scallop badge award', kind: 'badge', defaultW: 190, defaultH: 190 },
+  { id: 'burst', category: 'stars', labelEn: '24-Point Seal Burst', labelBn: '২৪-কোণা স্টার সিল', keywords: 'burst seal badge offer sticker', kind: 'badge', defaultW: 190, defaultH: 190 },
+  { id: 'star-7', category: 'stars', labelEn: '7-Point Star', labelBn: '৭-কোণা তারা', keywords: 'star 7 geometric seal', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'star-spiky-10', category: 'stars', labelEn: '10-Ray Sunburst', labelBn: 'তীক্ষ্ণ ১০-কিরণ', keywords: 'spiky sunburst rays star 10', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-sun-12', category: 'stars', labelEn: '12-Ray Explosion', labelBn: '১২-কিরণ তারা', keywords: 'sunburst star 12 explosion', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-spiky-14', category: 'stars', labelEn: '14-Ray Spike Star', labelBn: '১৪-কিরণ তারা', keywords: 'spiky explosion 14 star', kind: 'badge', defaultW: 185, defaultH: 185 },
+  { id: 'star-seal-32', category: 'stars', labelEn: '32-Tooth Certificate Seal', labelBn: '৩২-কোণা সার্টিফিকেট সিল', keywords: 'certificate seal 32 scallop sticker', kind: 'badge', defaultW: 195, defaultH: 195 },
+
+  // 5. ARROWS (10 items from Arrows screenshot)
+  { id: 'arrow-right', category: 'arrows', labelEn: 'Block Arrow Right', labelBn: 'ডান তীর', keywords: 'arrow right pointer direction', kind: 'shape', defaultW: 210, defaultH: 140 },
+  { id: 'arrow-left', category: 'arrows', labelEn: 'Block Arrow Left', labelBn: 'বাম তীর', keywords: 'arrow left back direction', kind: 'shape', defaultW: 210, defaultH: 140 },
+  { id: 'arrow-up', category: 'arrows', labelEn: 'Block Arrow Up', labelBn: 'উপরের তীর', keywords: 'arrow up upload north', kind: 'shape', defaultW: 150, defaultH: 200 },
+  { id: 'arrow-down', category: 'arrows', labelEn: 'Block Arrow Down', labelBn: 'নিচের তীর', keywords: 'arrow down download south', kind: 'shape', defaultW: 150, defaultH: 200 },
+  { id: 'arrow-both', category: 'arrows', labelEn: 'Horizontal Double Arrow', labelBn: 'দুইমুখী অনুভূমিক তীর', keywords: 'arrow both double direction compare', kind: 'shape', defaultW: 230, defaultH: 120 },
+  { id: 'arrow-vertical', category: 'arrows', labelEn: 'Vertical Double Arrow', labelBn: 'দুইমুখী উল্লম্ব তীর', keywords: 'arrow vertical double height', kind: 'shape', defaultW: 120, defaultH: 220 },
+  { id: 'arrow-pentagon', category: 'arrows', labelEn: 'Pentagon Arrow Tag', labelBn: 'তীর ব্যানার', keywords: 'arrow pentagon tag step timeline', kind: 'shape', defaultW: 230, defaultH: 115 },
+  { id: 'arrow-chevron', category: 'arrows', labelEn: 'Chevron Arrow', labelBn: 'শেভরণ তীর', keywords: 'chevron step arrow progress', kind: 'shape', defaultW: 230, defaultH: 115 },
+  { id: 'arrow-notched-left', category: 'arrows', labelEn: 'Slim Left Pointer', labelBn: 'সরু বাম তীর', keywords: 'arrow left slim long', kind: 'shape', defaultW: 220, defaultH: 110 },
+  { id: 'arrow-flared-both', category: 'arrows', labelEn: 'Classic Double Arrow', labelBn: 'পয়েন্টার ডাবল তীর', keywords: 'double arrow slim', kind: 'shape', defaultW: 230, defaultH: 115 },
+
+  // 6. FLOWCHART SHAPES (10 items from Flowchart shapes screenshot)
+  { id: 'flow-preparation', category: 'flowchart', labelEn: 'Preparation Node', labelBn: 'প্রস্তুতি ধাপ', keywords: 'flowchart preparation hexagon', kind: 'shape', defaultW: 220, defaultH: 130 },
+  { id: 'pill', category: 'flowchart', labelEn: 'Terminator Pill', labelBn: 'টার্মিনেটর পিল', keywords: 'pill button capsule terminator start end', kind: 'badge', defaultW: 220, defaultH: 110 },
+  { id: 'flow-process', category: 'flowchart', labelEn: 'Process Box', labelBn: 'প্রসেস বক্স', keywords: 'flowchart process step rect', kind: 'shape', defaultW: 220, defaultH: 145 },
+  { id: 'flow-decision', category: 'flowchart', labelEn: 'Decision Diamond', labelBn: 'সিদ্ধান্ত ডায়মন্ড', keywords: 'flowchart decision diamond condition', kind: 'shape', defaultW: 190, defaultH: 165 },
+  { id: 'flow-document', category: 'flowchart', labelEn: 'Document Wave', labelBn: 'ডকুমেন্ট ওয়েভ', keywords: 'flowchart document paper wave', kind: 'shape', defaultW: 210, defaultH: 150 },
+  { id: 'flow-data', category: 'flowchart', labelEn: 'Data Input/Output', labelBn: 'ডাটা ইনপুট', keywords: 'flowchart data parallelogram io', kind: 'shape', defaultW: 215, defaultH: 140 },
+  { id: 'flow-manual-op', category: 'flowchart', labelEn: 'Manual Operation', labelBn: 'ম্যানুয়াল অপারেশন', keywords: 'flowchart trapezoid manual operation', kind: 'shape', defaultW: 210, defaultH: 145 },
+  { id: 'flow-delay', category: 'flowchart', labelEn: 'Delay D-Shape', labelBn: 'ডি-শেপ ডিলে', keywords: 'flowchart delay d shape bullet', kind: 'shape', defaultW: 210, defaultH: 145 },
+  { id: 'flow-merge', category: 'flowchart', labelEn: 'Merge Funnel', labelBn: 'মার্জ ত্রিভুজ', keywords: 'flowchart merge triangle inverted', kind: 'shape', defaultW: 180, defaultH: 165 },
+  { id: 'flow-display', category: 'flowchart', labelEn: 'Display Pointer', labelBn: 'ডিসপ্লে শেপ', keywords: 'flowchart display crt banner', kind: 'shape', defaultW: 210, defaultH: 145 },
+
+  // 7. SPEECH BUBBLES (5 items from Speech bubbles screenshot)
+  { id: 'speech-bubble-rect', category: 'speech', labelEn: 'Sharp Speech Bubble', labelBn: 'বর্গাকার স্পিচ বাবল', keywords: 'speech bubble chat sharp box', kind: 'shape', defaultW: 210, defaultH: 165 },
+  { id: 'speech-bubble-oval', category: 'speech', labelEn: 'Oval Speech Bubble', labelBn: 'ওভাল স্পিচ বাবল', keywords: 'speech bubble oval comic chat', kind: 'shape', defaultW: 210, defaultH: 160 },
+  { id: 'thought-bubble', category: 'speech', labelEn: 'Thought Cloud Bubble', labelBn: 'চিন্তার মেঘ বাবল', keywords: 'thought bubble cloud comic', kind: 'shape', defaultW: 220, defaultH: 160 },
+  { id: 'speech-bubble', category: 'speech', labelEn: 'Rounded Speech Bubble', labelBn: 'রাউন্ডেড স্পিচ বাবল', keywords: 'speech bubble chat quote message', kind: 'shape', defaultW: 210, defaultH: 165 },
+  { id: 'speech-bubble-curved', category: 'speech', labelEn: 'Curved Tail Bubble', labelBn: 'কার্ভ টেইল বাবল', keywords: 'speech bubble curved tail quote', kind: 'shape', defaultW: 210, defaultH: 165 },
+
+  // 8. CLOUDS (5 items from Clouds screenshot)
+  { id: 'cloud', category: 'clouds', labelEn: 'Fluffy Cloud', labelBn: 'তুলতুলে মেঘ', keywords: 'cloud sky fluffy weather', kind: 'shape', defaultW: 220, defaultH: 145 },
+  { id: 'cloud-cumulus', category: 'clouds', labelEn: 'Cumulus Cloud', labelBn: 'স্তর মেঘ', keywords: 'cloud cumulus flat bottom', kind: 'shape', defaultW: 220, defaultH: 135 },
+  { id: 'cloud-twin', category: 'clouds', labelEn: 'Twin-Peak Cloud', labelBn: 'ডাবল পিক মেঘ', keywords: 'cloud twin wave sky', kind: 'shape', defaultW: 220, defaultH: 135 },
+  { id: 'cloud-billow', category: 'clouds', labelEn: 'Billow Cloud', labelBn: 'বিলো মেঘ', keywords: 'cloud billow smooth curve', kind: 'shape', defaultW: 215, defaultH: 140 },
+  { id: 'cloud-dome', category: 'clouds', labelEn: 'High-Dome Cloud', labelBn: 'বড় গম্বুজ মেঘ', keywords: 'cloud dome weather illustration', kind: 'shape', defaultW: 215, defaultH: 150 },
+
+  // 9. HEARTS (5 items from Hearts screenshot)
+  { id: 'heart', category: 'hearts', labelEn: 'Classic Heart', labelBn: 'ক্লাসিক হৃদয়', keywords: 'heart love valentine', kind: 'shape', defaultW: 180, defaultH: 165 },
+  { id: 'heart-wide', category: 'hearts', labelEn: 'Plump Heart', labelBn: 'প্রশস্ত হৃদয়', keywords: 'heart wide cute love', kind: 'shape', defaultW: 190, defaultH: 165 },
+  { id: 'heart-round', category: 'hearts', labelEn: 'Soft Heart', labelBn: 'নরম হৃদয়', keywords: 'heart round smooth love', kind: 'shape', defaultW: 190, defaultH: 160 },
+  { id: 'heart-tall', category: 'hearts', labelEn: 'Slender Heart', labelBn: 'লম্বা হৃদয়', keywords: 'heart tall vertical love', kind: 'shape', defaultW: 165, defaultH: 190 },
+  { id: 'heart-notch', category: 'hearts', labelEn: 'Deep Notch Heart', labelBn: 'আধুনিক হৃদয়', keywords: 'heart notch stylized love', kind: 'shape', defaultW: 165, defaultH: 190 },
+
+  // 10. BANNERS (5 items from Banners screenshot)
+  { id: 'ribbon', category: 'banners', labelEn: 'Ribbon Banner', labelBn: 'রিবন ব্যানার', keywords: 'ribbon banner tag header', kind: 'badge', defaultW: 260, defaultH: 105 },
+  { id: 'banner-point', category: 'banners', labelEn: 'Pointed Flag Banner', labelBn: 'পয়েন্টেড ব্যানার', keywords: 'banner shield pointed flag', kind: 'badge', defaultW: 150, defaultH: 200 },
+  { id: 'bookmark', category: 'banners', labelEn: 'Bookmark Ribbon', labelBn: 'বুকমার্ক ফিতা', keywords: 'bookmark flag ribbon vertical tag', kind: 'badge', defaultW: 150, defaultH: 200 },
+  { id: 'banner-rounded-point', category: 'banners', labelEn: 'Rounded Pointed Tag', labelBn: 'রাউন্ডেড পয়েন্ট ট্যাগ', keywords: 'tag badge pointed ribbon', kind: 'badge', defaultW: 140, defaultH: 200 },
+  { id: 'banner-rounded-notch', category: 'banners', labelEn: 'Rounded Swallowtail Tag', labelBn: 'রাউন্ডেড বুকমার্ক', keywords: 'bookmark rounded tag ribbon', kind: 'badge', defaultW: 140, defaultH: 200 },
+
+  // 11. TEARDROPS (5 items from Teardrops screenshot)
+  { id: 'drop-narrow', category: 'teardrops', labelEn: 'Slim Teardrop', labelBn: 'সরু ড্রপ', keywords: 'teardrop slim water drop oil', kind: 'shape', defaultW: 130, defaultH: 200 },
+  { id: 'drop-classic', category: 'teardrops', labelEn: 'Classic Water Drop', labelBn: 'পানির ফোঁটা', keywords: 'teardrop classic water rain', kind: 'shape', defaultW: 145, defaultH: 195 },
+  { id: 'drop-wide', category: 'teardrops', labelEn: 'Wide Drop', labelBn: 'চওড়া ড্রপ', keywords: 'teardrop wide rain badge', kind: 'shape', defaultW: 165, defaultH: 190 },
+  { id: 'drop-round', category: 'teardrops', labelEn: 'Plump Raindrop', labelBn: 'গোল ড্রপ', keywords: 'teardrop plump leaf pin', kind: 'shape', defaultW: 175, defaultH: 195 },
+  { id: 'drop-flame', category: 'teardrops', labelEn: 'Swirl Flame Drop', labelBn: 'আঁকাবাঁকা ড্রপ', keywords: 'flame teardrop curve swirl', kind: 'shape', defaultW: 145, defaultH: 200 },
+
+  // 12. COGS (6 items from Cogs screenshot)
+  { id: 'cog-ring-12', category: 'cogs', labelEn: 'Wide Ring Gear', labelBn: 'রিং গিয়ার', keywords: 'cog gear ring wheel settings', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'cog-12', category: 'cogs', labelEn: 'Standard Gear Cog', labelBn: 'স্ট্যান্ডার্ড গিয়ার', keywords: 'cog gear mechanical wheel', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'cog-sun-12', category: 'cogs', labelEn: 'Thin-Tooth Gear', labelBn: 'সান গিয়ার', keywords: 'cog gear thin tooth machine', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'cog-med-12', category: 'cogs', labelEn: 'Medium Spoke Gear', labelBn: 'স্পোক গিয়ার', keywords: 'cog gear spoke technical', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'cog-pin-12', category: 'cogs', labelEn: 'Solid Hub Gear', labelBn: 'সলিড গিয়ার', keywords: 'cog gear solid small center', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'cog-hub-12', category: 'cogs', labelEn: 'Industrial Gear', labelBn: 'ইন্ডাস্ট্রিয়াল গিয়ার', keywords: 'cog gear industrial mechanical', kind: 'badge', defaultW: 180, defaultH: 180 },
+
+  // 13. SQUARE STARS (5 items from Square stars screenshot)
+  { id: 'sqstar-8-thin', category: 'square-stars', labelEn: 'Thin 8-Arm Asterisk', labelBn: 'সরু ৮-বাহু স্টার', keywords: 'asterisk 8 rays cross burst', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'sqstar-8-chunky', category: 'square-stars', labelEn: 'Bold 8-Arm Gear Burst', labelBn: 'মোটা ৮-বাহু স্টার', keywords: 'asterisk 8 chunky retro burst', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'sqstar-5-block', category: 'square-stars', labelEn: 'Chunky 5-Arm Block', labelBn: '৫-বাহু ব্লক স্টার', keywords: 'square star 5 block bold', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'sqstar-5-asterisk', category: 'square-stars', labelEn: '5-Arm Asterisk', labelBn: '৫-বাহু অ্যাস্টেরিস্ক', keywords: 'asterisk 5 point bold', kind: 'badge', defaultW: 180, defaultH: 180 },
+  { id: 'sqstar-6-asterisk', category: 'square-stars', labelEn: '6-Arm Snowflake Asterisk', labelBn: '৬-বাহু অ্যাস্টেরিস্ক', keywords: 'asterisk 6 point snow star', kind: 'badge', defaultW: 180, defaultH: 180 },
+
+  // 14. ORGANIC SHAPES (9 items from Organic shapes screenshot)
+  { id: 'org-flower-8', category: 'organic', labelEn: '8-Petal Thin Flower', labelBn: '৮-পাপড়ি ফুল', keywords: 'flower petals 8 organic nature', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-flower-6', category: 'organic', labelEn: '6-Petal Bloom', labelBn: '৬-পাপড়ি ফুল', keywords: 'flower petals 6 bloom organic', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-daisy-8', category: 'organic', labelEn: '8-Petal Daisy', labelBn: 'ডেইজি ফুল', keywords: 'daisy flower 8 organic', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-flower-ring', category: 'organic', labelEn: 'Hollow Flower', labelBn: 'খালি কেন্দ্র ফুল', keywords: 'flower hollow ring 6 petals', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-clover-4', category: 'organic', labelEn: 'Four-Leaf Clover', labelBn: 'চার পাতার ক্লোভার', keywords: 'clover 4 leaf luck organic', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-petal-4', category: 'organic', labelEn: '4-Petal Pinwheel', labelBn: '৪-পাপড়ি নকশা', keywords: 'petal lotus 4 geometric', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'org-leaf', category: 'organic', labelEn: 'Botanical Leaf', labelBn: 'গাছের পাতা', keywords: 'leaf organic botanical nature', kind: 'shape', defaultW: 180, defaultH: 180 },
+  { id: 'org-wave-multi', category: 'organic', labelEn: 'Organic Multi Wave', labelBn: 'মসৃণ ঢেউ', keywords: 'wave organic curve ribbon', kind: 'shape', defaultW: 240, defaultH: 80 },
+  { id: 'org-wave-s', category: 'organic', labelEn: 'Organic S-Wave', labelBn: 'এস-ওয়েভ ফিতা', keywords: 'wave s ribbon organic', kind: 'shape', defaultW: 240, defaultH: 80 },
+
+  // 15. ABSTRACT SHAPES (8 items from Abstract shapes screenshot + Shield Crest)
+  { id: 'abs-wavy-4', category: 'abstract', labelEn: '4-Lobe Wavy Blob', labelBn: 'ওয়েভি ব্লব', keywords: 'abstract blob frame wavy flower', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'abs-hourglass', category: 'abstract', labelEn: 'Hourglass Blob', labelBn: 'আওয়ারগ্লাস শেপ', keywords: 'abstract hourglass pinch modern', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'abs-semis-3', category: 'abstract', labelEn: 'Triple Semi-Circle Stack', labelBn: 'ট্রিপল অর্ধবৃত্ত', keywords: 'abstract semi stack geometric bauhaus', kind: 'shape', defaultW: 210, defaultH: 165 },
+  { id: 'abs-pills-2', category: 'abstract', labelEn: 'Stacked Pills Duo', labelBn: 'ডাবল পিল স্ট্যাক', keywords: 'abstract pills stack modern', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'abs-chamfer-diag', category: 'abstract', labelEn: 'Diagonal Chamfer', labelBn: 'ডায়াগোনাল চ্যাম্ফার', keywords: 'abstract hexagon diagonal geometric', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'abs-pinwheel', category: 'abstract', labelEn: 'Pinwheel Blades', labelBn: 'পিনহুইল ব্লেড', keywords: 'abstract pinwheel propeller swirl', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'abs-twin-spark', category: 'abstract', labelEn: 'Twin Spark Diamonds', labelBn: 'টুইন স্পার্ক', keywords: 'abstract twin spark bowtie', kind: 'shape', defaultW: 210, defaultH: 170 },
+  { id: 'abs-clover-hole', category: 'abstract', labelEn: 'Clover Cutout Frame', labelBn: 'ক্লোভার ফ্রেম', keywords: 'abstract clover square hole frame', kind: 'shape', defaultW: 185, defaultH: 185 },
+  { id: 'shield', category: 'abstract', labelEn: 'Shield Crest', labelBn: 'শিল্ড', keywords: 'shield crest security badge', kind: 'badge', defaultW: 165, defaultH: 190 },
 ];
 
 export interface GraphicCatalogItem {
@@ -1741,6 +1901,18 @@ export function buildTextEffectStyle(el: CustomCanvasElement): React.CSSProperti
         backgroundColor: effColor,
         borderRadius: '10px',
         padding: '6px 14px',
+      };
+    case 'glitch':
+      return {
+        color: baseColor,
+        textShadow: `-2.5px 0px 0px #06B6D4, 2.5px 0px 0px ${effColor === '#E58D00' ? '#EC4899' : effColor}`,
+      };
+    case 'double-outline':
+      return {
+        color: baseColor,
+        WebkitTextStroke: `2.5px ${effColor}`,
+        paintOrder: 'stroke fill',
+        textShadow: `0 4px 0px ${effColor}88`,
       };
     default:
       return {};

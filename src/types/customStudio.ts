@@ -15,7 +15,9 @@ export type CustomTextEffectType =
   | 'outline'
   | 'echo'
   | 'neon'
-  | 'background';
+  | 'background'
+  | 'glitch'
+  | 'double-outline';
 
 export type CustomAnimationType =
   | 'none'
@@ -34,6 +36,105 @@ export type CustomSidebarTab =
   | 'text'
   | 'uploads'
   | 'design';
+
+export type CustomShapeCategoryId =
+  | 'lines'
+  | 'basic'
+  | 'polygons'
+  | 'stars'
+  | 'arrows'
+  | 'flowchart'
+  | 'speech'
+  | 'clouds'
+  | 'hearts'
+  | 'banners'
+  | 'teardrops'
+  | 'cogs'
+  | 'square-stars'
+  | 'organic'
+  | 'abstract';
+
+export type CustomDownloadFileType =
+  | 'png'
+  | 'jpg'
+  | 'pdf'
+  | 'svg'
+  | 'webp'
+  | 'gif'
+  | 'mp4'
+  | 'pptx';
+
+export type CustomDownloadQualityMode = 'compress' | 'high' | 'limit';
+export type CustomDownloadPageScope = 'all' | 'current' | 'custom';
+
+export interface CustomDownloadSettings {
+  fileType: CustomDownloadFileType;
+  scaleMultiplier: number; // 0.5 .. 4
+  qualityMode: CustomDownloadQualityMode;
+  limitSizeValue: number;
+  limitSizeUnit: 'KB' | 'MB';
+  transparentBg: boolean;
+  saveSettings: boolean;
+  pageScope: CustomDownloadPageScope;
+  customPagesInput: string;
+}
+
+export type CustomImageSelectTarget = 'all' | 'foreground' | 'background';
+
+export type CustomImageFilterId =
+  | 'none'
+  | 'natural'
+  | 'warm'
+  | 'vivid'
+  | 'mono'
+  | 'color-pop'
+  | 'duotone'
+  | 'vintage'
+  | 'cinema'
+  | 'soft-glow'
+  | 'cool'
+  | 'dramatic';
+
+export type CustomStyleMatchId =
+  | 'none'
+  | 'scrapbook'
+  | 'etching'
+  | 'comic'
+  | 'watercolor'
+  | 'pop-art';
+
+export type CustomImageEditSubView =
+  | null
+  | 'home'
+  | 'adjust'
+  | 'bg-generator'
+  | 'magic-edit';
+
+export interface CustomColorEditEntry {
+  hueShift: number; // -180..180
+  satShift: number; // -100..100
+  lightShift: number; // -100..100
+  replaceHex?: string;
+}
+
+export interface CustomImageAdjustments {
+  selectTarget?: CustomImageSelectTarget;
+  temperature?: number; // -100..100
+  tint?: number; // -100..100
+  brightness?: number; // -100..100
+  contrast?: number; // -100..100
+  highlights?: number; // -100..100
+  shadows?: number; // -100..100
+  whites?: number; // -100..100
+  blacks?: number; // -100..100
+  vibrance?: number; // -100..100
+  saturation?: number; // -100..100
+  invert?: boolean;
+  sharpness?: number; // 0..100
+  clarity?: number; // -100..100
+  vignette?: number; // 0..100
+  colorEdits?: Record<string, CustomColorEditEntry>;
+}
 
 export interface CustomTemplateDefinition {
   id: string;
@@ -99,7 +200,15 @@ export interface CustomCanvasElement {
   borderRadius?: number;
 
   // Media references
-  src?: string; // DataURL for image or ObjectURL for video
+  src?: string; // Active rendered DataURL for image or ObjectURL for video
+  baseSrc?: string; // Base un-adjusted photo DataURL (after destructive BG remove / eraser / upscale)
+  originalSrc?: string; // Original untouched uploaded photo DataURL for full reset
+  cutoutSrc?: string; // Cached transparent cutout DataURL for Foreground/Background targeting & BG Generator
+  extractedColors?: string[]; // Dominant hex swatches sampled from image
+  imageAdjustments?: CustomImageAdjustments;
+  imageFilter?: CustomImageFilterId;
+  imageFilterIntensity?: number; // 0..100
+  styleMatch?: CustomStyleMatchId;
   mediaAssetId?: string; // Reference to uploaded photo/video asset
   muted?: boolean;
   loop?: boolean;
