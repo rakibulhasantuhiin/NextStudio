@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toPng } from 'html-to-image';
 import { motion } from 'motion/react';
 import {
   ChevronLeft,
@@ -346,7 +347,17 @@ export default function App() {
     fileName?: string;
     copiedAt?: number;
     osClipboardSynced?: boolean;
-    source?: 'custom' | 'passport';
+    source?:
+      | 'custom'
+      | 'passport'
+      | 'photo-editor'
+      | 'bg-remover'
+      | 'photoprint'
+      | 'nid'
+      | 'lamination'
+      | 'document'
+      | 'cv'
+      | 'readydocs';
     preserveFullCrop?: boolean;
   } | null>(null);
   const copiedPassportPhotoRef = useRef<{
@@ -354,7 +365,17 @@ export default function App() {
     fileName?: string;
     copiedAt?: number;
     osClipboardSynced?: boolean;
-    source?: 'custom' | 'passport';
+    source?:
+      | 'custom'
+      | 'passport'
+      | 'photo-editor'
+      | 'bg-remover'
+      | 'photoprint'
+      | 'nid'
+      | 'lamination'
+      | 'document'
+      | 'cv'
+      | 'readydocs';
     preserveFullCrop?: boolean;
   } | null>(null);
   copiedPassportPhotoRef.current = copiedPassportPhoto;
@@ -1299,10 +1320,19 @@ export default function App() {
     isEyedropperActive,
   ]);
 
-  // Global Ctrl+V / Cmd+V Paste Image Listener in Passport & Custom Studio Modes
+  // Global Ctrl+V / Cmd+V Paste Image Listener across all supported Studio Modes
   useEffect(() => {
     const handleGlobalPaste = async (e: ClipboardEvent) => {
-      if (mode !== 'passport' && mode !== 'custom') return;
+      if (
+        mode !== 'passport' &&
+        mode !== 'custom' &&
+        mode !== 'photoprint' &&
+        mode !== 'nid' &&
+        mode !== 'lamination' &&
+        mode !== 'document'
+      ) {
+        return;
+      }
       const modalOpen =
         editingPhotoIndex !== null ||
         croppingPhotoIndex !== null ||
@@ -1347,10 +1377,47 @@ export default function App() {
         return;
       }
 
+      // Support Ctrl+V pasting copied images into Photo Print, NID, Laminate ID & My Files (Document)
+      if (mode === 'photoprint' || mode === 'nid' || mode === 'lamination' || mode === 'document') {
+        const directFiles = await extractImagesFromDataTransferRef.current(e.clipboardData);
+        let pasteFile: File | null = directFiles[0] || null;
+        if (!pasteFile && copiedPassportPhotoRef.current?.src) {
+          pasteFile = await dataUrlToFile(
+            copiedPassportPhotoRef.current.src,
+            copiedPassportPhotoRef.current.fileName || `pasted-${Date.now()}.png`
+          );
+        }
+        if (pasteFile) {
+          e.preventDefault();
+          if (mode === 'photoprint') {
+            await handlePhotoPrintUploadBatch([pasteFile]);
+          } else if (mode === 'document') {
+            const dt = new DataTransfer();
+            dt.items.add(pasteFile);
+            await handleUploadDocuments(dt.files);
+          } else if (mode === 'nid') {
+            const src = await fileToDataUrl(pasteFile);
+            setNid((prev) =>
+              !prev.frontImage
+                ? { ...prev, frontImage: src, processedFrontImage: src }
+                : { ...prev, backImage: src, processedBackImage: src }
+            );
+          } else if (mode === 'lamination') {
+            const side = !lamination.frontImage ? 'front' : 'back';
+            await handleUploadLaminationSide(side, pasteFile);
+          }
+          showClipboardNotice(
+            'success',
+            lang === 'bn' ? 'কপি করা ছবি পেস্ট হয়েছে!' : 'Copied image pasted!'
+          );
+        }
+        return;
+      }
+
       if (
         !windowBlurredSinceCopyRef.current &&
         copiedPassportPhotoRef.current?.src &&
-        copiedPassportPhotoRef.current.source === 'custom'
+        copiedPassportPhotoRef.current.source !== 'passport'
       ) {
         e.preventDefault();
         void handlePastePassportImagesRef.current('direct');
@@ -1778,6 +1845,111 @@ export default function App() {
     );
   };
 
+  const universalCopyImage = async (
+    src: string,
+    fileName = 'studio-copy.png',
+    source:
+      | 'custom'
+      | 'passport'
+      | 'photo-editor'
+      | 'bg-remover'
+      | 'photoprint'
+      | 'nid'
+      | 'lamination'
+      | 'document'
+      | 'cv'
+      | 'readydocs' = 'passport',
+    preserveFullCrop = true
+  ) => {
+    if (!src) return;
+    const copiedAt = Date.now();
+    windowBlurredSinceCopyRef.current = false;
+    const payload = {
+      src,
+      fileName,
+      copiedAt,
+      osClipboardSynced: false,
+      source,
+      preserveFullCrop,
+    };
+    setCopiedPassportPhoto(payload);
+    copiedPassportPhotoRef.current = payload;
+
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        const pngBlob = await dataUrlToPngBlob(src);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        const syncedPayload = { ...payload, osClipboardSynced: true };
+        setCopiedPassportPhoto(syncedPayload);
+        copiedPassportPhotoRef.current = syncedPayload;
+      }
+    } catch {
+      // Browser may restrict ClipboardItem write in iframes; internal clipboard buffer still works cleanly
+    }
+
+    showClipboardNotice(
+      'success',
+      lang === 'bn'
+        ? 'কপি হয়েছে — যেকোনো স্টুডিওতে গিয়ে পেস্ট (Ctrl+V) করুন'
+        : 'Copied — switch to any studio and paste (Ctrl+V)'
+    );
+  };
+
+  const universalReadClipboardImage = async (): Promise<{ src: string; fileName?: string } | null> => {
+    if (!windowBlurredSinceCopyRef.current && copiedPassportPhotoRef.current?.src) {
+      return {
+        src: copiedPassportPhotoRef.current.src,
+        fileName: copiedPassportPhotoRef.current.fileName,
+      };
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find((tp) => tp.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const src = await fileToDataUrl(
+              new File([blob], `clipboard-${Date.now()}.png`, { type: imgType })
+            );
+            return { src, fileName: `clipboard-${Date.now()}.png` };
+          }
+        }
+      }
+    } catch {
+      // Fallback to in-app clipboard
+    }
+    if (copiedPassportPhotoRef.current?.src) {
+      return {
+        src: copiedPassportPhotoRef.current.src,
+        fileName: copiedPassportPhotoRef.current.fileName,
+      };
+    }
+    return null;
+  };
+
+  const handleCopyExportNodeAsImage = async (
+    nodeId: string,
+    fileName: string,
+    source: 'cv' | 'readydocs'
+  ) => {
+    const node = document.getElementById(nodeId);
+    if (!node) return;
+    try {
+      const dataUrl = await toPng(node, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+      });
+      await universalCopyImage(dataUrl, fileName, source, true);
+    } catch {
+      showClipboardNotice(
+        'error',
+        lang === 'bn' ? 'পেজটি কপি করা যায়নি' : 'Could not copy page image'
+      );
+    }
+  };
+
   const handleCopyPassportPhotoRef = useRef(handleCopyPassportPhoto);
   handleCopyPassportPhotoRef.current = handleCopyPassportPhoto;
 
@@ -1805,11 +1977,11 @@ export default function App() {
       return;
     }
 
-    // Prefer fresh in-app copied image (e.g., exact cropped Custom Studio photo) when user hasn't left the app
+    // Prefer fresh in-app copied image from any studio when user hasn't left the app
     if (
       !windowBlurredSinceCopyRef.current &&
       copiedPassportPhotoRef.current?.src &&
-      (copiedPassportPhotoRef.current.source === 'custom' || !copiedPassportPhotoRef.current.osClipboardSynced)
+      (copiedPassportPhotoRef.current.source !== 'passport' || !copiedPassportPhotoRef.current.osClipboardSynced)
     ) {
       const f = await dataUrlToFile(
         copiedPassportPhotoRef.current.src,
@@ -6224,6 +6396,11 @@ export default function App() {
                   setIsCanvaDrawerOpen(true);
                   setMobileTab('preview');
                 }}
+                onUniversalCopy={(src, name, preserve) =>
+                  universalCopyImage(src, name || 'ai-photo.png', 'photo-editor', preserve ?? true)
+                }
+                onUniversalPaste={universalReadClipboardImage}
+                hasCopiedImage={Boolean(copiedPassportPhoto)}
               />
             </div>
           ) : mode === 'bg-remover' ? (
@@ -6305,6 +6482,11 @@ export default function App() {
                   setIsCanvaDrawerOpen(true);
                   setMobileTab('preview');
                 }}
+                onUniversalCopy={(src, name, preserve) =>
+                  universalCopyImage(src, name || 'cutout.png', 'bg-remover', preserve ?? true)
+                }
+                onUniversalPaste={universalReadClipboardImage}
+                hasCopiedImage={Boolean(copiedPassportPhoto)}
               />
             </div>
           ) : mode === 'tools' ? (
@@ -6508,6 +6690,10 @@ export default function App() {
               onNudgeItem={handleNudgeItem}
               onDuplicateItem={handleDuplicateItem}
               onDeleteItem={handleDeleteItem}
+              onOpenPhotoEditor={() => {
+                setMode('photo-editor');
+                setMobileTab('preview');
+              }}
             />
           ) : mode === 'photoprint' ? (
             <PhotoPrintControls
@@ -6552,6 +6738,18 @@ export default function App() {
               onDownloadPdf={() => void handleDownloadPdf()}
               onDownloadImage={(fmt) => void handleDownloadImage(fmt)}
               isExporting={isExporting}
+              onUniversalCopy={(src, name) => universalCopyImage(src, name || 'photo-print.png', 'photoprint', true)}
+              onUniversalPaste={async () => {
+                const copied = await universalReadClipboardImage();
+                if (!copied?.src) {
+                  showClipboardNotice('info', lang === 'bn' ? 'আগে কোনো ছবি কপি করুন' : 'Copy an image first');
+                  return;
+                }
+                const f = await dataUrlToFile(copied.src, copied.fileName || `pasted-${Date.now()}.png`);
+                await handlePhotoPrintUploadBatch([f]);
+                showClipboardNotice('success', lang === 'bn' ? 'ছবি পেস্ট করা হয়েছে' : 'Photo pasted into Photo Print');
+              }}
+              hasCopiedImage={Boolean(copiedPassportPhoto)}
             />
           ) : mode === 'nid' ? (
             <NidControls
@@ -6576,6 +6774,21 @@ export default function App() {
               setColorProfile={setColorProfile}
               dpi={printQuality}
               setDpi={setPrintQuality}
+              onUniversalCopy={(src, name) => universalCopyImage(src, name || 'nid-card.png', 'nid', true)}
+              onUniversalPasteToSide={async (side) => {
+                const copied = await universalReadClipboardImage();
+                if (!copied?.src) {
+                  showClipboardNotice('info', lang === 'bn' ? 'আগে কোনো ছবি কপি করুন' : 'Copy an image first');
+                  return;
+                }
+                setNid((prev) =>
+                  side === 'front'
+                    ? { ...prev, frontImage: copied.src, processedFrontImage: copied.src }
+                    : { ...prev, backImage: copied.src, processedBackImage: copied.src }
+                );
+                showClipboardNotice('success', lang === 'bn' ? 'কার্ডে ছবি পেস্ট করা হয়েছে' : 'Image pasted into NID card');
+              }}
+              hasCopiedImage={Boolean(copiedPassportPhoto)}
             />
           ) : mode === 'lamination' ? (
             <LaminationControls
@@ -6603,6 +6816,18 @@ export default function App() {
               setColorProfile={setColorProfile}
               dpi={printQuality}
               setDpi={setPrintQuality}
+              onUniversalCopy={(src, name) => universalCopyImage(src, name || 'laminate-id.png', 'lamination', true)}
+              onUniversalPasteToSide={async (side) => {
+                const copied = await universalReadClipboardImage();
+                if (!copied?.src) {
+                  showClipboardNotice('info', lang === 'bn' ? 'আগে কোনো ছবি কপি করুন' : 'Copy an image first');
+                  return;
+                }
+                const f = await dataUrlToFile(copied.src, copied.fileName || `laminate-${side}.png`);
+                await handleUploadLaminationSide(side, f);
+                showClipboardNotice('success', lang === 'bn' ? 'কার্ডে ছবি পেস্ট করা হয়েছে' : 'Image pasted into Laminate ID');
+              }}
+              hasCopiedImage={Boolean(copiedPassportPhoto)}
             />
           ) : mode === 'cv' ? (
             <CvControls
@@ -6615,6 +6840,9 @@ export default function App() {
               onDownloadCvPdf={() => void handleDownloadPdf()}
               onResetCv={() => setCvData(createEmptyCvData(cvData.templateId, cvData.cvLang))}
               isExporting={isExporting}
+              onCopyPage={() =>
+                handleCopyExportNodeAsImage('cv-clean-export-node', 'cv-page.png', 'cv')
+              }
             />
           ) : mode === 'readydocs' ? (
             <ReadyDocControls
@@ -6627,6 +6855,9 @@ export default function App() {
               onPrintDoc={handleDirectPrint}
               onDownloadDocPdf={() => void handleDownloadPdf()}
               isExporting={isExporting}
+              onCopyPage={() =>
+                handleCopyExportNodeAsImage('readydoc-clean-export-node', 'ready-doc.png', 'readydocs')
+              }
             />
           ) : (
             <DocumentControls
@@ -6663,6 +6894,20 @@ export default function App() {
               setColorProfile={setColorProfile}
               dpi={printQuality}
               setDpi={setPrintQuality}
+              onUniversalCopy={(src, name) => universalCopyImage(src, name || 'document-page.png', 'document', true)}
+              onUniversalPaste={async () => {
+                const copied = await universalReadClipboardImage();
+                if (!copied?.src) {
+                  showClipboardNotice('info', lang === 'bn' ? 'আগে কোনো ছবি কপি করুন' : 'Copy an image first');
+                  return;
+                }
+                const f = await dataUrlToFile(copied.src, copied.fileName || `pasted-page-${Date.now()}.png`);
+                const dt = new DataTransfer();
+                dt.items.add(f);
+                await handleUploadDocuments(dt.files);
+                showClipboardNotice('success', lang === 'bn' ? 'ছবি পেজ হিসেবে পেস্ট হয়েছে' : 'Pasted as document page');
+              }}
+              hasCopiedImage={Boolean(copiedPassportPhoto)}
             />
           )}
           </div>

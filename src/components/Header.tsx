@@ -78,7 +78,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCustomDownload,
 }) => {
   const t = translations[lang];
-  const [showFileMenu, setShowFileMenu] = useState(false);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [mobileMenu, setMobileMenu] = useState<'none' | 'download' | 'more'>('none');
@@ -379,6 +378,17 @@ export const Header: React.FC<HeaderProps> = ({
                       <FolderUp className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                       <span>{lang === 'bn' ? 'ব্যাকআপ লোড করুন' : 'Open Project Backup'}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenu('none');
+                        onOpenShortcuts();
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <span>{lang === 'bn' ? 'কিবোর্ড শর্টকাট (?)' : 'Keyboard Shortcuts (?)'}</span>
+                    </button>
                     <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
                     <button
                       type="button"
@@ -436,7 +446,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* DESKTOP SINGLE-ROW STUDIO TOPBAR (lg: and above — Left Vertical Rail holds Service Tabs) */}
       <div className="hidden lg:flex w-full px-3.5 h-13 items-center justify-between gap-4">
-        {/* Zone 1: Brand + File + Resize + Undo/Redo */}
+        {/* Zone 1: Brand + Resize + Undo/Redo */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -453,108 +463,6 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <div className="h-5 w-px bg-[#E7E0D3] dark:bg-slate-700 mx-1" />
-
-          {/* File Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowFileMenu((v) => !v)}
-              className="px-2.5 py-1.5 rounded-lg hover:bg-[#FAF7F2] dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <span>{lang === 'bn' ? 'ফাইল' : 'File'}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-            </button>
-
-            {showFileMenu && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setShowFileMenu(false)}
-                />
-                <div className="glass-dropdown studio-dropdown-enter absolute left-0 mt-2 w-60 rounded-xl py-1.5 z-40 text-xs text-slate-800 dark:text-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onExportJson();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{lang === 'bn' ? 'প্রজেক্ট ব্যাকআপ সেভ (JSON)' : 'Save Project Backup'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      fileInputRef.current?.click();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <FolderUp className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{lang === 'bn' ? 'ব্যাকআপ লোড করুন' : 'Open Project Backup'}</span>
-                  </button>
-                  <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onDownloadPdf();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <FileDown className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400 shrink-0" />
-                    <span>{t.downloadPdf}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onDownloadPng();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{t.downloadPng}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onDownloadJpg();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-slate-800 dark:text-slate-300 shrink-0" />
-                    <span>{t.downloadJpg}</span>
-                  </button>
-                  <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onOpenShortcuts();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{lang === 'bn' ? 'কিবোর্ড শর্টকাট (?)' : 'Keyboard Shortcuts'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFileMenu(false);
-                      onReset();
-                    }}
-                    className="w-full text-left px-3.5 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 cursor-pointer font-medium"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                    <span>{lang === 'bn' ? 'সবকিছু রিসেট করুন' : 'Reset Workspace'}</span>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
 
           {/* Resize Shortcut */}
           {onResizeClick && mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (

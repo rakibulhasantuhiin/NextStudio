@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  ClipboardPaste,
+  Copy,
   Crop,
   Edit3,
   FileDown,
@@ -62,6 +64,9 @@ interface Props {
   setColorProfile: (p: ColorProfile) => void;
   dpi: PrintQuality;
   setDpi: (d: PrintQuality) => void;
+  onUniversalCopy?: (src: string, fileName?: string) => void | Promise<void>;
+  onUniversalPaste?: () => void | Promise<void>;
+  hasCopiedImage?: boolean;
 }
 
 type DocTab = 'pages' | 'fit' | 'paper';
@@ -97,6 +102,9 @@ export const DocumentControls: React.FC<Props> = ({
   setColorProfile,
   dpi,
   setDpi,
+  onUniversalCopy,
+  onUniversalPaste,
+  hasCopiedImage = false,
 }) => {
   const t = translations[lang];
   const [activeTab, setActiveTab] = useState<DocTab>('pages');
@@ -279,6 +287,29 @@ export const DocumentControls: React.FC<Props> = ({
               />
             </label>
 
+            {onUniversalPaste && (
+              <button
+                type="button"
+                onClick={() => void onUniversalPaste()}
+                className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  hasCopiedImage
+                    ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-amber-500 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {lang === 'bn'
+                    ? hasCopiedImage
+                      ? 'কপি করা ছবি পেজ হিসেবে পেস্ট করুন'
+                      : 'ক্লিপবোর্ড থেকে পেজ পেস্ট (Ctrl+V)'
+                    : hasCopiedImage
+                    ? 'Paste Copied Image as Page'
+                    : 'Paste Image as Page (Ctrl+V)'}
+                </span>
+              </button>
+            )}
+
             {/* Primary Batch Actions: Print All Together & Download All Pages as One PDF */}
             {pages.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
@@ -387,6 +418,18 @@ export const DocumentControls: React.FC<Props> = ({
                               <ArrowDown className="w-3 h-3" />
                             </button>
                           </>
+                        )}
+                        {onUniversalCopy && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUniversalCopy(p.processedSrc || p.originalSrc, p.name)
+                            }
+                            className="p-1 rounded-md text-slate-500 hover:text-amber-600 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                            title={lang === 'en' ? 'Copy page image' : 'পেজ কপি করুন'}
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
                         )}
                         <button
                           type="button"

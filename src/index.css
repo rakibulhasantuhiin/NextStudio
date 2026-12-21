@@ -132,9 +132,9 @@
 }
 
 .dark .glass-card {
-  background: #ffffff;
-  border: 1px solid #eae4d8;
-  box-shadow: 0 12px 34px -10px rgba(17, 24, 39, 0.25);
+  background: #0f1422;
+  border: 1px solid #1e293b;
+  box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.55);
 }
 
 /* Floating White Action Strip / Toolbar */

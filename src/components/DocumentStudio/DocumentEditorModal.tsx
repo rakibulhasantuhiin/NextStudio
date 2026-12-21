@@ -213,8 +213,8 @@ export const DocumentEditorModal: React.FC<Props> = ({
         {/* Body */}
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 overflow-y-auto">
           {/* Preview Panel */}
-          <div className="md:col-span-7 bg-slate-950 p-4 sm:p-6 flex flex-col items-center justify-center min-h-[260px] relative">
-            <div className="relative max-w-full max-h-[360px] flex items-center justify-center rounded-lg overflow-hidden border border-slate-800 shadow-2xl bg-white">
+          <div className="md:col-span-7 bg-[#F4EFE6] dark:bg-slate-950 p-4 sm:p-6 flex flex-col items-center justify-center min-h-[260px] relative">
+            <div className="relative max-w-full max-h-[360px] flex items-center justify-center rounded-lg overflow-hidden border border-[#E6DFD3] dark:border-slate-800 shadow-lg dark:shadow-2xl bg-white">
               <img
                 src={previewSrc}
                 alt={page.name}
@@ -233,7 +233,7 @@ export const DocumentEditorModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setRotation((r) => r - 90)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs flex items-center gap-1.5 hover:bg-slate-800 transition cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-[#E6DFD3] dark:border-slate-700 text-slate-800 dark:text-white text-xs flex items-center gap-1.5 hover:bg-amber-50 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{lang === 'en' ? 'Rotate -90°' : '-৯০° ঘোরান'}</span>
@@ -241,7 +241,7 @@ export const DocumentEditorModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setRotation((r) => r + 90)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs flex items-center gap-1.5 hover:bg-slate-800 transition cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-[#E6DFD3] dark:border-slate-700 text-slate-800 dark:text-white text-xs flex items-center gap-1.5 hover:bg-amber-50 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>{lang === 'en' ? 'Rotate +90°' : '+৯০° ঘোরান'}</span>
@@ -251,8 +251,8 @@ export const DocumentEditorModal: React.FC<Props> = ({
                 onClick={() => setFlipH((f) => !f)}
                 className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1 transition cursor-pointer ${
                   flipH
-                    ? 'bg-blue-600 border-blue-500 text-white'
-                    : 'bg-slate-900 border-slate-700 text-white hover:bg-slate-800'
+                    ? 'bg-amber-500 border-amber-500 text-white'
+                    : 'bg-white dark:bg-slate-900 border-[#E6DFD3] dark:border-slate-700 text-slate-800 dark:text-white hover:bg-amber-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <FlipHorizontal className="w-3.5 h-3.5" />
@@ -263,8 +263,8 @@ export const DocumentEditorModal: React.FC<Props> = ({
                 onClick={() => setFlipV((f) => !f)}
                 className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1 transition cursor-pointer ${
                   flipV
-                    ? 'bg-blue-600 border-blue-500 text-white'
-                    : 'bg-slate-900 border-slate-700 text-white hover:bg-slate-800'
+                    ? 'bg-amber-500 border-amber-500 text-white'
+                    : 'bg-white dark:bg-slate-900 border-[#E6DFD3] dark:border-slate-700 text-slate-800 dark:text-white hover:bg-amber-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <FlipVertical className="w-3.5 h-3.5" />

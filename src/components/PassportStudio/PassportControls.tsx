@@ -127,6 +127,7 @@ interface Props {
   onDeleteItem?: (id: string) => void;
   controlledTab?: 'photos' | 'layout' | 'paper';
   onControlledTabChange?: (tab: 'photos' | 'layout' | 'paper') => void;
+  onOpenPhotoEditor?: () => void;
 }
 
 type PassportTab = 'photos' | 'layout' | 'paper';
@@ -212,6 +213,7 @@ export const PassportControls: React.FC<Props> = ({
   onDeleteItem,
   controlledTab,
   onControlledTabChange,
+  onOpenPhotoEditor,
 }) => {
   const [internalTab, setInternalTab] = useState<PassportTab>('photos');
   const activeTab = controlledTab ?? internalTab;
@@ -761,155 +763,15 @@ export const PassportControls: React.FC<Props> = ({
                 )}
               </div>
             )}
-          </div>
-
-          {/* STEP 2 CARD: AUTO STUDIO PASSPORT UPLOAD + THUMBNAILS + WEBCAM + AUTO BG/ENHANCE */}
-          <div
-            onContextMenu={(e) => openLeftContextMenu(e, 'auto-studio')}
-            className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3"
-          >
-            {/* Step Heading */}
-            <div className="flex items-start justify-between gap-2.5">
-              <div className="flex items-start gap-2.5 min-w-0">
-                <span className="w-6 h-6 rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                  {lang === 'bn' ? '২' : '2'}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                      {lang === 'bn' ? 'অটো স্টুডিও পাসপোর্ট' : 'Auto Studio Passport'}
-                    </h3>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    {coupleMode
-                      ? lang === 'bn'
-                        ? 'কাপল পাসপোর্টের জন্য ২টি ছবি দিন (ছেলে বামে + মেয়ে ডানে)'
-                        : 'Select 2 photos for Couple Passport (Boy Left + Girl Right)'
-                      : lang === 'bn'
-                      ? 'আগে ছবি ক্রপ ও সোজা করুন — ঠিক আছে দিলে অটো ব্যাকগ্রাউন্ড রিমুভ হবে'
-                      : 'Straighten & crop first — Apply runs auto background removal'}
-                  </p>
-                </div>
-              </div>
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-            </div>
-
-            {/* Dashed Dropzone */}
-            <div
-              onDragEnter={(e) => {
-                e.preventDefault();
-                setSmartDragOver(true);
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setSmartDragOver(true);
-              }}
-              onDragLeave={() => setSmartDragOver(false)}
-              onDrop={handleDrop}
-              onClick={() => {
-                if (!isAiGenerating && !isUploading) mainFileInputRef.current?.click();
-              }}
-              className={`rounded-xl border-2 border-dashed p-5 text-center transition cursor-pointer ${
-                isAiGenerating || isUploading
-                  ? 'border-blue-400/60 bg-blue-50/40 dark:bg-blue-950/20 cursor-wait'
-                  : smartDragOver
-                  ? 'border-blue-600 bg-blue-100/60 dark:bg-blue-950/45 scale-[1.01]'
-                  : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30 hover:border-blue-500 hover:bg-blue-50/35 dark:hover:bg-blue-950/25'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1.5">
-                {isAiGenerating || isUploading ? (
-                  <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
-                ) : (
-                  <Upload className="w-6 h-6 text-slate-500 dark:text-slate-400" />
-                )}
-                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                  {isAiGenerating
-                    ? aiStatusText || (lang === 'bn' ? 'প্রসেস হচ্ছে...' : 'Processing...')
-                    : lang === 'bn'
-                    ? 'ছবি বা ডকুমেন্ট বেছে নিন'
-                    : 'Choose Photo or File'}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {lang === 'bn'
-                    ? 'ক্লিক, ড্র্যাগ-ড্রপ বা রাইট-ক্লিক পেস্ট · JPG, PNG'
-                    : 'Click, drag & drop, or right-click paste · JPG, PNG'}
-                </span>
-              </div>
-            </div>
-
-            {/* Couple Mode 2-file helper strip when 1st photo is staged */}
-            {coupleMode && !isAiGenerating && (pendingBoyFile || pendingGirlFile) && (
-              <div className="p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-300/60 dark:border-blue-800 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-blue-800 dark:text-blue-200">
-                    {lang === 'bn'
-                      ? 'দ্বিতীয় ছবিটি সিলেক্ট করুন (অটো কাপল তৈরি হবে):'
-                      : 'Select 2nd photo to create Couple Passport:'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPendingBoyFile(null);
-                      setPendingGirlFile(null);
-                    }}
-                    className="p-1 text-slate-400 hover:text-red-500 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => boySlotInputRef.current?.click()}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1 cursor-pointer ${
-                      pendingBoyFile
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-white dark:bg-slate-900 border-blue-400/50 text-blue-700 dark:text-blue-300'
-                    }`}
-                  >
-                    {pendingBoyFile ? <Check className="w-3 h-3" /> : <Upload className="w-3 h-3" />}
-                    <span>{lang === 'bn' ? 'ছেলে (বামে)' : 'Boy (Left)'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => girlSlotInputRef.current?.click()}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1 cursor-pointer ${
-                      pendingGirlFile
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-white dark:bg-slate-900 border-pink-400/50 text-pink-700 dark:text-pink-300'
-                    }`}
-                  >
-                    {pendingGirlFile ? <Check className="w-3 h-3" /> : <Upload className="w-3 h-3" />}
-                    <span>{lang === 'bn' ? 'মেয়ে (ডানে)' : 'Girl (Right)'}</span>
-                  </button>
-                </div>
-                {(pendingBoyFile || pendingGirlFile) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const b = pendingBoyFile;
-                      setPendingBoyFile(pendingGirlFile);
-                      setPendingGirlFile(b);
-                    }}
-                    className="w-full py-1 rounded-lg text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-white/60 flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <ArrowLeftRight className="w-3 h-3" />
-                    <span>{lang === 'bn' ? 'বাম ↔ ডান অদল-বদল' : 'Swap Boy ↔ Girl'}</span>
-                  </button>
-                )}
-              </div>
-            )}
-
             {/* Uploaded Thumbnails Verification Strip */}
             {photos.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2 pt-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   <Check className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {lang === 'bn'
-                      ? `${photos.length}টি ফাইল বাছা হয়েছে — নিচে দেখে নিন ঠিক ফাইলটাই কি না`
-                      : `${photos.length} file(s) selected — verify thumbnail below`}
+                      ? `${photos.length}টি ফাইল যুক্ত হয়েছে`
+                      : `${photos.length} file(s) added`}
                   </span>
                 </div>
 
@@ -925,8 +787,8 @@ export const PassportControls: React.FC<Props> = ({
                         onContextMenu={(e) => openLeftContextMenu(e, 'direct', idx)}
                         className={`relative rounded-xl border p-1.5 transition cursor-pointer bg-white dark:bg-slate-900 ${
                           isSelected
-                            ? 'border-blue-600 ring-2 ring-blue-500/20'
-                            : 'border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                            ? 'border-amber-500 ring-2 ring-amber-500/20'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-amber-400'
                         }`}
                       >
                         <button
@@ -943,7 +805,7 @@ export const PassportControls: React.FC<Props> = ({
 
                         <div className="aspect-[4/4.3] w-full rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
                           <img
-                            src={item.rawOriginalSrc || item.processedSrc || item.originalSrc}
+                            src={item.processedSrc || item.originalSrc || item.rawOriginalSrc}
                             alt={item.fileName || `Photo ${idx + 1}`}
                             className="w-full h-full object-cover"
                           />
@@ -969,13 +831,12 @@ export const PassportControls: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenWebcam}
-              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/30 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <Camera className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Camera className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
               <span>{lang === 'bn' ? 'ওয়েবক্যাম থেকে ছবি তুলুন' : 'Capture from Webcam'}</span>
             </button>
 
-            {/* Inline Processing Error Banner */}
             {aiError && (
               <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-[11px] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -991,128 +852,31 @@ export const PassportControls: React.FC<Props> = ({
                 )}
               </div>
             )}
-
-            {/* Auto Background Removal & Studio Quality Panel */}
-            <div className="rounded-xl border border-dashed border-slate-300/90 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-800/40 p-3 space-y-2.5">
-              {/* Auto BG Replace Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoBgRemove}
-                  onChange={(e) => setAutoBgRemove(e.target.checked)}
-                  className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
-                />
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  {lang === 'bn'
-                    ? 'ব্যাকগ্রাউন্ড স্বয়ংক্রিয়ভাবে বদলে দিন'
-                    : 'Automatically replace background'}
-                </span>
-              </label>
-
-              {/* Color Swatches: White, Blue, Soft Blue, Custom */}
-              <div className="flex items-center gap-1.5 flex-wrap pl-1">
-                <button
-                  type="button"
-                  onClick={() => onSelectBackdrop('white')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                    selectedBgPreset === 'white'
-                      ? 'bg-blue-600/10 border-blue-600 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
-                  }`}
-                >
-                  <span className="w-3 h-3 rounded-full bg-white border border-slate-300 shrink-0" />
-                  <span>{lang === 'bn' ? 'সাদা' : 'White'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectBackdrop('classic-blue')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                    selectedBgPreset === 'classic-blue'
-                      ? 'bg-blue-600/10 border-blue-600 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
-                  }`}
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#1B8CF2] shrink-0" />
-                  <span>{lang === 'bn' ? 'নীল' : 'Blue'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectBackdrop('soft-blue')}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                    selectedBgPreset === 'soft-blue'
-                      ? 'bg-blue-600/10 border-blue-600 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
-                  }`}
-                >
-                  <span className="w-3 h-3 rounded-full bg-[#4EB0F7] shrink-0" />
-                  <span>{lang === 'bn' ? 'হালকা নীল' : 'Soft Blue'}</span>
-                </button>
-
-                <label
-                  title={lang === 'bn' ? 'পছন্দমতো রঙ পিন/সিলেক্ট করুন' : 'Pick Custom Color'}
-                  className={`h-8 px-2 rounded-lg border flex items-center gap-1.5 cursor-pointer bg-white dark:bg-slate-900 ${
-                    selectedBgPreset === 'custom'
-                      ? 'border-blue-600 ring-1 ring-blue-500/30 text-blue-700 dark:text-blue-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <input
-                    type="color"
-                    value={customBgColor}
-                    onChange={(e) => onSelectBackdrop('custom', e.target.value)}
-                    className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
-                  />
-                  <span className="text-[11px] font-bold">
-                    {lang === 'bn' ? 'কাস্টম' : 'Custom'}
-                  </span>
-                </label>
-              </div>
-
-              {/* Studio Enhance Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer select-none pt-0.5">
-                <input
-                  type="checkbox"
-                  checked={autoStudioEnhance}
-                  onChange={(e) => setAutoStudioEnhance(e.target.checked)}
-                  className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
-                />
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  {lang === 'bn'
-                    ? 'ছবি স্টুডিও-মানের করুন (রঙ, আলো ও ধার ঠিক করা)'
-                    : 'Studio-quality portrait enhance (tone, light & crispness)'}
-                </span>
-              </label>
-
-              {/* Intensity Dropdown */}
-              <div className="flex items-center gap-2.5 pl-1">
-                <span className="text-xs text-slate-600 dark:text-slate-300">
-                  {lang === 'bn' ? 'মাত্রা:' : 'Level:'}
-                </span>
-                <select
-                  value={enhanceIntensity}
-                  onChange={(e) =>
-                    setEnhanceIntensity(e.target.value as StudioEnhanceIntensity)
-                  }
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:border-blue-500"
-                >
-                  <option value="light">{lang === 'bn' ? 'হালকা' : 'Light'}</option>
-                  <option value="normal">{lang === 'bn' ? 'স্বাভাবিক' : 'Normal'}</option>
-                  <option value="strong">{lang === 'bn' ? 'জোরালো' : 'Strong'}</option>
-                </select>
-              </div>
-
-              {/* Helpful Status Summary when cutout exists */}
-              {activePhoto?.cutoutSrc && (
-                <p className="text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400 pt-1 border-t border-slate-200/70 dark:border-white/10">
-                  {lang === 'bn'
-                    ? '✅ ব্যাকগ্রাউন্ড নিখুঁতভাবে বদলানো হয়েছে এবং ছবি স্টুডিও-মানের করা হয়েছে — ডানপাশে আগে/পরে মিলিয়ে দেখুন বা ক্রপ ও সোজা করুন।'
-                    : '✅ Background removed cleanly & portrait studio-enhanced — compare Before/After or Crop & Straighten on the right.'}
-                </p>
-              )}
-            </div>
           </div>
+
+          {/* Redirect Banner: Auto AI Passport lives in Photo Editor */}
+          {onOpenPhotoEditor && (
+            <button
+              type="button"
+              onClick={onOpenPhotoEditor}
+              className="w-full text-left rounded-xl border border-[#F4C77B] dark:border-amber-800/70 bg-[#FFF8EB] dark:bg-amber-950/25 hover:bg-[#FFF1D6] dark:hover:bg-amber-950/45 px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-900 dark:text-amber-100 block leading-tight">
+                    {lang === 'bn' ? 'অটো এআই পাসপোর্ট ও ব্যাকগ্রাউন্ড?' : 'Need AI Auto Passport & BG?'}
+                  </span>
+                  <span className="text-[11px] text-slate-600 dark:text-amber-200/80 block truncate">
+                    {lang === 'bn'
+                      ? 'ফটো এডিটরে অটো ক্রপ, পোশাক ও ব্যাকগ্রাউন্ড বদলান'
+                      : 'Use Photo Editor for auto crop, outfit & BG'}
+                  </span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
+            </button>
+          )}
 
           {/* SECTION 3 CARD: PER-PHOTO PRINT COPY ALLOCATION ("প্রিন্টে কোন ছবি কয়টা?") — ALWAYS VISIBLE */}
           {(() => {
@@ -1718,7 +1482,7 @@ export const PassportControls: React.FC<Props> = ({
               title={lang === 'bn' ? 'নির্বাচিত ছবি কন্ট্রোল' : 'Selected Sheet Item'}
               meta={`${selectedItem.width} × ${selectedItem.height} mm`}
             >
-              <div className="p-3 rounded-xl bg-slate-900 text-white space-y-2.5">
+              <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-900 border border-[#E6DFD3] dark:border-slate-700 text-slate-900 dark:text-white space-y-2.5">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {onToggleItemSize && (
                     <button
@@ -1729,7 +1493,7 @@ export const PassportControls: React.FC<Props> = ({
                           isSelectedItemStamp ? 'bd-passport' : 'bd-stamp'
                         )
                       }
-                      className="py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="py-1.5 px-2.5 rounded-lg bg-[#E58D00] hover:bg-[#D17D00] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       {isSelectedItemStamp
                         ? lang === 'bn'
@@ -1742,11 +1506,11 @@ export const PassportControls: React.FC<Props> = ({
                   )}
 
                   {onNudgeItem && (
-                    <div className="flex items-center gap-0.5 bg-slate-800 p-0.5 rounded-lg border border-slate-700">
+                    <div className="flex items-center gap-0.5 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-[#E6DFD3] dark:border-slate-700">
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, -1, 0)}
-                        className="p-1.5 hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Left"
                       >
                         <ArrowLeft className="w-3 h-3" />
@@ -1754,7 +1518,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 1, 0)}
-                        className="p-1.5 hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Right"
                       >
                         <ArrowRight className="w-3 h-3" />
@@ -1762,7 +1526,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 0, -1)}
-                        className="p-1.5 hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Up"
                       >
                         <ArrowUp className="w-3 h-3" />
@@ -1770,7 +1534,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 0, 1)}
-                        className="p-1.5 hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Down"
                       >
                         <ArrowDown className="w-3 h-3" />
@@ -1782,7 +1546,7 @@ export const PassportControls: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => onDuplicateItem(selectedItem.id)}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
                       title={lang === 'bn' ? 'কপি' : 'Duplicate'}
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -1792,7 +1556,7 @@ export const PassportControls: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => onDeleteItem(selectedItem.id)}
-                      className="p-1.5 rounded-lg bg-red-950/70 hover:bg-red-700 text-red-300 hover:text-white cursor-pointer"
+                      className="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-900 hover:bg-red-600 text-red-600 dark:text-red-300 hover:text-white cursor-pointer"
                       title={lang === 'bn' ? 'মুছুন' : 'Delete'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1801,8 +1565,8 @@ export const PassportControls: React.FC<Props> = ({
                 </div>
 
                 {photos.length > 1 && onSwitchItemPhoto && (
-                  <div className="pt-2 border-t border-slate-800">
-                    <span className="text-[10px] text-slate-400 block mb-1.5">
+                  <div className="pt-2 border-t border-[#E6DFD3] dark:border-slate-800">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1.5">
                       {lang === 'bn' ? 'স্লটের ছবি পরিবর্তন:' : 'Assign photo to slot:'}
                     </span>
                     <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -1815,8 +1579,8 @@ export const PassportControls: React.FC<Props> = ({
                             onClick={() => onSwitchItemPhoto(selectedItem.id, p.id)}
                             className={`p-1 rounded-md flex items-center gap-1 border text-[11px] font-semibold cursor-pointer shrink-0 ${
                               isThisPhoto
-                                ? 'bg-blue-600 border-blue-400 text-white'
-                                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+                                ? 'bg-[#E58D00] border-amber-500 text-white'
+                                : 'bg-white dark:bg-slate-800 border-[#E6DFD3] dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-700'
                             }`}
                           >
                             <img
@@ -2007,33 +1771,20 @@ export const PassportControls: React.FC<Props> = ({
           }}
         >
           {onPasteImage && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setLeftContextMenu(null);
-                  onPasteImage('direct');
-                }}
-                className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <ClipboardPaste className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
-                </span>
-                <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLeftContextMenu(null);
-                  onPasteImage('auto-studio');
-                }}
-                className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-2 text-left font-medium cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ + ব্যাকগ্রাউন্ড)' : 'Paste via Auto Studio (Crop & BG)'}</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setLeftContextMenu(null);
+                onPasteImage('direct');
+              }}
+              className="w-full px-2.5 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+                <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
+            </button>
           )}
 
           {((leftContextMenu.photoIdx !== undefined && photos[leftContextMenu.photoIdx]) ||

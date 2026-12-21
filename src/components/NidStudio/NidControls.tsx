@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
   AlignCenter,
+  ClipboardPaste,
+  Copy,
   Edit3,
   Sparkles,
   Trash2,
@@ -45,6 +47,9 @@ interface Props {
   setColorProfile: (p: 'srgb' | 'cmyk' | 'bw') => void;
   dpi: 150 | 300 | 600;
   setDpi: (dpi: 150 | 300 | 600) => void;
+  onUniversalCopy?: (src: string, fileName?: string) => void | Promise<void>;
+  onUniversalPasteToSide?: (side: 'front' | 'back') => void | Promise<void>;
+  hasCopiedImage?: boolean;
 }
 
 type NidTab = 'upload' | 'size' | 'paper';
@@ -67,6 +72,9 @@ export const NidControls: React.FC<Props> = ({
   setColorProfile,
   dpi,
   setDpi,
+  onUniversalCopy,
+  onUniversalPasteToSide,
+  hasCopiedImage = false,
 }) => {
   const [activeTab, setActiveTab] = useState<NidTab>('upload');
   const frontInputRef = useRef<HTMLInputElement>(null);
@@ -181,32 +189,63 @@ export const NidControls: React.FC<Props> = ({
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                     {lang === 'en' ? 'Front Side' : 'সামনের অংশ'}
                   </span>
-                  {nid.frontImage && (
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5">
+                    {onUniversalPasteToSide && (
                       <button
                         type="button"
-                        onClick={() => setEditorSide('front')}
-                        className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Edit Front' : 'এডিট'}
+                        onClick={() => void onUniversalPasteToSide('front')}
+                        className={`p-1 rounded cursor-pointer ${
+                          hasCopiedImage
+                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title={lang === 'en' ? 'Paste into Front' : 'সামনের অংশে পেস্ট'}
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <ClipboardPaste className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNid((prev) => ({
-                            ...prev,
-                            frontImage: '',
-                            processedFrontImage: '',
-                          }))
-                        }
-                        className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Delete' : 'মুছুন'}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {nid.frontImage && (
+                      <>
+                        {onUniversalCopy && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUniversalCopy(
+                                nid.processedFrontImage || nid.frontImage || '',
+                                'nid-front.png'
+                              )
+                            }
+                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            title={lang === 'en' ? 'Copy Front' : 'কপি'}
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditorSide('front')}
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Edit Front' : 'এডিট'}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNid((prev) => ({
+                              ...prev,
+                              frontImage: '',
+                              processedFrontImage: '',
+                            }))
+                          }
+                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Delete' : 'মুছুন'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div
                   onClick={() => frontInputRef.current?.click()}
@@ -242,32 +281,63 @@ export const NidControls: React.FC<Props> = ({
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                     {lang === 'en' ? 'Back Side' : 'পেছনের অংশ'}
                   </span>
-                  {nid.backImage && (
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5">
+                    {onUniversalPasteToSide && (
                       <button
                         type="button"
-                        onClick={() => setEditorSide('back')}
-                        className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Edit Back' : 'এডিট'}
+                        onClick={() => void onUniversalPasteToSide('back')}
+                        className={`p-1 rounded cursor-pointer ${
+                          hasCopiedImage
+                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title={lang === 'en' ? 'Paste into Back' : 'পেছনের অংশে পেস্ট'}
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <ClipboardPaste className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNid((prev) => ({
-                            ...prev,
-                            backImage: '',
-                            processedBackImage: '',
-                          }))
-                        }
-                        className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Delete' : 'মুছুন'}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {nid.backImage && (
+                      <>
+                        {onUniversalCopy && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUniversalCopy(
+                                nid.processedBackImage || nid.backImage || '',
+                                'nid-back.png'
+                              )
+                            }
+                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            title={lang === 'en' ? 'Copy Back' : 'কপি'}
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditorSide('back')}
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Edit Back' : 'এডিট'}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNid((prev) => ({
+                              ...prev,
+                              backImage: '',
+                              processedBackImage: '',
+                            }))
+                          }
+                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Delete' : 'মুছুন'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div
                   onClick={() => backInputRef.current?.click()}

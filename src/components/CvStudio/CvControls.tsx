@@ -3,6 +3,7 @@ import {
   Bold,
   Briefcase,
   Camera,
+  Copy,
   FileDown,
   GraduationCap,
   Highlighter,
@@ -60,6 +61,7 @@ interface CvControlsProps {
   onDownloadCvPdf: () => void;
   onResetCv: () => void;
   isExporting?: boolean;
+  onCopyPage?: () => void | Promise<void>;
 }
 
 type InspectorTab = 'design' | 'basic' | 'career' | 'personal';
@@ -74,6 +76,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
   onDownloadCvPdf,
   onResetCv,
   isExporting = false,
+  onCopyPage,
 }) => {
   const isBn = lang === 'bn';
   const [activeTab, setActiveTab] = useState<InspectorTab>('basic');
@@ -152,6 +155,16 @@ export const CvControls: React.FC<CvControlsProps> = ({
             <span>{isBn ? 'প্রিন্ট করুন' : 'Print CV'}</span>
           </button>
         </div>
+        {onCopyPage && (
+          <button
+            type="button"
+            onClick={() => void onCopyPage()}
+            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800 hover:border-amber-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+            <span>{isBn ? 'সিভি পেজ কপি করুন (কাস্টমে পেস্ট করুন)' : 'Copy CV Page (Paste in Any Studio)'}</span>
+          </button>
+        )}
       </div>
 
       {/* Inspector Section Tabs */}

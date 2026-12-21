@@ -58,6 +58,9 @@ interface AiPhotoEditorWorkspaceProps {
     imageDataUrl: string;
     sizeId: PhotoPrintSizeId;
   }) => void;
+  onUniversalCopy?: (src: string, fileName?: string, preserveFullCrop?: boolean) => void | Promise<void>;
+  onUniversalPaste?: () => Promise<{ src: string; fileName?: string } | null>;
+  hasCopiedImage?: boolean;
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -73,6 +76,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
   lang,
   onSendToPassportSheet,
   onSendToPhotoPrint,
+  onUniversalCopy,
+  onUniversalPaste,
+  hasCopiedImage = false,
 }) => {
   const [photoSize, setPhotoSize] = useState<AiPhotoSizeId>('passport');
   const [bgColor, setBgColor] = useState<AiBgPresetId>('classic-blue');
@@ -205,12 +211,46 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
           }
         }
       }
+      if (onUniversalPaste) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const file = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          if (dualMode && sourceImage && !dualSecondImage) {
+            await handleUploadSecondaryFile(file, true);
+          } else {
+            await handleUploadPrimaryFile(file, true);
+          }
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট হয়েছে' : 'Copied photo pasted');
+          return;
+        }
+      }
       showToast(
         lang === 'bn'
           ? 'ক্লিপবোর্ডে কোনো ছবি পাওয়া যায়নি। Ctrl+V চেপে বা ছবি কপি করে চেষ্টা করুন।'
           : 'No image found in clipboard.'
       );
     } catch {
+      if (onUniversalPaste) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const file = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          if (dualMode && sourceImage && !dualSecondImage) {
+            await handleUploadSecondaryFile(file, true);
+          } else {
+            await handleUploadPrimaryFile(file, true);
+          }
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট হয়েছে' : 'Copied photo pasted');
+          return;
+        }
+      }
       showToast(
         lang === 'bn'
           ? 'ক্লিপবোর্ড অনুমতির জন্য Ctrl+V ব্যবহার করুন'
@@ -222,6 +262,11 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
   const handleCopyActiveImage = async () => {
     const targetUrl = generatedImage || sourceImage;
     if (!targetUrl) return;
+    if (onUniversalCopy) {
+      await onUniversalCopy(targetUrl, `ai-photo-${photoSize}.png`, true);
+      showToast(lang === 'bn' ? 'ছবি কপি করা হয়েছে — যেকোনো স্টুডিওতে পেস্ট করুন' : 'Photo copied — paste in any studio');
+      return;
+    }
     try {
       const resp = await fetch(targetUrl);
       const blob = await resp.blob();
@@ -250,16 +295,35 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
       if (tag === 'input' || tag === 'textarea') return;
       const items = Array.from(e.clipboardData?.items || []);
       const imgItem = items.find((i) => i.type.startsWith('image/'));
-      if (!imgItem) return;
-      const file = imgItem.getAsFile();
-      if (!file) return;
-      e.preventDefault();
-      if (dualMode && sourceImage && !dualSecondImage) {
-        await handleUploadSecondaryFile(file, true);
-      } else {
-        await handleUploadPrimaryFile(file, true);
+      if (imgItem) {
+        const file = imgItem.getAsFile();
+        if (!file) return;
+        e.preventDefault();
+        if (dualMode && sourceImage && !dualSecondImage) {
+          await handleUploadSecondaryFile(file, true);
+        } else {
+          await handleUploadPrimaryFile(file, true);
+        }
+        showToast(lang === 'bn' ? 'ছবি পেস্ট করা হয়েছে' : 'Photo pasted');
+        return;
       }
-      showToast(lang === 'bn' ? 'ছবি পেস্ট করা হয়েছে' : 'Photo pasted');
+      if (onUniversalPaste && hasCopiedImage) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          e.preventDefault();
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const file = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          if (dualMode && sourceImage && !dualSecondImage) {
+            await handleUploadSecondaryFile(file, true);
+          } else {
+            await handleUploadPrimaryFile(file, true);
+          }
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট হয়েছে' : 'Copied photo pasted');
+        }
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -268,7 +332,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('paste', onPaste);
     };
-  }, [dualMode, sourceImage, dualSecondImage, lang]);
+  }, [dualMode, sourceImage, dualSecondImage, lang, hasCopiedImage, onUniversalPaste]);
 
   const handleResetOptions = () => {
     setPhotoSize('passport');
@@ -1012,14 +1076,16 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 void handleUploadPrimaryFile(files[0], true);
               }
             }}
-            className={`relative bg-[#131b2e] rounded-2xl border-2 transition min-h-[540px] lg:min-h-[650px] p-4 sm:p-6 flex flex-col items-center justify-between overflow-hidden ${
-              isDragOver ? 'border-amber-400 ring-4 ring-amber-400/20' : 'border-slate-800'
+            className={`relative bg-[#F4EFE6] dark:bg-[#0F1422] rounded-2xl border-2 transition min-h-[540px] lg:min-h-[650px] p-4 sm:p-6 flex flex-col items-center justify-between overflow-hidden ${
+              isDragOver
+                ? 'border-amber-500 ring-4 ring-amber-400/20'
+                : 'border-[#E6DFD3] dark:border-slate-800'
             }`}
           >
             {/* Top Status / Before-After Switcher when AI image is ready */}
             <div className="w-full flex items-center justify-between gap-2 min-h-[32px] z-10">
               {generatedImage ? (
-                <div className="inline-flex rounded-xl bg-slate-900/90 border border-white/10 p-1 gap-1">
+                <div className="inline-flex rounded-xl bg-white dark:bg-slate-900/90 border border-[#E6DFD3] dark:border-white/10 p-1 gap-1 shadow-2xs">
                   {(
                     [
                       { id: 'after' as const, bn: 'এআই রেজাল্ট', en: 'AI Result' },
@@ -1034,7 +1100,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition whitespace-nowrap ${
                         viewMode === tab.id
                           ? 'bg-amber-500 text-white'
-                          : 'text-slate-300 hover:text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {lang === 'bn' ? tab.bn : tab.en}
@@ -1042,7 +1108,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                   ))}
                 </div>
               ) : (
-                <div className="text-xs font-medium text-slate-400">
+                <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                   {lang === 'bn'
                     ? `${activeSizeOption.labelBn} (${activeSizeOption.subLabel})`
                     : `${activeSizeOption.labelEn} (${activeSizeOption.subLabel})`}
@@ -1071,7 +1137,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
               {dualMode && !generatedImage ? (
                 <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Left Person Slot */}
-                  <div className="relative rounded-2xl border-2 border-dashed border-slate-600/80 bg-slate-900/60 p-4 flex flex-col items-center justify-center min-h-[340px]">
+                  <div className="relative rounded-2xl border-2 border-dashed border-[#D8CEBE] dark:border-slate-600/80 bg-white/80 dark:bg-slate-900/60 p-4 flex flex-col items-center justify-center min-h-[340px]">
                     {sourceImage ? (
                       <>
                         <img
@@ -1083,7 +1149,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setCropTarget('primary')}
-                            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-white/10 hover:bg-amber-50 dark:hover:bg-white/20 border border-[#E6DFD3] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                           >
                             <Crop className="w-3.5 h-3.5" />
                             <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
@@ -1099,10 +1165,10 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       </>
                     ) : (
                       <div className="text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center mx-auto">
+                        <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
                           <User className="w-6 h-6" />
                         </div>
-                        <p className="text-sm font-bold text-white">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
                           {lang === 'bn' ? 'প্রথম ব্যক্তির ছবি (বাম)' : 'First Person (Left)'}
                         </p>
                         <button
@@ -1118,7 +1184,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                   </div>
 
                   {/* Right Person Slot */}
-                  <div className="relative rounded-2xl border-2 border-dashed border-slate-600/80 bg-slate-900/60 p-4 flex flex-col items-center justify-center min-h-[340px]">
+                  <div className="relative rounded-2xl border-2 border-dashed border-[#D8CEBE] dark:border-slate-600/80 bg-white/80 dark:bg-slate-900/60 p-4 flex flex-col items-center justify-center min-h-[340px]">
                     {dualSecondImage ? (
                       <>
                         <img
@@ -1130,7 +1196,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setCropTarget('secondary')}
-                            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-white/10 hover:bg-amber-50 dark:hover:bg-white/20 border border-[#E6DFD3] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                           >
                             <Crop className="w-3.5 h-3.5" />
                             <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
@@ -1146,10 +1212,10 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       </>
                     ) : (
                       <div className="text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center mx-auto">
+                        <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
                           <User className="w-6 h-6" />
                         </div>
-                        <p className="text-sm font-bold text-white">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
                           {lang === 'bn' ? 'দ্বিতীয় ব্যক্তির ছবি (ডান)' : 'Second Person (Right)'}
                         </p>
                         <button
@@ -1227,19 +1293,19 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                   </div>
                 </div>
               ) : (
-                /* Empty Upload Box matching screenshot 4 */
+                /* Empty Upload Box — Theme-Matched Light/Dark */
                 <div
                   onClick={() => primaryInputRef.current?.click()}
-                  className="w-full max-w-[440px] min-h-[460px] rounded-2xl border-2 border-dashed border-slate-600/80 hover:border-amber-400/70 bg-slate-900/35 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition"
+                  className="w-full max-w-[440px] min-h-[460px] rounded-2xl border-2 border-dashed border-[#D8CEBE] dark:border-slate-600/80 hover:border-amber-500 dark:hover:border-amber-400/70 bg-white/85 dark:bg-slate-900/35 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition shadow-xs dark:shadow-none"
                 >
-                  <div className="w-12 h-12 rounded-full bg-slate-800/90 text-slate-300 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800/90 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
                     <ImageIcon className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-base font-bold text-white">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white">
                       {lang === 'bn' ? 'একটি ছবি আপলোড করুন' : 'Upload a Portrait Photo'}
                     </h4>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {lang === 'bn'
                         ? `ক্লিক করুন, ড্র্যাগ ও ড্রপ অথবা পেস্ট (Ctrl+V) করুন (${activeSizeOption.subLabel})`
                         : `Click, drag & drop, or paste (Ctrl+V) (${activeSizeOption.subLabel})`}
@@ -1251,27 +1317,27 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       e.stopPropagation();
                       primaryInputRef.current?.click();
                     }}
-                    className="mt-1 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer transition"
+                    className="mt-1 px-5 py-2.5 rounded-xl bg-[#E58D00] hover:bg-[#D17D00] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer transition"
                   >
                     <Upload className="w-4 h-4" />
                     <span>{lang === 'bn' ? 'ছবি আপলোড করুন' : 'Upload Photo'}</span>
                   </button>
-                  <span className="px-2.5 py-1 rounded-md border border-slate-700 bg-slate-900 text-[11px] font-mono text-slate-300">
+                  <span className="px-2.5 py-1 rounded-md border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-900 text-[11px] font-mono text-slate-600 dark:text-slate-300">
                     Ctrl+U
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Bottom Dual Toggle Button matching Screenshot 4 & 6 */}
+            {/* Bottom Dual Toggle Button */}
             <div className="z-10 pt-2">
               <button
                 type="button"
                 onClick={handleToggleDualMode}
                 className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 border cursor-pointer transition ${
                   dualMode
-                    ? 'bg-amber-500 text-white border-amber-400 shadow-lg'
-                    : 'bg-slate-800/90 hover:bg-slate-700 text-amber-400 border-slate-700'
+                    ? 'bg-[#E58D00] text-white border-amber-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-800/90 hover:bg-amber-50 dark:hover:bg-slate-700 text-[#B45309] dark:text-amber-400 border-[#E6DFD3] dark:border-slate-700'
                 }`}
               >
                 <Users className="w-4 h-4" />

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Bold,
   Camera,
+  Copy,
   FileDown,
   FileText,
   Highlighter,
@@ -43,6 +44,7 @@ interface ReadyDocControlsProps {
   onPrintDoc: () => void;
   onDownloadDocPdf: () => void;
   isExporting?: boolean;
+  onCopyPage?: () => void | Promise<void>;
 }
 
 export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
@@ -55,6 +57,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
   onPrintDoc,
   onDownloadDocPdf,
   isExporting = false,
+  onCopyPage,
 }) => {
   const isBn = lang === 'bn';
   const [tab, setTab] = useState<'fields' | 'style'>('fields');
@@ -178,6 +181,16 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
             <span>{isBn ? 'প্রিন্ট করুন' : 'Print Now'}</span>
           </button>
         </div>
+        {onCopyPage && (
+          <button
+            type="button"
+            onClick={() => void onCopyPage()}
+            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800 hover:border-amber-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+            <span>{isBn ? 'ডকুমেন্ট পেজ কপি করুন (যেকোনো স্টুডিওতে পেস্ট)' : 'Copy Page (Paste in Any Studio)'}</span>
+          </button>
+        )}
       </div>
 
       {/* Inspector Tabs */}

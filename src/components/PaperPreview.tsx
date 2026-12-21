@@ -4530,35 +4530,21 @@ export const PaperPreview: React.FC<Props> = ({
             )}
 
             {onPastePassportImage && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
-                    setSheetContextMenu(null);
-                    onPastePassportImage('direct', targetP);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <ClipboardPaste className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
-                    <span>{lang === 'bn' ? 'পেস্ট করুন (সরাসরি শীটে)' : 'Paste'}</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-400">Ctrl+V</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
-                    setSheetContextMenu(null);
-                    onPastePassportImage('auto-studio', targetP);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-left font-medium cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
-                  <span>{lang === 'bn' ? 'অটো স্টুডিওতে পেস্ট (ক্রপ+BG)' : 'Paste via Auto Studio'}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetP = sheetContextMenu.pageIndex ?? activePassportPageIndex;
+                  setSheetContextMenu(null);
+                  onPastePassportImage('direct', targetP);
+                }}
+                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ClipboardPaste className="w-4 h-4 text-[#D97706] dark:text-amber-400" />
+                  <span>{lang === 'bn' ? 'পেস্ট করুন (সরাসরি শীটে)' : 'Paste'}</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">Ctrl+V</span>
+              </button>
             )}
 
             {targetItem && onDuplicateItem && (

@@ -2,7 +2,9 @@ import React, { useRef, useState } from 'react';
 import {
   AlignCenterHorizontal,
   ArrowLeftRight,
+  ClipboardPaste,
   Columns2,
+  Copy,
   Edit3,
   Lock,
   Maximize2,
@@ -60,6 +62,9 @@ interface Props {
   setColorProfile: (p: ColorProfile) => void;
   dpi: PrintQuality;
   setDpi: (dpi: PrintQuality) => void;
+  onUniversalCopy?: (src: string, fileName?: string) => void | Promise<void>;
+  onUniversalPasteToSide?: (side: 'front' | 'back') => void | Promise<void>;
+  hasCopiedImage?: boolean;
 }
 
 type LamTab = 'cards' | 'fold' | 'paper';
@@ -89,6 +94,9 @@ export const LaminationControls: React.FC<Props> = ({
   setColorProfile,
   dpi,
   setDpi,
+  onUniversalCopy,
+  onUniversalPasteToSide,
+  hasCopiedImage = false,
 }) => {
   const t = translations[lang];
   const [activeTab, setActiveTab] = useState<LamTab>('cards');
@@ -225,42 +233,73 @@ export const LaminationControls: React.FC<Props> = ({
                   <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 truncate">
                     {lang === 'en' ? 'Front (Left)' : 'ফ্রন্ট (বাম)'}
                   </span>
-                  {lamination.frontImage && (
-                    <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {onUniversalPasteToSide && (
                       <button
                         type="button"
-                        onClick={() => onRotateSide('front')}
-                        className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Rotate 90°' : '৯০° ঘোরান'}
+                        onClick={() => void onUniversalPasteToSide('front')}
+                        className={`p-1 rounded cursor-pointer ${
+                          hasCopiedImage
+                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title={lang === 'en' ? 'Paste into Front' : 'ফ্রন্টে পেস্ট'}
                       >
-                        <RotateCw className="w-3 h-3" />
+                        <ClipboardPaste className="w-3 h-3" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onEditSide('front')}
-                        className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Edit Front' : 'এডিট'}
-                      >
-                        <Edit3 className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLamination((prev) => ({
-                            ...prev,
-                            frontImage: '',
-                            processedFrontImage: '',
-                            frontCrop: null,
-                            frontStraighten: 0,
-                          }))
-                        }
-                        className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Remove' : 'মুছুন'}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {lamination.frontImage && (
+                      <>
+                        {onUniversalCopy && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUniversalCopy(
+                                lamination.processedFrontImage || lamination.frontImage || '',
+                                'laminate-front.png'
+                              )
+                            }
+                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            title={lang === 'en' ? 'Copy Front' : 'কপি'}
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRotateSide('front')}
+                          className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Rotate 90°' : '৯০° ঘোরান'}
+                        >
+                          <RotateCw className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditSide('front')}
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Edit Front' : 'এডিট'}
+                        >
+                          <Edit3 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLamination((prev) => ({
+                              ...prev,
+                              frontImage: '',
+                              processedFrontImage: '',
+                              frontCrop: null,
+                              frontStraighten: 0,
+                            }))
+                          }
+                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Remove' : 'মুছুন'}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div
                   onClick={() => frontInputRef.current?.click()}
@@ -300,42 +339,73 @@ export const LaminationControls: React.FC<Props> = ({
                   <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 truncate">
                     {lang === 'en' ? 'Back (Right)' : 'ব্যাক (ডান)'}
                   </span>
-                  {lamination.backImage && (
-                    <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {onUniversalPasteToSide && (
                       <button
                         type="button"
-                        onClick={() => onRotateSide('back')}
-                        className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Rotate 90°' : '৯০° ঘোরান'}
+                        onClick={() => void onUniversalPasteToSide('back')}
+                        className={`p-1 rounded cursor-pointer ${
+                          hasCopiedImage
+                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title={lang === 'en' ? 'Paste into Back' : 'ব্যাকে পেস্ট'}
                       >
-                        <RotateCw className="w-3 h-3" />
+                        <ClipboardPaste className="w-3 h-3" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onEditSide('back')}
-                        className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Edit Back' : 'এডিট'}
-                      >
-                        <Edit3 className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLamination((prev) => ({
-                            ...prev,
-                            backImage: '',
-                            processedBackImage: '',
-                            backCrop: null,
-                            backStraighten: 0,
-                          }))
-                        }
-                        className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                        title={lang === 'en' ? 'Remove' : 'মুছুন'}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {lamination.backImage && (
+                      <>
+                        {onUniversalCopy && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUniversalCopy(
+                                lamination.processedBackImage || lamination.backImage || '',
+                                'laminate-back.png'
+                              )
+                            }
+                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            title={lang === 'en' ? 'Copy Back' : 'কপি'}
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRotateSide('back')}
+                          className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Rotate 90°' : '৯০° ঘোরান'}
+                        >
+                          <RotateCw className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditSide('back')}
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-white/60 dark:hover:bg-white/10 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Edit Back' : 'এডিট'}
+                        >
+                          <Edit3 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLamination((prev) => ({
+                              ...prev,
+                              backImage: '',
+                              processedBackImage: '',
+                              backCrop: null,
+                              backStraighten: 0,
+                            }))
+                          }
+                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                          title={lang === 'en' ? 'Remove' : 'মুছুন'}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div
                   onClick={() => backInputRef.current?.click()}

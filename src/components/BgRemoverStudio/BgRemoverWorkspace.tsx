@@ -56,6 +56,9 @@ interface BgRemoverWorkspaceProps {
   onSendToPassportSheet: (imageDataUrl: string, fileName?: string) => void;
   onSendToPhotoPrint: (imageDataUrl: string, fileName?: string) => void;
   onSendToCustomCanvas: (imageDataUrl: string, fileName?: string) => void;
+  onUniversalCopy?: (src: string, fileName?: string, preserveFullCrop?: boolean) => void | Promise<void>;
+  onUniversalPaste?: () => Promise<{ src: string; fileName?: string } | null>;
+  hasCopiedImage?: boolean;
 }
 
 interface BatchQueueItem {
@@ -121,6 +124,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
   onSendToPassportSheet,
   onSendToPhotoPrint,
   onSendToCustomCanvas,
+  onUniversalCopy,
+  onUniversalPaste,
+  hasCopiedImage = false,
 }) => {
   const [subjectMode, setSubjectMode] = useState<BgRemoverSubjectMode>('auto');
   const [queue, setQueue] = useState<BatchQueueItem[]>([]);
@@ -390,23 +396,38 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       const items = e.clipboardData?.items;
-      if (!items) return;
       const imgFiles: File[] = [];
-      for (const item of Array.from(items)) {
-        if (item.type.startsWith('image/')) {
-          const f = item.getAsFile();
-          if (f) imgFiles.push(f);
+      if (items) {
+        for (const item of Array.from(items)) {
+          if (item.type.startsWith('image/')) {
+            const f = item.getAsFile();
+            if (f) imgFiles.push(f);
+          }
         }
       }
       if (imgFiles.length > 0) {
         e.preventDefault();
         await enqueueFiles(imgFiles);
         showToast(lang === 'bn' ? 'ছবি পেস্ট করে ব্যাকগ্রাউন্ড রিমুভ শুরু হয়েছে' : 'Image pasted');
+        return;
+      }
+      if (onUniversalPaste && hasCopiedImage) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          e.preventDefault();
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const f = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          await enqueueFiles([f]);
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট করে ব্যাকগ্রাউন্ড রিমুভ শুরু হয়েছে' : 'Copied image pasted');
+        }
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [enqueueFiles, lang, showToast]);
+  }, [enqueueFiles, lang, showToast, onUniversalPaste, hasCopiedImage]);
 
   const handlePasteClipboardClick = async () => {
     try {
@@ -426,8 +447,34 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           return;
         }
       }
+      if (onUniversalPaste) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const f = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          await enqueueFiles([f]);
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট করা হয়েছে' : 'Copied image pasted');
+          return;
+        }
+      }
       showToast(lang === 'bn' ? 'ক্লিপবোর্ডে ছবি নেই — Ctrl+V চেপে চেষ্টা করুন' : 'Press Ctrl+V to paste');
     } catch {
+      if (onUniversalPaste) {
+        const copied = await onUniversalPaste();
+        if (copied?.src) {
+          const resp = await fetch(copied.src);
+          const blob = await resp.blob();
+          const f = new File([blob], copied.fileName || `pasted-${Date.now()}.png`, {
+            type: blob.type || 'image/png',
+          });
+          await enqueueFiles([f]);
+          showToast(lang === 'bn' ? 'কপি করা ছবি পেস্ট করা হয়েছে' : 'Copied image pasted');
+          return;
+        }
+      }
       showToast(lang === 'bn' ? 'ছবি পেস্ট করতে Ctrl+V চাপুন' : 'Press Ctrl+V to paste');
     }
   };
@@ -643,6 +690,16 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
   const handleCopyResult = async () => {
     const dataUrl = await buildFinalDataUrl('png');
     if (!dataUrl) return;
+    if (onUniversalCopy) {
+      const base = (activeItem?.name || 'cutout').replace(/\.[^.]+$/, '');
+      await onUniversalCopy(dataUrl, `${base}-nobg.png`, true);
+      showToast(
+        lang === 'bn'
+          ? 'স্বচ্ছ PNG কপি হয়েছে — যেকোনো স্টুডিওতে পেস্ট করুন'
+          : 'Cutout copied — paste in any studio'
+      );
+      return;
+    }
     try {
       const resp = await fetch(dataUrl);
       const blob = await resp.blob();

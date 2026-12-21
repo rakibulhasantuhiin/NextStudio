@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ClipboardPaste,
   Copy,
   FileDown,
   Image as ImageIcon,
@@ -63,6 +64,9 @@ interface Props {
   onDownloadPdf: () => void;
   onDownloadImage: (format: 'png' | 'jpeg') => void;
   isExporting?: boolean;
+  onUniversalCopy?: (src: string, fileName?: string) => void | Promise<void>;
+  onUniversalPaste?: () => void | Promise<void>;
+  hasCopiedImage?: boolean;
 }
 
 type PhotoPrintTab = 'photos' | 'paper';
@@ -97,6 +101,9 @@ export const PhotoPrintControls: React.FC<Props> = ({
   onDownloadPdf,
   onDownloadImage,
   isExporting = false,
+  onUniversalCopy,
+  onUniversalPaste,
+  hasCopiedImage = false,
 }) => {
   const [activeTab, setActiveTab] = useState<PhotoPrintTab>('photos');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -244,6 +251,49 @@ export const PhotoPrintControls: React.FC<Props> = ({
                 {lang === 'bn' ? '১ ছবিতে সব ঘর' : '1 Photo Fills All'}
               </button>
             </div>
+
+            {(onUniversalPaste || (onUniversalCopy && anyFilled)) && (
+              <div className="flex items-center gap-1.5">
+                {onUniversalPaste && (
+                  <button
+                    type="button"
+                    onClick={() => void onUniversalPaste()}
+                    className={`flex-1 py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      hasCopiedImage
+                        ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-amber-500 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {lang === 'bn'
+                        ? hasCopiedImage
+                          ? 'কপি করা ছবি পেস্ট করুন'
+                          : 'ছবি পেস্ট (Ctrl+V)'
+                        : hasCopiedImage
+                        ? 'Paste Copied Photo'
+                        : 'Paste (Ctrl+V)'}
+                    </span>
+                  </button>
+                )}
+                {onUniversalCopy && anyFilled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const first = settings.slots.find(Boolean);
+                      if (first?.imageSrc) {
+                        void onUniversalCopy(first.imageSrc, first.name || 'photo-print.png');
+                      }
+                    }}
+                    className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-amber-500 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer shrink-0"
+                    title={lang === 'bn' ? 'প্রথম ছবিটি কপি করুন' : 'Copy First Photo'}
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {anyFilled && (
               <div className="flex items-center gap-1.5 flex-wrap">
