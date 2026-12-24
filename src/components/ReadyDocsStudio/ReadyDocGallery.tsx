@@ -23,7 +23,7 @@ const MiniDocIcon: React.FC<{ template: ReadyDocTemplate }> = ({ template }) => 
       <div className="w-11 h-8 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden flex flex-col shrink-0 shadow-xs">
         {isStamp && (
           <div
-            className="h-3 w-full border-b border-dashed border-amber-400"
+            className="h-3 w-full border-b border-dashed border-blue-400"
             style={{
               background:
                 'repeating-linear-gradient(-45deg, #fef3c7, #fef3c7 3px, #fde68a 3px, #fde68a 6px)',
@@ -43,7 +43,7 @@ const MiniDocIcon: React.FC<{ template: ReadyDocTemplate }> = ({ template }) => 
     <div className="w-9 h-11 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden flex flex-col shrink-0 shadow-xs">
       {isStamp && (
         <div
-          className="h-3.5 w-full border-b border-dashed border-amber-400"
+          className="h-3.5 w-full border-b border-dashed border-blue-400"
           style={{
             background:
               'repeating-linear-gradient(-45deg, #fef3c7, #fef3c7 3px, #fde68a 3px, #fde68a 6px)',
@@ -175,7 +175,7 @@ export const ReadyDocGallery: React.FC<ReadyDocGalleryProps> = ({
         {/* Stamp Paper Visual Legend */}
         <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
           <span
-            className="inline-block w-5 h-3 rounded-sm border border-dashed border-amber-500 shrink-0"
+            className="inline-block w-5 h-3 rounded-sm border border-dashed border-blue-500 shrink-0"
             style={{
               background:
                 'repeating-linear-gradient(-45deg, #fef3c7, #fef3c7 3px, #fde68a 3px, #fde68a 6px)',

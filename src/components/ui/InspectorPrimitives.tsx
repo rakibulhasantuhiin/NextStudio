@@ -13,6 +13,7 @@ import { translations } from '../../utils/translations';
 export interface InspectorTabItem<T extends string> {
   id: T;
   label: string;
+  icon?: React.ReactNode;
 }
 
 export function InspectorHeader({
@@ -25,13 +26,13 @@ export function InspectorHeader({
   meta?: string;
 }) {
   return (
-    <div className="pb-3.5 border-b border-[#EAE4D8] dark:border-white/10">
+    <div className="pb-3.5 border-b border-[#E6EDF7] dark:border-slate-800">
       <div className="flex items-baseline justify-between gap-2">
         <h1 className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
           {title}
         </h1>
         {meta && (
-          <span className="text-[11px] font-mono font-semibold text-[#D97706] dark:text-amber-400 shrink-0 tabular-nums">
+          <span className="text-[11px] font-mono font-semibold text-[#2563EB] dark:text-blue-400 shrink-0 tabular-nums">
             {meta}
           </span>
         )}
@@ -70,7 +71,7 @@ export function InspectorTabs<T extends string>({
             onClick={() => onChange(tab.id)}
             className={`relative py-2 px-2 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
               active
-                ? 'text-[#D97706] dark:text-amber-300'
+                ? 'text-[#2563EB] dark:text-blue-300'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -82,7 +83,10 @@ export function InspectorTabs<T extends string>({
                 aria-hidden="true"
               />
             )}
-            <span className="relative z-10 block truncate">{tab.label}</span>
+            <span className="relative z-10 inline-flex items-center justify-center gap-1.5 max-w-full truncate">
+              {tab.icon && <span className="shrink-0 flex items-center">{tab.icon}</span>}
+              <span className="truncate">{tab.label}</span>
+            </span>
           </button>
         );
       })}
@@ -106,19 +110,16 @@ export function InspectorSection({
   return (
     <section
       className={`space-y-3 ${
-        first ? 'pt-1' : 'pt-4 border-t border-[#EAE4D8] dark:border-white/10'
+        first ? 'pt-1' : 'pt-4 border-t border-[#E6EDF7] dark:border-slate-800'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-1 h-3.5 rounded-full bg-[#E58D00] shrink-0" aria-hidden="true" />
-          <h2 className="text-[13px] font-bold text-slate-900 dark:text-slate-50 leading-snug truncate">
-            {title}
-          </h2>
-        </div>
+        <h2 className="text-[13px] font-bold tracking-tight text-slate-900 dark:text-slate-50 leading-snug truncate">
+          {title}
+        </h2>
         <div className="flex items-center gap-2 shrink-0">
           {meta && (
-            <span className="text-[11px] font-mono font-semibold text-[#D97706] dark:text-amber-400 tabular-nums">
+            <span className="text-[11px] font-mono font-semibold text-[#2563EB] dark:text-blue-400 tabular-nums">
               {meta}
             </span>
           )}
@@ -217,7 +218,7 @@ export const PaperOutputSection: React.FC<PaperOutputProps> = ({
                 <span className="text-xs font-bold block leading-tight">{opt.title}</span>
                 <span
                   className={`text-[10px] font-mono block mt-0.5 tabular-nums ${
-                    active ? 'text-amber-50' : 'text-slate-500 dark:text-slate-400'
+                    active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {opt.sub}

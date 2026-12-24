@@ -33,7 +33,7 @@ import { LaminationControls } from './components/LaminationStudio/LaminationCont
 import { NidControls } from './components/NidStudio/NidControls';
 import { NidEditorModal } from './components/NidStudio/NidEditorModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { StudioServiceIcon } from './components/ui/StudioIcons';
+import { ClayIconBubble, StudioServiceIcon } from './components/ui/StudioIcons';
 import { PaperPreview } from './components/PaperPreview';
 import { BeforeAfterInspector } from './components/PassportStudio/BeforeAfterInspector';
 import { CropStraightenModal } from './components/PassportStudio/CropStraightenModal';
@@ -6274,12 +6274,12 @@ export default function App() {
 
         {/* 2. Main Desktop Workstation Shell */}
         <main className="no-print flex-1 flex flex-col lg:flex-row overflow-hidden w-full pb-24 lg:pb-0 relative">
-          {/* Left Vertical Corner Service Rail (Desktop - Serial Order of All Studio Services) */}
+          {/* Left Vertical Corner Service Rail (Desktop - Reference-Style Soft 3D Clay Oval Bubbles) */}
           <nav
             aria-label={lang === 'bn' ? 'স্টুডিও সার্ভিস নেভিগেশন' : 'Studio Services Navigation'}
-            className="hidden lg:flex w-[92px] shrink-0 flex-col justify-between bg-white dark:bg-[#0f1422] border-r border-[#EAE4D8] dark:border-slate-800 py-2.5 px-1.5 select-none z-20 lg:h-[calc(100vh-3.25rem)] overflow-y-auto"
+            className="hidden lg:flex w-[98px] shrink-0 flex-col justify-between bg-white dark:bg-[#0f172a] border-r border-[#E6EDF7] dark:border-slate-800 py-3 px-2 select-none z-20 lg:h-[calc(100vh-3.5rem)] overflow-y-auto no-scrollbar"
           >
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-2">
               {leftRailServices.map((service) => {
                 const isActive = mode === service.id;
                 return (
@@ -6293,15 +6293,21 @@ export default function App() {
                         setIsCanvaDrawerOpen(true);
                       }
                     }}
-                    className={`w-full py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${
+                    className={`group w-full py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? 'bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 ring-1 ring-[#F4C77B] dark:ring-amber-700/70 shadow-2xs'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-[#FAF7F2] dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white'
+                        ? 'text-[#1D4ED8] dark:text-blue-300'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                     title={lang === 'bn' ? service.labelBn : service.labelEn}
                   >
-                    <StudioServiceIcon mode={service.id} className="w-6 h-6 shrink-0" />
-                    <span className="text-[10.5px] font-bold leading-tight break-words w-full">
+                    <ClayIconBubble size="oval" active={isActive}>
+                      <StudioServiceIcon mode={service.id} className="w-[26px] h-[26px] shrink-0" />
+                    </ClayIconBubble>
+                    <span
+                      className={`text-[10.5px] leading-tight break-words w-full transition-colors ${
+                        isActive ? 'font-bold text-[#1D4ED8] dark:text-blue-300' : 'font-semibold text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
                       {lang === 'bn' ? service.labelBn : service.labelEn}
                     </span>
                   </button>
@@ -6310,11 +6316,11 @@ export default function App() {
             </div>
 
             {mode !== 'tools' && (
-              <div className="flex flex-col items-center pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-col items-center pt-2.5 mt-2 border-t border-[#E6EDF7] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsCanvaDrawerOpen((v) => !v)}
-                  className="w-full py-1.5 px-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition cursor-pointer"
+                  className="w-full py-1.5 px-1 rounded-full text-slate-500 dark:text-slate-400 hover:bg-[#EEF4FF] dark:hover:bg-slate-800 hover:text-[#2563EB] dark:hover:text-blue-300 flex items-center justify-center transition cursor-pointer"
                   title={
                     isCanvaDrawerOpen
                       ? lang === 'bn'
@@ -6498,11 +6504,11 @@ export default function App() {
 
           {/* Canva Collapsible Studio Inspector Drawer */}
           <aside
-            className={`w-full shrink-0 bg-white dark:bg-[#0f1422] overflow-y-auto overflow-x-hidden lg:h-[calc(100vh-3.25rem)] transition-all duration-200 ${
+            className={`w-full shrink-0 bg-white dark:bg-[#0f172a] overflow-y-auto overflow-x-hidden lg:h-[calc(100vh-3.5rem)] transition-all duration-200 ${
               mobileTab === 'preview' ? 'hidden lg:block' : 'block'
             } ${
               isCanvaDrawerOpen
-                ? 'lg:w-[392px] xl:w-[420px] border-r border-[#EAE4D8] dark:border-slate-800 px-4 py-4'
+                ? 'lg:w-[392px] xl:w-[420px] border-r border-[#E6EDF7] dark:border-slate-800 px-4 py-4'
                 : 'lg:w-0 lg:p-0 lg:border-r-0 lg:overflow-hidden'
             }`}
           >
@@ -6915,7 +6921,7 @@ export default function App() {
 
         {/* Right Area: Canva Drafting Canvas Stage */}
         <section
-          className={`flex-1 studio-desk-grid flex flex-col overflow-hidden relative lg:h-[calc(100vh-3.25rem)] ${
+          className={`flex-1 studio-desk-grid flex flex-col overflow-hidden relative lg:h-[calc(100vh-3.5rem)] ${
             mobileTab === 'controls' ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -6923,7 +6929,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setIsCanvaDrawerOpen((v) => !v)}
-            className="hidden lg:flex items-center justify-center w-4 h-12 rounded-r-lg bg-white dark:bg-slate-800 border border-l-0 border-[#EAE4D8] dark:border-slate-700 text-slate-500 hover:text-[#D97706] shadow-sm absolute left-0 top-1/2 -translate-y-1/2 z-30 cursor-pointer transition"
+            className="hidden lg:flex items-center justify-center w-4 h-12 rounded-r-xl bg-white dark:bg-slate-800 border border-l-0 border-[#E6EDF7] dark:border-slate-700 text-slate-500 hover:text-[#2563EB] shadow-sm absolute left-0 top-1/2 -translate-y-1/2 z-30 cursor-pointer transition"
             title={
               isCanvaDrawerOpen
                 ? lang === 'bn'
@@ -7302,22 +7308,22 @@ export default function App() {
             <>
               {/* Passport Mode Dual-Stage View Switcher (Before/After Inspector vs Print Sheet) */}
               {mode === 'passport' && (photos.length > 0 || isAiGenerating) && (
-                <div className="px-4 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap shrink-0">
-                  <div className="inline-flex rounded-xl p-1 bg-[#F5F1E9] dark:bg-slate-800 gap-1">
+                <div className="px-4 py-2 border-b border-[#E6EDF7] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap shrink-0">
+                  <div className="inline-flex rounded-full p-1 bg-[#EEF3FA] dark:bg-slate-800 gap-1">
                     <button
                       type="button"
                       onClick={() => setPassportStageView('inspector')}
-                      className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+                      className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'inspector'
-                          ? 'text-[#D97706] dark:text-amber-300'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          ? 'text-[#2563EB] dark:text-blue-300'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {passportStageView === 'inspector' && (
                         <motion.span
                           layoutId="passportStagePill"
                           transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.5 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-[#F4C77B]/70"
+                          className="absolute inset-0 rounded-full bg-white dark:bg-slate-900 shadow-xs ring-1 ring-blue-200 dark:ring-blue-700/70"
                           aria-hidden="true"
                         />
                       )}
@@ -7329,17 +7335,17 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setPassportStageView('sheet')}
-                      className={`relative px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+                      className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
                         passportStageView === 'sheet'
-                          ? 'text-[#D97706] dark:text-amber-300'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          ? 'text-[#2563EB] dark:text-blue-300'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {passportStageView === 'sheet' && (
                         <motion.span
                           layoutId="passportStagePill"
                           transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.5 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-[#F4C77B]/70"
+                          className="absolute inset-0 rounded-full bg-white dark:bg-slate-900 shadow-xs ring-1 ring-blue-200 dark:ring-blue-700/70"
                           aria-hidden="true"
                         />
                       )}
@@ -7361,10 +7367,10 @@ export default function App() {
                           key={p.id}
                           type="button"
                           onClick={() => setActivePhotoIndex(idx)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 cursor-pointer shrink-0 transition ${
                             idx === activePhotoIndex
-                              ? 'bg-[#E58D00] border-[#E58D00] text-white'
-                              : 'bg-white dark:bg-slate-800 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                              ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                              : 'bg-white dark:bg-slate-800 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           <img

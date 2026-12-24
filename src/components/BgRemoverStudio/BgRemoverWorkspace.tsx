@@ -30,6 +30,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { BgRemoverHistoryRecord } from '../../types';
+import { ClayIcon } from '../ui/ClayIcons';
 import {
   clearBgRemoverHistory,
   loadBgRemoverHistory,
@@ -84,7 +85,7 @@ const SOLID_SWATCHES = [
   '#E58D00',
   '#EF4444',
   '#10B981',
-  '#F5F1E9',
+  '#EEF3FA',
   '#E2E8F0',
   '#FDE68A',
 ];
@@ -759,7 +760,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
   const doneCount = queue.filter((q) => q.status === 'done').length;
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row overflow-hidden w-full bg-[#FAF7F2] dark:bg-[#0B0F19]">
+    <div className="flex-1 flex flex-col lg:flex-row overflow-hidden w-full bg-[#F4F7FC] dark:bg-[#0B1120]">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
@@ -788,8 +789,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
       />
 
       {/* Mobile View Switcher (< lg screens) */}
-      <div className="lg:hidden bg-white dark:bg-[#0F1422] border-b border-[#EAE4D8] dark:border-slate-800 px-3 py-1.5 flex items-center justify-center shrink-0">
-        <div className="grid grid-cols-3 gap-1 bg-[#F5F1E9] dark:bg-slate-900 p-1 rounded-xl w-full max-w-md border border-[#E7DFD1] dark:border-slate-800">
+      <div className="lg:hidden bg-white dark:bg-[#0f172a] border-b border-[#E6EDF7] dark:border-slate-800 px-3 py-1.5 flex items-center justify-center shrink-0">
+        <div className="grid grid-cols-3 gap-1 bg-[#EEF3FA] dark:bg-slate-900 p-1 rounded-xl w-full max-w-md border border-[#E7DFD1] dark:border-slate-800">
           {(
             [
               { id: 'stage', bn: 'ক্যানভাস', en: 'Canvas' },
@@ -803,7 +804,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               onClick={() => setMobilePane(t.id)}
               className={`py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 mobilePane === t.id
-                  ? 'bg-[#E58D00] text-white shadow-2xs'
+                  ? 'bg-[#2563EB] text-white shadow-2xs'
                   : 'text-slate-700 dark:text-slate-300'
               }`}
             >
@@ -817,7 +818,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           LEFT INSPECTOR: Subject Mode + Change Background + Effects + Brush
          ===================================================================== */}
       <aside
-        className={`w-full lg:w-[348px] xl:w-[376px] shrink-0 bg-white dark:bg-[#0F1422] border-r border-[#EAE4D8] dark:border-slate-800 overflow-y-auto lg:h-[calc(100vh-3.25rem)] p-4 space-y-5 ${
+        className={`w-full lg:w-[348px] xl:w-[376px] shrink-0 bg-white dark:bg-[#0f172a] border-r border-[#E6EDF7] dark:border-slate-800 overflow-y-auto lg:h-[calc(100vh-3.25rem)] p-4 space-y-5 ${
           mobilePane === 'controls' ? 'block' : 'hidden lg:block'
         }`}
       >
@@ -825,7 +826,6 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
         <div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
               <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {lang === 'bn' ? '১. ছবির ধরন (সাবজেক্ট মোড)' : '1. Subject Cutout Mode'}
               </h2>
@@ -835,9 +835,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 type="button"
                 onClick={() => handleReprocessActive()}
                 disabled={activeItem.status === 'processing'}
-                className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
+                className="text-[11px] font-bold text-[#2563EB] hover:text-[#B45309] flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
               >
-                <RefreshCw className="w-3 h-3" />
+                <ClayIcon name="refresh" className="w-3.5 h-3.5" />
                 <span>{lang === 'bn' ? 'আবার কাটুন' : 'Re-cut'}</span>
               </button>
             )}
@@ -858,14 +858,14 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   }}
                   className={`py-2 px-1 rounded-xl border text-center flex flex-col items-center gap-1 transition cursor-pointer ${
                     active
-                      ? 'bg-[#FFF4E0] dark:bg-amber-950/50 border-[#E58D00] text-slate-900 dark:text-amber-200 shadow-2xs'
-                      : 'bg-[#FAF7F2] dark:bg-slate-800/70 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-amber-400'
+                      ? 'bg-[#EAF2FF] dark:bg-blue-950/50 border-[#2563EB] text-slate-900 dark:text-blue-200 shadow-2xs'
+                      : 'bg-[#F4F7FC] dark:bg-slate-800/70 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400'
                   }`}
                 >
-                  {m.icon === 'auto' && <Wand2 className={`w-4 h-4 ${active ? 'text-[#D97706]' : ''}`} />}
-                  {m.icon === 'human' && <User className={`w-4 h-4 ${active ? 'text-[#D97706]' : ''}`} />}
-                  {m.icon === 'product' && <Package className={`w-4 h-4 ${active ? 'text-[#D97706]' : ''}`} />}
-                  {m.icon === 'logo' && <Sparkles className={`w-4 h-4 ${active ? 'text-[#D97706]' : ''}`} />}
+                  {m.icon === 'auto' && <ClayIcon name="wand" className="w-5 h-5" />}
+                  {m.icon === 'human' && <ClayIcon name="user" className="w-5 h-5" />}
+                  {m.icon === 'product' && <ClayIcon name="image" className="w-5 h-5" />}
+                  {m.icon === 'logo' && <ClayIcon name="sparkles" className="w-5 h-5" />}
                   <span className="text-[10.5px] font-bold leading-tight">
                     {lang === 'bn' ? m.labelBn : m.labelEn}
                   </span>
@@ -876,10 +876,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
         </div>
 
         {/* Section 2: Change Background (Remove.bg + Photoroom) */}
-        <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800">
+        <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800">
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-2">
-              <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
               <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {lang === 'bn' ? '২. ব্যাকগ্রাউন্ড পরিবর্তন' : '2. Change Background'}
               </h2>
@@ -898,7 +897,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           </div>
 
           {/* Backdrop Category Tabs */}
-          <div className="grid grid-cols-5 gap-1 bg-[#FAF7F2] dark:bg-slate-900 p-1 rounded-xl border border-[#EAE4D8] dark:border-slate-800 mb-3">
+          <div className="grid grid-cols-5 gap-1 bg-[#F4F7FC] dark:bg-slate-900 p-1 rounded-xl border border-[#E6EDF7] dark:border-slate-800 mb-3">
             {(
               [
                 { id: 'transparent', bn: 'খালি', en: 'Clear' },
@@ -916,7 +915,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   onClick={() => setBgType(tab.id)}
                   className={`py-1.5 px-1 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#111827] text-white dark:bg-[#E58D00] shadow-2xs'
+                      ? 'bg-[#111827] text-white dark:bg-[#2563EB] shadow-2xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950'
                   }`}
                 >
@@ -928,7 +927,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
 
           {/* Backdrop Sub-controls */}
           {bgType === 'transparent' && (
-            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/60 border border-[#EAE4D8] dark:border-slate-700 flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/60 border border-[#E6EDF7] dark:border-slate-700 flex items-center gap-3">
               <div
                 className="w-10 h-10 rounded-lg border border-slate-300 shrink-0"
                 style={{
@@ -964,7 +963,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                       onClick={() => setSolidColor(hex)}
                       className={`h-9 rounded-lg border transition relative flex items-center justify-center cursor-pointer ${
                         selected
-                          ? 'ring-2 ring-[#E58D00] border-[#111827] scale-[1.03]'
+                          ? 'ring-2 ring-[#2563EB] border-[#111827] scale-[1.03]'
                           : 'border-[#D8D0C3] dark:border-slate-600'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -983,10 +982,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   );
                 })}
                 <label
-                  className="h-9 rounded-lg border border-dashed border-[#C7BDAE] dark:border-slate-600 flex items-center justify-center cursor-pointer hover:border-[#E58D00] bg-[#FAF7F2] dark:bg-slate-800 relative overflow-hidden"
+                  className="h-9 rounded-lg border border-dashed border-[#C7BDAE] dark:border-slate-600 flex items-center justify-center cursor-pointer hover:border-[#2563EB] bg-[#F4F7FC] dark:bg-slate-800 relative overflow-hidden"
                   title={lang === 'bn' ? 'কাস্টম রঙ বাছাই করুন' : 'Pick Custom Color'}
                 >
-                  <Palette className="w-4 h-4 text-[#D97706]" />
+                  <ClayIcon name="palette" className="w-4 h-4" />
                   <input
                     type="color"
                     value={solidColor}
@@ -1009,8 +1008,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     onClick={() => setGradientId(g.id)}
                     className={`group rounded-xl overflow-hidden border text-left transition cursor-pointer ${
                       selected
-                        ? 'ring-2 ring-[#E58D00] border-[#111827]'
-                        : 'border-[#E6DFD3] dark:border-slate-700 hover:border-amber-400'
+                        ? 'ring-2 ring-[#2563EB] border-[#111827]'
+                        : 'border-[#E2EAF6] dark:border-slate-700 hover:border-blue-400'
                     }`}
                   >
                     <div className="h-10 w-full" style={{ background: g.css }} />
@@ -1037,8 +1036,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     }}
                     className={`rounded-xl overflow-hidden border text-left transition cursor-pointer ${
                       selected
-                        ? 'ring-2 ring-[#E58D00] border-[#111827]'
-                        : 'border-[#E6DFD3] dark:border-slate-700 hover:border-amber-400'
+                        ? 'ring-2 ring-[#2563EB] border-[#111827]'
+                        : 'border-[#E2EAF6] dark:border-slate-700 hover:border-blue-400'
                     }`}
                   >
                     <div className="h-12 w-full" style={{ background: sc.previewCss }} />
@@ -1056,9 +1055,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => customBgInputRef.current?.click()}
-                className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#D6CBB8] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800/60 hover:border-[#E58D00] text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 cursor-pointer transition"
+                className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#D6CBB8] dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-800/60 hover:border-[#2563EB] text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 cursor-pointer transition"
               >
-                <ImageIcon className="w-4 h-4 text-[#D97706]" />
+                <ClayIcon name="image" className="w-4 h-4" />
                 <span>
                   {customBgDataUrl
                     ? lang === 'bn'
@@ -1082,7 +1081,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     max={18}
                     value={bgBlur}
                     onChange={(e) => setBgBlur(Number(e.target.value))}
-                    className="w-full accent-[#E58D00] cursor-pointer"
+                    className="w-full accent-[#2563EB] cursor-pointer"
                   />
                 </div>
               )}
@@ -1091,10 +1090,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
         </div>
 
         {/* Section 3: Photoroom Shadows, Sticker Outline & Aspect Ratio */}
-        <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800 space-y-3.5">
+        <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
               <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {lang === 'bn' ? '৩. শ্যাডো, স্টিকার বর্ডার ও মাপ' : '3. Shadows, Outline & Size'}
               </h2>
@@ -1102,9 +1100,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
             <button
               type="button"
               onClick={handleResetFraming}
-              className="text-[11px] font-bold text-slate-500 hover:text-[#D97706] flex items-center gap-1 cursor-pointer"
+              className="text-[11px] font-bold text-slate-500 hover:text-[#2563EB] flex items-center gap-1 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" />
+              <ClayIcon name="reset" className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'রিসেট' : 'Reset'}</span>
             </button>
           </div>
@@ -1124,8 +1122,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     onClick={() => setAspectRatio(ar.id)}
                     className={`py-1.5 px-2 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#FFF4E0] dark:bg-amber-950/50 border-[#E58D00] text-slate-900 dark:text-amber-200'
-                        : 'bg-[#FAF7F2] dark:bg-slate-800/60 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#EAF2FF] dark:bg-blue-950/50 border-[#2563EB] text-slate-900 dark:text-blue-200'
+                        : 'bg-[#F4F7FC] dark:bg-slate-800/60 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     {lang === 'bn' ? ar.labelBn : ar.labelEn}
@@ -1157,8 +1155,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     onClick={() => setShadowMode(sh.id)}
                     className={`py-1.5 px-1 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#111827] text-white border-[#111827] dark:bg-[#E58D00] dark:border-[#E58D00]'
-                        : 'bg-[#FAF7F2] dark:bg-slate-800/60 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#111827] text-white border-[#111827] dark:bg-[#2563EB] dark:border-[#2563EB]'
+                        : 'bg-[#F4F7FC] dark:bg-slate-800/60 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     {lang === 'bn' ? sh.bn : sh.en}
@@ -1178,7 +1176,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   max={100}
                   value={shadowOpacity}
                   onChange={(e) => setShadowOpacity(Number(e.target.value))}
-                  className="w-full accent-[#E58D00] cursor-pointer"
+                  className="w-full accent-[#2563EB] cursor-pointer"
                 />
               </div>
             )}
@@ -1197,7 +1195,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 max={20}
                 value={stickerOutlinePx}
                 onChange={(e) => setStickerOutlinePx(Number(e.target.value))}
-                className="w-full accent-[#E58D00] cursor-pointer"
+                className="w-full accent-[#2563EB] cursor-pointer"
               />
             </div>
             <div>
@@ -1212,13 +1210,13 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 step={0.05}
                 value={scale}
                 onChange={(e) => setScale(Number(e.target.value))}
-                className="w-full accent-[#E58D00] cursor-pointer"
+                className="w-full accent-[#2563EB] cursor-pointer"
               />
             </div>
           </div>
 
           {stickerOutlinePx > 0 && (
-            <div className="flex items-center justify-between bg-[#FAF7F2] dark:bg-slate-800/60 px-2.5 py-2 rounded-xl border border-[#EAE4D8] dark:border-slate-700">
+            <div className="flex items-center justify-between bg-[#F4F7FC] dark:bg-slate-800/60 px-2.5 py-2 rounded-xl border border-[#E6EDF7] dark:border-slate-700">
               <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                 {lang === 'bn' ? 'আউটলাইন রঙ' : 'Border Color'}
               </span>
@@ -1229,7 +1227,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     type="button"
                     onClick={() => setStickerOutlineColor(c)}
                     className={`w-5 h-5 rounded-md border cursor-pointer ${
-                      stickerOutlineColor === c ? 'ring-2 ring-[#E58D00]' : 'border-slate-300'
+                      stickerOutlineColor === c ? 'ring-2 ring-[#2563EB]' : 'border-slate-300'
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -1256,16 +1254,15 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               step={1}
               value={edgeFeatherPx}
               onChange={(e) => setEdgeFeatherPx(Number(e.target.value))}
-              className="w-full accent-[#E58D00] cursor-pointer"
+              className="w-full accent-[#2563EB] cursor-pointer"
             />
           </div>
         </div>
 
         {/* Section 4: Manual Touch-Up Erase / Restore Brush */}
-        <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800 space-y-2.5">
+        <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800 space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
               <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {lang === 'bn' ? '৪. ম্যানুয়াল টাচ-আপ ব্রাশ' : '4. Manual Touch-Up Brush'}
               </h2>
@@ -1274,7 +1271,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={handleUndoBrush}
-                className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-bold text-[#2563EB] hover:text-[#B45309] flex items-center gap-1 cursor-pointer"
               >
                 <Undo2 className="w-3 h-3" />
                 <span>{lang === 'bn' ? 'আনডু' : 'Undo'}</span>
@@ -1288,8 +1285,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               onClick={() => setInteractionTool('move')}
               className={`py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 interactionTool === 'move'
-                  ? 'bg-[#111827] text-white border-[#111827] dark:bg-[#E58D00] dark:border-[#E58D00]'
-                  : 'bg-[#FAF7F2] dark:bg-slate-800 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  ? 'bg-[#111827] text-white border-[#111827] dark:bg-[#2563EB] dark:border-[#2563EB]'
+                  : 'bg-[#F4F7FC] dark:bg-slate-800 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
               <Move className="w-3.5 h-3.5" />
@@ -1304,10 +1301,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               className={`py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 interactionTool === 'erase'
                   ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-[#FAF7F2] dark:bg-slate-800 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  : 'bg-[#F4F7FC] dark:bg-slate-800 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
-              <Eraser className="w-3.5 h-3.5" />
+              <ClayIcon name="eraser" className="w-4 h-4" />
               <span>{lang === 'bn' ? 'মুছুন' : 'Erase'}</span>
             </button>
             <button
@@ -1319,16 +1316,16 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               className={`py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 interactionTool === 'restore'
                   ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-[#FAF7F2] dark:bg-slate-800 border-[#EAE4D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  : 'bg-[#F4F7FC] dark:bg-slate-800 border-[#E6EDF7] dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
-              <Brush className="w-3.5 h-3.5" />
+              <ClayIcon name="brush" className="w-4 h-4" />
               <span>{lang === 'bn' ? 'ফিরান' : 'Restore'}</span>
             </button>
           </div>
 
           {(interactionTool === 'erase' || interactionTool === 'restore') && (
-            <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/60 border border-[#EAE4D8] dark:border-slate-700 space-y-2">
+            <div className="p-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/60 border border-[#E6EDF7] dark:border-slate-700 space-y-2">
               <div>
                 <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
                   <span>{lang === 'bn' ? 'ব্রাশের সাইজ' : 'Brush Size'}</span>
@@ -1340,7 +1337,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   max={16}
                   value={brushSizePct}
                   onChange={(e) => setBrushSizePct(Number(e.target.value))}
-                  className="w-full accent-[#E58D00] cursor-pointer"
+                  className="w-full accent-[#2563EB] cursor-pointer"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -1350,7 +1347,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleRestoreOriginalCutout}
-                  className="text-[11px] font-bold text-[#D97706] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'bn' ? 'AI কাট রিসেট' : 'Reset Mask'}
                 </button>
@@ -1381,22 +1378,22 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
         }}
       >
         {/* Top Stage Toolbar */}
-        <div className="px-3 sm:px-4 py-2 bg-white/95 dark:bg-[#0F1422]/95 border-b border-[#EAE4D8] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-3 sm:px-4 py-2 bg-white/95 dark:bg-[#0f172a]/95 border-b border-[#E6EDF7] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-lg bg-[#E58D00] hover:bg-[#D17D00] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition"
+              className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <ClayIcon name="upload" className="w-4 h-4" />
               <span>{lang === 'bn' ? 'ছবি আপলোড' : 'Upload Photo'}</span>
             </button>
             <button
               type="button"
               onClick={() => void handlePasteClipboardClick()}
-              className="px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-slate-800 border border-[#E7E0D3] dark:border-slate-700 hover:border-amber-500 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+              className="px-2.5 py-1.5 rounded-lg bg-[#F4F7FC] dark:bg-slate-800 border border-[#E2EAF6] dark:border-slate-700 hover:border-blue-500 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition"
             >
-              <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706]" />
+              <ClayIcon name="paste" className="w-4 h-4" />
               <span>{lang === 'bn' ? 'পেস্ট (Ctrl+V)' : 'Paste'}</span>
             </button>
           </div>
@@ -1404,7 +1401,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           {activeItem && (
             <div className="flex items-center gap-2">
               {/* View Switcher: Result / Split Slider / Original */}
-              <div className="flex items-center bg-[#FAF7F2] dark:bg-slate-900 border border-[#E7DFD1] dark:border-slate-700 p-0.5 rounded-lg">
+              <div className="flex items-center bg-[#F4F7FC] dark:bg-slate-900 border border-[#E7DFD1] dark:border-slate-700 p-0.5 rounded-lg">
                 {(
                   [
                     { id: 'result', bn: 'রেজাল্ট', en: 'Result' },
@@ -1418,7 +1415,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     onClick={() => setViewMode(vm.id)}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                       viewMode === vm.id
-                        ? 'bg-[#111827] text-white dark:bg-[#E58D00]'
+                        ? 'bg-[#111827] text-white dark:bg-[#2563EB]'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                     }`}
                   >
@@ -1428,7 +1425,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               </div>
 
               {/* Zoom Strip */}
-              <div className="hidden sm:flex items-center gap-1 bg-[#FAF7F2] dark:bg-slate-900 border border-[#E7DFD1] dark:border-slate-700 px-1.5 py-1 rounded-lg">
+              <div className="hidden sm:flex items-center gap-1 bg-[#F4F7FC] dark:bg-slate-900 border border-[#E7DFD1] dark:border-slate-700 px-1.5 py-1 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setStageZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
@@ -1456,14 +1453,14 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           {!activeItem ? (
             /* Empty Upload Dropzone (Crisp Photoroom + Remove.bg Studio Welcome Card) */
             <div
-              className={`w-full max-w-xl rounded-2xl bg-white dark:bg-[#0F1422] border-2 border-dashed p-6 sm:p-10 text-center transition ${
+              className={`w-full max-w-xl rounded-2xl bg-white dark:bg-[#0f172a] border-2 border-dashed p-6 sm:p-10 text-center transition ${
                 isDragOver
-                  ? 'border-[#E58D00] bg-[#FFF8EB] dark:bg-amber-950/30 shadow-lg'
+                  ? 'border-[#2563EB] bg-[#EEF4FF] dark:bg-blue-950/30 shadow-lg'
                   : 'border-[#D9D0C1] dark:border-slate-700 shadow-sm'
               }`}
             >
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#FFF4E0] dark:bg-amber-950/60 border border-[#F4C77B] dark:border-amber-800 flex items-center justify-center">
-                <Scissors className="w-8 h-8 text-[#D97706]" />
+              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#EAF2FF] dark:bg-blue-950/60 border border-[#93C5FD] dark:border-blue-800 flex items-center justify-center">
+                <ClayIcon name="scissors" className="w-9 h-9" />
               </div>
 
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -1481,22 +1478,22 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-6 py-3 rounded-xl bg-[#E58D00] hover:bg-[#D17D00] text-white font-extrabold text-sm flex items-center gap-2 shadow-sm cursor-pointer transition"
+                  className="px-6 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-sm flex items-center gap-2 shadow-sm cursor-pointer transition"
                 >
-                  <Upload className="w-4 h-4" />
+                  <ClayIcon name="upload" className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'ছবি সিলেক্ট করুন (এক বা একাধিক)' : 'Upload Image(s)'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void handlePasteClipboardClick()}
-                  className="px-4 py-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-800 border border-[#E0D8C8] dark:border-slate-700 hover:border-[#E58D00] text-slate-900 dark:text-white font-bold text-sm flex items-center gap-2 cursor-pointer transition"
+                  className="px-4 py-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 border border-[#E0D8C8] dark:border-slate-700 hover:border-[#2563EB] text-slate-900 dark:text-white font-bold text-sm flex items-center gap-2 cursor-pointer transition"
                 >
-                  <ClipboardPaste className="w-4 h-4 text-[#D97706]" />
+                  <ClayIcon name="paste" className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'পেস্ট করুন' : 'Paste Photo'}</span>
                 </button>
               </div>
 
-              <div className="mt-6 pt-5 border-t border-[#EFEAE0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left">
+              <div className="mt-6 pt-5 border-t border-[#E6EDF7] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left">
                 {[
                   { bn: 'মানুষ ও চুল কাটআউট', en: 'Portrait & Hair' },
                   { bn: 'পণ্য ও ই-কমার্স', en: 'E-Commerce Items' },
@@ -1505,7 +1502,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 ].map((feat) => (
                   <div
                     key={feat.en}
-                    className="px-2.5 py-2 rounded-lg bg-[#FAF7F2] dark:bg-slate-800/70 border border-[#EAE4D8] dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
+                    className="px-2.5 py-2 rounded-lg bg-[#F4F7FC] dark:bg-slate-800/70 border border-[#E6EDF7] dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span className="truncate">{lang === 'bn' ? feat.bn : feat.en}</span>
@@ -1571,10 +1568,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     </div>
                     {/* Split Divider */}
                     <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-[#E58D00] shadow-md pointer-events-none"
+                      className="absolute top-0 bottom-0 w-0.5 bg-[#2563EB] shadow-md pointer-events-none"
                       style={{ left: `${splitPos}%` }}
                     >
-                      <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#111827] border-2 border-[#E58D00] text-white flex items-center justify-center shadow-lg">
+                      <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#111827] border-2 border-[#2563EB] text-white flex items-center justify-center shadow-lg">
                         <ArrowLeftRight className="w-3.5 h-3.5" />
                       </div>
                     </div>
@@ -1617,14 +1614,14 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                 {/* Live AI Segmentation / Processing Overlay */}
                 {activeItem.status === 'processing' && (
                   <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white">
-                    <Loader2 className="w-9 h-9 animate-spin text-[#E58D00] mb-3" />
+                    <Loader2 className="w-9 h-9 animate-spin text-[#2563EB] mb-3" />
                     <div className="text-sm font-extrabold">
                       {progressText ||
                         (lang === 'bn' ? 'HD ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...' : 'Removing background...')}
                     </div>
                     <div className="w-48 h-2 bg-white/20 rounded-full overflow-hidden mt-3">
                       <div
-                        className="h-full bg-[#E58D00] transition-all duration-200"
+                        className="h-full bg-[#2563EB] transition-all duration-200"
                         style={{ width: `${Math.max(12, progressPct)}%` }}
                       />
                     </div>
@@ -1641,7 +1638,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   </span>
                 )}
                 {activeItem.engineUsed && (
-                  <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-[#EAE4D8] dark:border-slate-700 text-[#B45309] dark:text-amber-300">
+                  <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-[#E6EDF7] dark:border-slate-700 text-[#B45309] dark:text-blue-300">
                     {activeItem.engineUsed === 'neural-hd'
                       ? lang === 'bn'
                         ? 'HD নিউরাল AI'
@@ -1656,7 +1653,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   </span>
                 )}
                 {isCompositing && (
-                  <span className="flex items-center gap-1 text-[#D97706]">
+                  <span className="flex items-center gap-1 text-[#2563EB]">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     <span>{lang === 'bn' ? 'আপডেট হচ্ছে' : 'Updating'}</span>
                   </span>
@@ -1667,8 +1664,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
 
           {/* Toast Feedback Banner */}
           {toastMsg && (
-            <div className="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#111827] text-white text-xs font-bold shadow-xl border border-[#E58D00]/40 flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#E58D00]" />
+            <div className="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#111827] text-white text-xs font-bold shadow-xl border border-[#2563EB]/40 flex items-center gap-2">
+              <Check className="w-4 h-4 text-[#2563EB]" />
               <span>{toastMsg}</span>
             </div>
           )}
@@ -1679,14 +1676,13 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
           RIGHT PANEL: Export, Batch Queue, History & Direct Studio Handoffs
          ===================================================================== */}
       <aside
-        className={`w-full lg:w-[278px] xl:w-[300px] shrink-0 bg-white dark:bg-[#0F1422] border-l border-[#EAE4D8] dark:border-slate-800 overflow-y-auto lg:h-[calc(100vh-3.25rem)] p-4 flex flex-col gap-5 ${
+        className={`w-full lg:w-[278px] xl:w-[300px] shrink-0 bg-white dark:bg-[#0f172a] border-l border-[#E6EDF7] dark:border-slate-800 overflow-y-auto lg:h-[calc(100vh-3.25rem)] p-4 flex flex-col gap-5 ${
           mobilePane === 'export' ? 'flex' : 'hidden lg:flex'
         }`}
       >
         {/* Export Actions */}
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
               {lang === 'bn' ? 'HD এক্সপোর্ট ও ডাউনলোড' : 'HD Export & Download'}
             </h2>
@@ -1696,9 +1692,9 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
             type="button"
             onClick={() => void handleDownloadSingle('png')}
             disabled={!activeItem || activeItem.status !== 'done'}
-            className="w-full py-3 px-4 rounded-xl bg-[#E58D00] hover:bg-[#D17D00] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm disabled:opacity-45 cursor-pointer transition whitespace-nowrap"
+            className="w-full py-3 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm disabled:opacity-45 cursor-pointer transition whitespace-nowrap"
           >
-            <Download className="w-4 h-4 shrink-0" />
+            <ClayIcon name="download" className="w-4 h-4 shrink-0" />
             <span>
               {bgType === 'transparent'
                 ? lang === 'bn'
@@ -1717,16 +1713,16 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               disabled={!activeItem || activeItem.status !== 'done'}
               className="py-2.5 px-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer transition whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 shrink-0" />
+              <ClayIcon name="download" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'JPG সেভ' : 'Save JPG'}</span>
             </button>
             <button
               type="button"
               onClick={() => void handleCopyResult()}
               disabled={!activeItem || activeItem.status !== 'done'}
-              className="py-2.5 px-2.5 rounded-xl bg-[#FAF7F2] dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 hover:border-[#E58D00] text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer transition whitespace-nowrap"
+              className="py-2.5 px-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 border border-[#E2EAF6] dark:border-slate-700 hover:border-[#2563EB] text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer transition whitespace-nowrap"
             >
-              <Copy className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+              <ClayIcon name="copy" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
             </button>
           </div>
@@ -1741,7 +1737,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               {isExportingBatch ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <FolderArchive className="w-3.5 h-3.5" />
+                <ClayIcon name="file-zip" className="w-4 h-4" />
               )}
               <span>
                 {lang === 'bn'
@@ -1753,9 +1749,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
         </div>
 
         {/* One-Click Studio Handoffs */}
-        <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800 space-y-2">
+        <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800 space-y-2">
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-1 h-4 rounded-full bg-[#111827] dark:bg-slate-400" />
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">
               {lang === 'bn' ? 'সরাসরি প্রিন্ট ও ডিজাইনে পাঠান' : 'Send to Studio Workspace'}
             </h2>
@@ -1768,10 +1763,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               const url = await buildFinalDataUrl('png');
               if (url && activeItem) onSendToPassportSheet(url, activeItem.name);
             }}
-            className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/80 border border-[#EAE4D8] dark:border-slate-700 hover:border-[#E58D00] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
+            className="w-full py-2 px-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/80 border border-[#E6EDF7] dark:border-slate-700 hover:border-[#2563EB] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
           >
             <span className="flex items-center gap-2">
-              <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              <ClayIcon name="user" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'পাসপোর্ট শিট (ম্যানুয়াল)' : 'Send to Passport Sheet'}</span>
             </span>
           </button>
@@ -1783,10 +1778,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               const url = await buildFinalDataUrl('png');
               if (url && activeItem) onSendToPhotoPrint(url, activeItem.name);
             }}
-            className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/80 border border-[#EAE4D8] dark:border-slate-700 hover:border-[#E58D00] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
+            className="w-full py-2 px-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/80 border border-[#E6EDF7] dark:border-slate-700 hover:border-[#2563EB] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
           >
             <span className="flex items-center gap-2">
-              <Printer className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <ClayIcon name="print" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'স্টুডিও ফটো প্রিন্ট (4R/A4)' : 'Send to Photo Print'}</span>
             </span>
           </button>
@@ -1798,10 +1793,10 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
               const url = await buildFinalDataUrl('png');
               if (url && activeItem) onSendToCustomCanvas(url, activeItem.name);
             }}
-            className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/80 border border-[#EAE4D8] dark:border-slate-700 hover:border-[#E58D00] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
+            className="w-full py-2 px-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/80 border border-[#E6EDF7] dark:border-slate-700 hover:border-[#2563EB] text-left text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer transition"
           >
             <span className="flex items-center gap-2">
-              <Layers className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+              <ClayIcon name="layers" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'কাস্টম পোস্টার ক্যানভাস' : 'Send to Custom Canvas'}</span>
             </span>
           </button>
@@ -1809,7 +1804,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
 
         {/* Batch Queue */}
         {queue.length > 0 && (
-          <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800 space-y-2">
+          <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                 {lang === 'bn' ? `চলতি ব্যাচ (${queue.length})` : `Active Queue (${queue.length})`}
@@ -1834,8 +1829,8 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     key={item.id}
                     className={`relative rounded-xl border overflow-hidden group cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-[#E58D00] border-[#111827]'
-                        : 'border-[#E6DFD3] dark:border-slate-700'
+                        ? 'ring-2 ring-[#2563EB] border-[#111827]'
+                        : 'border-[#E2EAF6] dark:border-slate-700'
                     }`}
                     style={{
                       backgroundImage:
@@ -1853,7 +1848,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                     />
                     {item.status === 'processing' && (
                       <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#E58D00]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
                       </div>
                     )}
                     <button
@@ -1865,7 +1860,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                       }}
                       className="opacity-0 group-hover:opacity-100 absolute top-1 right-1 w-5 h-5 rounded-md bg-slate-900/80 text-white flex items-center justify-center cursor-pointer transition"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <ClayIcon name="trash" className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 );
@@ -1876,7 +1871,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
 
         {/* Offline Recent History */}
         {history.length > 0 && (
-          <div className="pt-3 border-t border-[#EFEAE0] dark:border-slate-800 space-y-2">
+          <div className="pt-3 border-t border-[#E6EDF7] dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                 {lang === 'bn' ? 'সাম্প্রতিক কাটআউট' : 'Recent Cutouts'}
@@ -1898,7 +1893,7 @@ export const BgRemoverWorkspace: React.FC<BgRemoverWorkspaceProps> = ({
                   key={rec.id}
                   type="button"
                   onClick={() => handleLoadFromHistory(rec)}
-                  className="rounded-lg border border-[#EAE4D8] dark:border-slate-700 hover:border-[#E58D00] overflow-hidden cursor-pointer bg-white"
+                  className="rounded-lg border border-[#E6EDF7] dark:border-slate-700 hover:border-[#2563EB] overflow-hidden cursor-pointer bg-white"
                   style={{
                     backgroundImage:
                       'linear-gradient(45deg, #E2E8F0 25%, transparent 25%), linear-gradient(-45deg, #E2E8F0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E2E8F0 75%), linear-gradient(-45deg, transparent 75%, #E2E8F0 75%)',

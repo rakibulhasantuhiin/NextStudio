@@ -41,6 +41,7 @@ import {
 } from '../../types';
 import { PAPER_SIZES, PHOTO_PRESETS } from '../../utils/constants';
 import { calculateMaxSpreadColGap } from '../../utils/layoutCalculator';
+import { ClayIcon } from '../ui/ClayIcons';
 import {
   InspectorSection,
   InspectorTabs,
@@ -590,9 +591,21 @@ export const PassportControls: React.FC<Props> = ({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'photos', label: lang === 'bn' ? 'ফাইল ও কপি' : 'Files & Copies' },
-          { id: 'layout', label: lang === 'bn' ? 'গ্রিড ও গ্যাপ' : 'Grid & Gaps' },
-          { id: 'paper', label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print' },
+          {
+            id: 'photos',
+            label: lang === 'bn' ? 'ফাইল ও কপি' : 'Files & Copies',
+            icon: <ClayIcon name="tab-files" className="w-4 h-4" />,
+          },
+          {
+            id: 'layout',
+            label: lang === 'bn' ? 'গ্রিড ও গ্যাপ' : 'Grid & Gaps',
+            icon: <ClayIcon name="tab-grid" className="w-4 h-4" />,
+          },
+          {
+            id: 'paper',
+            label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print',
+            icon: <ClayIcon name="tab-paper" className="w-4 h-4" />,
+          },
         ]}
       />
 
@@ -687,7 +700,7 @@ export const PassportControls: React.FC<Props> = ({
                   </p>
                 </div>
               </div>
-              <Printer className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <ClayIcon name="print" className="w-4 h-4 shrink-0 mt-0.5" />
             </div>
 
             <div
@@ -713,7 +726,7 @@ export const PassportControls: React.FC<Props> = ({
               }`}
             >
               <div className="flex items-center justify-center gap-2.5">
-                <Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <ClayIcon name="upload" className="w-4 h-4 shrink-0" />
                 <div className="text-left min-w-0">
                   <span className="text-xs font-bold text-slate-900 dark:text-white block leading-tight">
                     {lang === 'bn' ? 'সরাসরি প্রিন্টের ছবি বাছুন' : 'Upload Ready Photo(s)'}
@@ -735,11 +748,11 @@ export const PassportControls: React.FC<Props> = ({
                   onClick={() => onPasteImage('direct')}
                   className={`flex-1 py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
                     hasCopiedPhoto
-                      ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
+                      ? 'border-blue-400 bg-blue-50 hover:bg-blue-100 text-[#B45309] dark:border-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
                       : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200'
                   }`}
                 >
-                  <ClipboardPaste className={`w-3.5 h-3.5 shrink-0 ${hasCopiedPhoto ? 'text-[#D97706] dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`} />
+                  <ClayIcon name="paste" className="w-4 h-4 shrink-0" />
                   <span>
                     {lang === 'bn'
                       ? hasCopiedPhoto
@@ -757,7 +770,7 @@ export const PassportControls: React.FC<Props> = ({
                     className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-500 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 transition cursor-pointer shrink-0"
                     title={lang === 'bn' ? 'বর্তমান ছবি কপি করুন (Ctrl+C)' : 'Copy Active Photo (Ctrl+C)'}
                   >
-                    <Copy className="w-3 h-3 text-slate-600 dark:text-slate-300" />
+                    <ClayIcon name="copy" className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
                   </button>
                 )}
@@ -787,8 +800,8 @@ export const PassportControls: React.FC<Props> = ({
                         onContextMenu={(e) => openLeftContextMenu(e, 'direct', idx)}
                         className={`relative rounded-xl border p-1.5 transition cursor-pointer bg-white dark:bg-slate-900 ${
                           isSelected
-                            ? 'border-amber-500 ring-2 ring-amber-500/20'
-                            : 'border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                            ? 'border-blue-500 ring-2 ring-blue-500/20'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-blue-400'
                         }`}
                       >
                         <button
@@ -831,9 +844,9 @@ export const PassportControls: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenWebcam}
-              className="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/30 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <Camera className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
+              <ClayIcon name="camera" className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'ওয়েবক্যাম থেকে ছবি তুলুন' : 'Capture from Webcam'}</span>
             </button>
 
@@ -859,22 +872,22 @@ export const PassportControls: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenPhotoEditor}
-              className="w-full text-left rounded-xl border border-[#F4C77B] dark:border-amber-800/70 bg-[#FFF8EB] dark:bg-amber-950/25 hover:bg-[#FFF1D6] dark:hover:bg-amber-950/45 px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition cursor-pointer"
+              className="w-full text-left rounded-xl border border-[#93C5FD] dark:border-blue-800/70 bg-[#EEF4FF] dark:bg-blue-950/25 hover:bg-[#FFF1D6] dark:hover:bg-blue-950/45 px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Sparkles className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
+                <ClayIcon name="sparkles" className="w-4 h-4 shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-900 dark:text-amber-100 block leading-tight">
+                  <span className="text-xs font-bold text-slate-900 dark:text-blue-100 block leading-tight">
                     {lang === 'bn' ? 'অটো এআই পাসপোর্ট ও ব্যাকগ্রাউন্ড?' : 'Need AI Auto Passport & BG?'}
                   </span>
-                  <span className="text-[11px] text-slate-600 dark:text-amber-200/80 block truncate">
+                  <span className="text-[11px] text-slate-600 dark:text-blue-200/80 block truncate">
                     {lang === 'bn'
                       ? 'ফটো এডিটরে অটো ক্রপ, পোশাক ও ব্যাকগ্রাউন্ড বদলান'
                       : 'Use Photo Editor for auto crop, outfit & BG'}
                   </span>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-[#D97706] dark:text-amber-400 shrink-0" />
+              <ArrowRight className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
             </button>
           )}
 
@@ -893,7 +906,7 @@ export const PassportControls: React.FC<Props> = ({
               <div className="rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/85 dark:bg-slate-900/70 p-3.5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Printer className="w-4 h-4 text-slate-700 dark:text-slate-200 shrink-0" />
+                    <ClayIcon name="camera" className="w-4 h-4 shrink-0" />
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {lang === 'bn' ? 'প্রিন্টে কোন ছবি কয়টা?' : 'Print Copies per Photo'}
                     </h3>
@@ -1469,7 +1482,7 @@ export const PassportControls: React.FC<Props> = ({
                   onClick={onResetPlacedItems}
                   className="py-2 px-2.5 rounded-xl glass-tile text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+                  <ClayIcon name="reset" className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'রিসেট গ্রিড' : 'Reset Grid'}</span>
                 </button>
               )}
@@ -1482,7 +1495,7 @@ export const PassportControls: React.FC<Props> = ({
               title={lang === 'bn' ? 'নির্বাচিত ছবি কন্ট্রোল' : 'Selected Sheet Item'}
               meta={`${selectedItem.width} × ${selectedItem.height} mm`}
             >
-              <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-slate-900 border border-[#E6DFD3] dark:border-slate-700 text-slate-900 dark:text-white space-y-2.5">
+              <div className="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2EAF6] dark:border-slate-700 text-slate-900 dark:text-white space-y-2.5">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {onToggleItemSize && (
                     <button
@@ -1493,7 +1506,7 @@ export const PassportControls: React.FC<Props> = ({
                           isSelectedItemStamp ? 'bd-passport' : 'bd-stamp'
                         )
                       }
-                      className="py-1.5 px-2.5 rounded-lg bg-[#E58D00] hover:bg-[#D17D00] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="py-1.5 px-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       {isSelectedItemStamp
                         ? lang === 'bn'
@@ -1506,11 +1519,11 @@ export const PassportControls: React.FC<Props> = ({
                   )}
 
                   {onNudgeItem && (
-                    <div className="flex items-center gap-0.5 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-[#E6DFD3] dark:border-slate-700">
+                    <div className="flex items-center gap-0.5 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-[#E2EAF6] dark:border-slate-700">
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, -1, 0)}
-                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-blue-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Left"
                       >
                         <ArrowLeft className="w-3 h-3" />
@@ -1518,7 +1531,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 1, 0)}
-                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-blue-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Right"
                       >
                         <ArrowRight className="w-3 h-3" />
@@ -1526,7 +1539,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 0, -1)}
-                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-blue-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Up"
                       >
                         <ArrowUp className="w-3 h-3" />
@@ -1534,7 +1547,7 @@ export const PassportControls: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onNudgeItem(selectedItem.id, 0, 1)}
-                        className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-700 rounded cursor-pointer"
+                        className="p-1.5 hover:bg-blue-50 dark:hover:bg-slate-700 rounded cursor-pointer"
                         title="Down"
                       >
                         <ArrowDown className="w-3 h-3" />
@@ -1546,10 +1559,10 @@ export const PassportControls: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => onDuplicateItem(selectedItem.id)}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E2EAF6] dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
                       title={lang === 'bn' ? 'কপি' : 'Duplicate'}
                     >
-                      <Copy className="w-3.5 h-3.5" />
+                      <ClayIcon name="copy" className="w-3.5 h-3.5" />
                     </button>
                   )}
                   {onDeleteItem && (
@@ -1559,13 +1572,13 @@ export const PassportControls: React.FC<Props> = ({
                       className="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-900 hover:bg-red-600 text-red-600 dark:text-red-300 hover:text-white cursor-pointer"
                       title={lang === 'bn' ? 'মুছুন' : 'Delete'}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <ClayIcon name="trash" className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
                 {photos.length > 1 && onSwitchItemPhoto && (
-                  <div className="pt-2 border-t border-[#E6DFD3] dark:border-slate-800">
+                  <div className="pt-2 border-t border-[#E2EAF6] dark:border-slate-800">
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1.5">
                       {lang === 'bn' ? 'স্লটের ছবি পরিবর্তন:' : 'Assign photo to slot:'}
                     </span>
@@ -1579,8 +1592,8 @@ export const PassportControls: React.FC<Props> = ({
                             onClick={() => onSwitchItemPhoto(selectedItem.id, p.id)}
                             className={`p-1 rounded-md flex items-center gap-1 border text-[11px] font-semibold cursor-pointer shrink-0 ${
                               isThisPhoto
-                                ? 'bg-[#E58D00] border-amber-500 text-white'
-                                : 'bg-white dark:bg-slate-800 border-[#E6DFD3] dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-700'
+                                ? 'bg-[#2563EB] border-blue-500 text-white'
+                                : 'bg-white dark:bg-slate-800 border-[#E2EAF6] dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-700'
                             }`}
                           >
                             <img
@@ -1777,10 +1790,10 @@ export const PassportControls: React.FC<Props> = ({
                 setLeftContextMenu(null);
                 onPasteImage('direct');
               }}
-              className="w-full px-2.5 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
+              className="w-full px-2.5 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
             >
               <span className="flex items-center gap-2">
-                <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+                <ClayIcon name="paste" className="w-4 h-4" />
                 <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (সরাসরি শীটে)' : 'Paste Image (Direct to Sheet)'}</span>
               </span>
               <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
@@ -1807,7 +1820,7 @@ export const PassportControls: React.FC<Props> = ({
                   className="w-full px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-between gap-2 text-left font-semibold cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <ClayIcon name="copy" className="w-4 h-4" />
                     <span>{lang === 'bn' ? 'ছবি কপি করুন' : 'Copy Photo'}</span>
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
@@ -1829,7 +1842,7 @@ export const PassportControls: React.FC<Props> = ({
             }}
             className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-left font-medium cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+            <ClayIcon name="upload" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'কম্পিউটার থেকে ছবি বাছুন' : 'Upload Photo(s)...'}</span>
           </button>
         </div>

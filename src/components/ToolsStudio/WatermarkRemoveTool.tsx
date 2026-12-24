@@ -481,7 +481,7 @@ export const WatermarkRemoveTool: React.FC<WatermarkRemoveToolProps> = ({
                 </div>
 
                 {opts.targetColors.length === 0 ? (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300 font-medium">
                     {isBn
                       ? 'ডান পাশের প্রিভিউ ছবির ওয়াটারমার্ক বা লোগোর ওপর ক্লিক করুন — সাথে সাথে সেই রং সাদা হয়ে যাবে।'
                       : 'Click directly on the watermark or logo in the preview on the right — that color will turn pure white instantly.'}

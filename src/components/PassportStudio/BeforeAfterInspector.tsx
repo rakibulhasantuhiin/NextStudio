@@ -286,8 +286,8 @@ export const BeforeAfterInspector: React.FC<Props> = ({
 
               {/* Contextual Re-process Banner when BG/Enhance Settings Change */}
               {photo.needsReprocess && (
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                <div className="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-300/80 dark:border-blue-700/60 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-medium text-blue-800 dark:text-blue-200">
                     {lang === 'bn'
                       ? 'ব্যাকগ্রাউন্ডের সেটিং বদলেছে — নতুন সেটিংয়ে দেখতে আবার প্রসেস করুন।'
                       : 'Studio settings changed — re-process to preview updated output.'}
@@ -295,7 +295,7 @@ export const BeforeAfterInspector: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={onRunAutoBgRemove}
-                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-400/70 hover:border-blue-500 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-blue-400/70 hover:border-blue-500 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'আবার প্রসেস' : 'Re-process'}</span>

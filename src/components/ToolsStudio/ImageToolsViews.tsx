@@ -266,8 +266,8 @@ export const GovtPhotoSignTool: React.FC<CommonToolProps> = ({ lang = 'en', onBa
           })}
         </div>
 
-        <div className="rounded-xl px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-500/10 border border-amber-300/70 dark:border-amber-400/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-          <Star className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+        <div className="rounded-xl px-3.5 py-2.5 bg-blue-50/90 dark:bg-blue-500/10 border border-blue-300/70 dark:border-blue-400/30 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2">
+          <Star className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
           <span>
             {isBn
               ? 'আবেদনের সার্কুলারে যে মাপ ও KB লেখা আছে সেটাই চূড়ান্ত। নিচের মাপ আগে থেকে বসানো আছে, ঘরে নিজে বদলে নিতে পারবেন।'
@@ -399,7 +399,7 @@ export const GovtPhotoSignTool: React.FC<CommonToolProps> = ({ lang = 'en', onBa
         {/* Card 3: Signature */}
         <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
               <PenTool className="w-4 h-4" />
             </div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">

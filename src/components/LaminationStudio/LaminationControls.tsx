@@ -30,6 +30,7 @@ import {
   PAPER_SIZES,
 } from '../../utils/constants';
 import { translations } from '../../utils/translations';
+import { ClayIcon } from '../ui/ClayIcons';
 import {
   InspectorHeader,
   InspectorSection,
@@ -202,9 +203,21 @@ export const LaminationControls: React.FC<Props> = ({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'cards', label: lang === 'bn' ? 'কার্ড ও সাইজ' : 'Cards & Size' },
-          { id: 'fold', label: lang === 'bn' ? 'ভাঁজ ও মুভ' : 'Fold & Align' },
-          { id: 'paper', label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print' },
+          {
+            id: 'cards',
+            label: lang === 'bn' ? 'কার্ড ও সাইজ' : 'Cards & Size',
+            icon: <ClayIcon name="id-card" className="w-4 h-4" />,
+          },
+          {
+            id: 'fold',
+            label: lang === 'bn' ? 'ভাঁজ ও মুভ' : 'Fold & Align',
+            icon: <ClayIcon name="tab-grid" className="w-4 h-4" />,
+          },
+          {
+            id: 'paper',
+            label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print',
+            icon: <ClayIcon name="tab-paper" className="w-4 h-4" />,
+          },
         ]}
       />
 
@@ -240,12 +253,12 @@ export const LaminationControls: React.FC<Props> = ({
                         onClick={() => void onUniversalPasteToSide('front')}
                         className={`p-1 rounded cursor-pointer ${
                           hasCopiedImage
-                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            ? 'text-[#2563EB] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                             : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                         }`}
                         title={lang === 'en' ? 'Paste into Front' : 'ফ্রন্টে পেস্ট'}
                       >
-                        <ClipboardPaste className="w-3 h-3" />
+                        <ClayIcon name="paste" className="w-3.5 h-3.5" />
                       </button>
                     )}
                     {lamination.frontImage && (
@@ -259,10 +272,10 @@ export const LaminationControls: React.FC<Props> = ({
                                 'laminate-front.png'
                               )
                             }
-                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-blue-600 rounded cursor-pointer"
                             title={lang === 'en' ? 'Copy Front' : 'কপি'}
                           >
-                            <Copy className="w-3 h-3" />
+                            <ClayIcon name="copy" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -295,7 +308,7 @@ export const LaminationControls: React.FC<Props> = ({
                           className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
                           title={lang === 'en' ? 'Remove' : 'মুছুন'}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <ClayIcon name="trash" className="w-3.5 h-3.5" />
                         </button>
                       </>
                     )}
@@ -324,7 +337,7 @@ export const LaminationControls: React.FC<Props> = ({
                     />
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400 group-hover:text-blue-600 p-2 text-center">
-                      <Upload className="w-4 h-4" />
+                      <ClayIcon name="upload" className="w-4 h-4" />
                       <span className="text-[11px] font-semibold">
                         {lang === 'en' ? 'Upload Front' : 'ফ্রন্ট দিন'}
                       </span>
@@ -346,12 +359,12 @@ export const LaminationControls: React.FC<Props> = ({
                         onClick={() => void onUniversalPasteToSide('back')}
                         className={`p-1 rounded cursor-pointer ${
                           hasCopiedImage
-                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            ? 'text-[#2563EB] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                             : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                         }`}
                         title={lang === 'en' ? 'Paste into Back' : 'ব্যাকে পেস্ট'}
                       >
-                        <ClipboardPaste className="w-3 h-3" />
+                        <ClayIcon name="paste" className="w-3.5 h-3.5" />
                       </button>
                     )}
                     {lamination.backImage && (
@@ -365,10 +378,10 @@ export const LaminationControls: React.FC<Props> = ({
                                 'laminate-back.png'
                               )
                             }
-                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-blue-600 rounded cursor-pointer"
                             title={lang === 'en' ? 'Copy Back' : 'কপি'}
                           >
-                            <Copy className="w-3 h-3" />
+                            <ClayIcon name="copy" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -401,7 +414,7 @@ export const LaminationControls: React.FC<Props> = ({
                           className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
                           title={lang === 'en' ? 'Remove' : 'মুছুন'}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <ClayIcon name="trash" className="w-3.5 h-3.5" />
                         </button>
                       </>
                     )}
@@ -430,7 +443,7 @@ export const LaminationControls: React.FC<Props> = ({
                     />
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400 group-hover:text-blue-600 p-2 text-center">
-                      <Upload className="w-4 h-4" />
+                      <ClayIcon name="upload" className="w-4 h-4" />
                       <span className="text-[11px] font-semibold">
                         {lang === 'en' ? 'Upload Back' : 'ব্যাক দিন'}
                       </span>
@@ -458,7 +471,7 @@ export const LaminationControls: React.FC<Props> = ({
 
             <label className="p-2.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-between gap-2.5 cursor-pointer">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <ClayIcon name="sparkles" className="w-4 h-4 shrink-0" />
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                     {lang === 'en' ? 'Clean White Scanner Filter' : 'সাদা স্ক্যানার ফিল্টার'}

@@ -1286,7 +1286,7 @@ export const DocumentScannerTool: React.FC<{
                             )}
                             {f.featured && (
                               <span
-                                className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow"
+                                className="absolute top-1 right-1 w-4 h-4 rounded-full bg-blue-400 text-slate-950 flex items-center justify-center shadow"
                                 title={isBn ? 'সেরা ডকুমেন্ট ফিল্টার' : 'Recommended Document Filter'}
                               >
                                 <Star className="w-2.5 h-2.5 fill-current" />

@@ -157,7 +157,7 @@ export const DocumentTypographyBar: React.FC<DocumentTypographyBarProps> = ({
             onClick={() => setShowHlMenu((v) => !v)}
             className={`p-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
               highlight !== 'none'
-                ? 'ring-1 ring-amber-500/80 text-slate-900'
+                ? 'ring-1 ring-blue-500/80 text-slate-900'
                 : 'text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10'
             }`}
             style={
@@ -253,7 +253,7 @@ export const InlineTextFormatBar: React.FC<InlineTextFormatBarProps> = ({ lang, 
 
       {/* Inline Highlighter Swatches */}
       <div className="flex items-center gap-1">
-        <Highlighter className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 mr-0.5 shrink-0" />
+        <Highlighter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 mr-0.5 shrink-0" />
         {HIGHLIGHT_COLORS.filter((c) => c.id !== 'none').map((c) => (
           <button
             key={c.id}

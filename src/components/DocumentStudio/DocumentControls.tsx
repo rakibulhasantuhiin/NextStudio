@@ -32,6 +32,7 @@ import {
   InspectorTabs,
   PaperOutputSection,
 } from '../ui/InspectorPrimitives';
+import { ClayIcon } from '../ui/ClayIcons';
 
 interface Props {
   lang: 'bn' | 'en';
@@ -162,9 +163,21 @@ export const DocumentControls: React.FC<Props> = ({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'pages', label: lang === 'bn' ? 'মাল্টি পেপার ও PDF' : 'Papers & PDF' },
-          { id: 'fit', label: lang === 'bn' ? 'ফিট ও মার্জিন' : 'Fit & Margin' },
-          { id: 'paper', label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print' },
+          {
+            id: 'pages',
+            label: lang === 'bn' ? 'মাল্টি পেপার ও PDF' : 'Papers & PDF',
+            icon: <ClayIcon name="tab-files" className="w-4 h-4" />,
+          },
+          {
+            id: 'fit',
+            label: lang === 'bn' ? 'ফিট ও মার্জিন' : 'Fit & Margin',
+            icon: <ClayIcon name="tab-grid" className="w-4 h-4" />,
+          },
+          {
+            id: 'paper',
+            label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print',
+            icon: <ClayIcon name="tab-paper" className="w-4 h-4" />,
+          },
         ]}
       />
 
@@ -212,7 +225,7 @@ export const DocumentControls: React.FC<Props> = ({
                   {isUploading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <Upload className="w-4 h-4" />
+                    <ClayIcon name="upload" className="w-4 h-4" />
                   )}
                 </div>
                 <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -293,11 +306,11 @@ export const DocumentControls: React.FC<Props> = ({
                 onClick={() => void onUniversalPaste()}
                 className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   hasCopiedImage
-                    ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-amber-500 text-slate-700 dark:text-slate-200'
+                    ? 'border-blue-400 bg-blue-50 hover:bg-blue-100 text-[#B45309] dark:border-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 text-slate-700 dark:text-slate-200'
                 }`}
               >
-                <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                <ClayIcon name="paste" className="w-4 h-4 shrink-0" />
                 <span>
                   {lang === 'bn'
                     ? hasCopiedImage
@@ -318,7 +331,7 @@ export const DocumentControls: React.FC<Props> = ({
                   onClick={onPrintAll}
                   className="py-2.5 px-3 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                  <ClayIcon name="print" className="w-4 h-4 shrink-0" />
                   <span className="truncate">
                     {lang === 'en'
                       ? `Print All (${pages.length})`
@@ -425,10 +438,10 @@ export const DocumentControls: React.FC<Props> = ({
                             onClick={() =>
                               void onUniversalCopy(p.processedSrc || p.originalSrc, p.name)
                             }
-                            className="p-1 rounded-md text-slate-500 hover:text-amber-600 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                            className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
                             title={lang === 'en' ? 'Copy page image' : 'পেজ কপি করুন'}
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <ClayIcon name="copy" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -453,7 +466,7 @@ export const DocumentControls: React.FC<Props> = ({
                           className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
                           title={lang === 'en' ? 'Remove page' : 'পেজ মুছুন'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <ClayIcon name="trash" className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -467,7 +480,7 @@ export const DocumentControls: React.FC<Props> = ({
               <div className="space-y-2">
                 <label className="p-3 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/12 border border-emerald-500/25 backdrop-blur-md flex items-center justify-between gap-3 cursor-pointer">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <ClayIcon name="sparkles" className="w-4 h-4 shrink-0" />
                     <div>
                       <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                         {lang === 'en'
@@ -495,7 +508,7 @@ export const DocumentControls: React.FC<Props> = ({
                     onClick={onToggleAllWhiteFilter}
                     className="w-full py-2 px-3 rounded-xl glass-tile text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <ClayIcon name="sparkles" className="w-4 h-4" />
                     <span>
                       {allPagesWhite
                         ? lang === 'en'

@@ -151,12 +151,12 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-[#EAE4D8] dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-[#E6EDF7] dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[#EAE4D8] dark:border-slate-800 flex items-center justify-between gap-3">
+        <div className="px-4 py-3 border-b border-[#E6EDF7] dark:border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#FFF4E0] dark:bg-amber-950/50 text-[#D97706] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#EAF2FF] dark:bg-blue-950/50 text-[#2563EB] flex items-center justify-center">
               <Eraser className="w-4 h-4" />
             </div>
             <div>
@@ -182,7 +182,7 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
         {/* Canvas Brush Viewport */}
         <div
           ref={stageRef}
-          className="flex-1 min-h-[280px] overflow-auto bg-[#FAF7F2] dark:bg-slate-950 p-4 flex items-center justify-center select-none"
+          className="flex-1 min-h-[280px] overflow-auto bg-[#F4F7FC] dark:bg-slate-950 p-4 flex items-center justify-center select-none"
         >
           <div
             className="relative inline-block max-w-full max-h-[54vh] cursor-crosshair shadow-lg rounded-lg overflow-hidden"
@@ -213,14 +213,14 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
                   width: `${Math.max(8, (brushSizePct / 100) * imgRef.current.clientWidth * 2)}px`,
                   height: `${Math.max(8, (brushSizePct / 100) * imgRef.current.clientWidth * 2)}px`,
                 }}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#E58D00] bg-[#E58D00]/20"
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#2563EB] bg-[#2563EB]/20"
               />
             )}
           </div>
         </div>
 
         {/* Bottom Controls */}
-        <div className="px-4 py-3 border-t border-[#EAE4D8] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3 border-t border-[#E6EDF7] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
@@ -243,7 +243,7 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
               type="button"
               disabled={strokes.length === 0 && history.length <= 1}
               onClick={handleUndo}
-              className="px-2.5 py-1.5 rounded-lg border border-[#EAE4D8] dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:border-[#E58D00] disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg border border-[#E6EDF7] dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:border-[#2563EB] disabled:opacity-40 cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'আনডু' : 'Undo'}</span>
@@ -253,7 +253,7 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
               type="button"
               disabled={history.length <= 1 && strokes.length === 0}
               onClick={handleReset}
-              className="px-2.5 py-1.5 rounded-lg border border-[#EAE4D8] dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:border-[#E58D00] disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg border border-[#E6EDF7] dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:border-[#2563EB] disabled:opacity-40 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'রিসেট' : 'Reset'}</span>
@@ -265,7 +265,7 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
               type="button"
               disabled={strokes.length === 0 || isErasing}
               onClick={() => void handleRunErase()}
-              className="px-3.5 py-2 rounded-xl bg-[#111827] hover:bg-slate-800 text-[#F59E0B] text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#111827] hover:bg-slate-800 text-blue-300 text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
             >
               {isErasing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -290,7 +290,7 @@ export const CustomMagicEraserModal: React.FC<CustomMagicEraserModalProps> = ({
                 }
                 onApply(workingSrc);
               }}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E58D00] to-[#D97706] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>{lang === 'bn' ? 'ক্যানভাসে সেভ করুন' : 'Done'}</span>

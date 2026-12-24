@@ -523,7 +523,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                     type="button"
                     onClick={() => onUpdatePageMeta(page.id, { hidden: !page.hidden })}
                     className={`p-1.5 rounded-lg hover:bg-white/80 dark:hover:bg-slate-800 cursor-pointer ${
-                      page.hidden ? 'text-amber-600' : ''
+                      page.hidden ? 'text-blue-600' : ''
                     }`}
                     title={page.hidden ? 'Show page' : 'Hide page'}
                   >
@@ -533,7 +533,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                     type="button"
                     onClick={() => onUpdatePageMeta(page.id, { locked: !page.locked })}
                     className={`p-1.5 rounded-lg hover:bg-white/80 dark:hover:bg-slate-800 cursor-pointer ${
-                      page.locked ? 'text-[#D97706]' : ''
+                      page.locked ? 'text-[#2563EB]' : ''
                     }`}
                     title={page.locked ? 'Unlock page' : 'Lock page'}
                   >
@@ -573,7 +573,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                 <div
                   style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
                   className={`relative glass-stage transition-shadow ${
-                    isPageActive ? 'ring-2 ring-[#E58D00]/45' : ''
+                    isPageActive ? 'ring-2 ring-[#2563EB]/45' : ''
                   }`}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -682,7 +682,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                           />
 
                           {!isSelected && !page.locked && (
-                            <div className="pointer-events-none absolute inset-0 border border-transparent group-hover:border-[#E58D00]/70 transition-colors" />
+                            <div className="pointer-events-none absolute inset-0 border border-transparent group-hover:border-[#2563EB]/70 transition-colors" />
                           )}
                         </div>
                       );
@@ -742,13 +742,13 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                     maxHeight: 'none',
                                     opacity: 0.28,
                                     pointerEvents: 'none',
-                                    outline: '1px dashed #E58D00',
+                                    outline: '1px dashed #2563EB',
                                   }}
                                 />
                               )}
 
                             {/* Selection Border */}
-                            <div className="pointer-events-none absolute inset-0 border-[2px] border-[#E58D00]" />
+                            <div className="pointer-events-none absolute inset-0 border-[2px] border-[#2563EB]" />
 
                             {/* Top Floating Pill (Lock, Duplicate, Bring Forward, Send Backward, Delete) */}
                             <div
@@ -765,7 +765,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                   onUpdateElement(page.id, selEl.id, { locked: !selEl.locked })
                                 }
                                 className={`p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
-                                  selEl.locked ? 'text-[#D97706]' : 'text-slate-700 dark:text-slate-200'
+                                  selEl.locked ? 'text-[#2563EB]' : 'text-slate-700 dark:text-slate-200'
                                 }`}
                                 title={selEl.locked ? 'Unlock' : 'Lock'}
                               >
@@ -781,7 +781,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                   onClick={() =>
                                     onCopyElement(page.id, selEl.id, elementDomRefs.current[selEl.id])
                                   }
-                                  className="p-1.5 rounded-full hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-700 hover:text-[#D97706] dark:text-slate-200 cursor-pointer"
+                                  className="p-1.5 rounded-full hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-700 hover:text-[#2563EB] dark:text-slate-200 cursor-pointer"
                                   title={lang === 'bn' ? 'কপি করুন (Ctrl+C)' : 'Copy (Ctrl+C)'}
                                 >
                                   <Copy className="w-3.5 h-3.5" />
@@ -837,26 +837,26 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                   <div
                                     key={dir}
                                     onMouseDown={(e) => startResizeDrag(e, page, selEl, dir)}
-                                    className={`pointer-events-auto absolute w-3.5 h-3.5 rounded-full bg-white border-2 border-[#E58D00] shadow-sm z-40 ${posClass}`}
+                                    className={`pointer-events-auto absolute w-3.5 h-3.5 rounded-full bg-white border-2 border-[#2563EB] shadow-sm z-40 ${posClass}`}
                                   />
                                 ))}
 
                                 {/* 4 Edge Pill Handles (Crop for Image/Video, Reflow for Text, Resize for Shape) */}
                                 <div
                                   onMouseDown={(e) => startResizeDrag(e, page, selEl, 'n')}
-                                  className="pointer-events-auto absolute -top-1 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full bg-white border border-[#E58D00] shadow-sm cursor-ns-resize z-40"
+                                  className="pointer-events-auto absolute -top-1 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full bg-white border border-[#2563EB] shadow-sm cursor-ns-resize z-40"
                                 />
                                 <div
                                   onMouseDown={(e) => startResizeDrag(e, page, selEl, 's')}
-                                  className="pointer-events-auto absolute -bottom-1 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full bg-white border border-[#E58D00] shadow-sm cursor-ns-resize z-40"
+                                  className="pointer-events-auto absolute -bottom-1 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full bg-white border border-[#2563EB] shadow-sm cursor-ns-resize z-40"
                                 />
                                 <div
                                   onMouseDown={(e) => startResizeDrag(e, page, selEl, 'w')}
-                                  className="pointer-events-auto absolute top-1/2 -left-1 -translate-y-1/2 w-2 h-5 rounded-full bg-white border border-[#E58D00] shadow-sm cursor-ew-resize z-40"
+                                  className="pointer-events-auto absolute top-1/2 -left-1 -translate-y-1/2 w-2 h-5 rounded-full bg-white border border-[#2563EB] shadow-sm cursor-ew-resize z-40"
                                 />
                                 <div
                                   onMouseDown={(e) => startResizeDrag(e, page, selEl, 'e')}
-                                  className="pointer-events-auto absolute top-1/2 -right-1 -translate-y-1/2 w-2 h-5 rounded-full bg-white border border-[#E58D00] shadow-sm cursor-ew-resize z-40"
+                                  className="pointer-events-auto absolute top-1/2 -right-1 -translate-y-1/2 w-2 h-5 rounded-full bg-white border border-[#2563EB] shadow-sm cursor-ew-resize z-40"
                                 />
 
                                 {/* Bottom Rotate & Move Circular Handles */}
@@ -870,14 +870,14 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                                   <button
                                     type="button"
                                     onMouseDown={(e) => startRotateDrag(e, page, selEl)}
-                                    className="w-7 h-7 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-md hover:border-[#E58D00] cursor-grab active:cursor-grabbing"
+                                    className="w-7 h-7 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-md hover:border-[#2563EB] cursor-grab active:cursor-grabbing"
                                     title="Rotate"
                                   >
                                     <RotateCw className="w-3.5 h-3.5" />
                                   </button>
                                   <div
                                     onMouseDown={(e) => startMoveDrag(e, page, selEl)}
-                                    className="w-7 h-7 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-md hover:border-[#E58D00] cursor-move"
+                                    className="w-7 h-7 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-md hover:border-[#2563EB] cursor-move"
                                     title="Move"
                                   >
                                     <Move className="w-3.5 h-3.5" />
@@ -915,7 +915,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
             onAddPage();
           }}
           style={{ width: `${Math.max(300, Math.round(state.canvasWidthPx * zoom))}px` }}
-          className="py-2.5 px-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#E58D00] text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 shadow-xs cursor-pointer transition"
+          className="py-2.5 px-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#2563EB] text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 shadow-xs cursor-pointer transition"
         >
           <Plus className="w-4 h-4" />
           <span>{lang === 'bn' ? 'নতুন পেইজ যোগ করুন' : 'Add page'}</span>
@@ -940,10 +940,10 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                 onCopyElement(contextMenu.pageId, elId, elementDomRefs.current[elId]);
                 setContextMenu(null);
               }}
-              className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center justify-between gap-2 cursor-pointer font-semibold"
+              className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-950/30 flex items-center justify-between gap-2 cursor-pointer font-semibold"
             >
               <span className="flex items-center gap-2">
-                <Copy className="w-3.5 h-3.5 text-[#D97706]" />
+                <Copy className="w-3.5 h-3.5 text-[#2563EB]" />
                 <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
               </span>
               <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
@@ -959,7 +959,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
             className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              <ClipboardPaste className="w-3.5 h-3.5 text-[#D97706]" />
+              <ClipboardPaste className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>{lang === 'bn' ? 'পেস্ট করুন' : contextMenu.elementId ? 'Paste' : 'Paste Photo / Text'}</span>
             </span>
             <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
@@ -1102,8 +1102,8 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
                   }}
                   className={`rounded-xl border-2 p-2 cursor-pointer transition ${
                     pg.id === state.activePageId
-                      ? 'border-[#E58D00] bg-[#FFF4E0]/60 dark:bg-amber-950/20'
-                      : 'border-slate-200 dark:border-slate-700 hover:border-[#E58D00]/60'
+                      ? 'border-[#2563EB] bg-[#EAF2FF]/60 dark:bg-blue-950/20'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-[#2563EB]/60'
                   }`}
                 >
                   <div
@@ -1151,7 +1151,7 @@ export const CustomCanvasStage: React.FC<CustomCanvasStageProps> = ({
               <button
                 type="button"
                 onClick={() => onAddPage()}
-                className="aspect-[3/4] rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#E58D00] flex flex-col items-center justify-center gap-2 text-xs font-bold text-slate-500 hover:text-[#D97706] cursor-pointer"
+                className="aspect-[3/4] rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#2563EB] flex flex-col items-center justify-center gap-2 text-xs font-bold text-slate-500 hover:text-[#2563EB] cursor-pointer"
               >
                 <Plus className="w-6 h-6" />
                 <span>{lang === 'bn' ? 'নতুন পেইজ' : 'Add Page'}</span>

@@ -24,6 +24,7 @@ import {
   PaperOutputSection,
 } from '../ui/InspectorPrimitives';
 import { NidEditorModal } from './NidEditorModal';
+import { ClayIcon } from '../ui/ClayIcons';
 
 interface Props {
   lang: 'bn' | 'en';
@@ -170,9 +171,21 @@ export const NidControls: React.FC<Props> = ({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'upload', label: lang === 'bn' ? 'কার্ড আপলোড' : 'Card Upload' },
-          { id: 'size', label: lang === 'bn' ? 'সাইজ ও অবস্থান' : 'Size & Layout' },
-          { id: 'paper', label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print' },
+          {
+            id: 'upload',
+            label: lang === 'bn' ? 'কার্ড আপলোড' : 'Card Upload',
+            icon: <ClayIcon name="id-card" className="w-4 h-4" />,
+          },
+          {
+            id: 'size',
+            label: lang === 'bn' ? 'সাইজ ও অবস্থান' : 'Size & Layout',
+            icon: <ClayIcon name="tab-grid" className="w-4 h-4" />,
+          },
+          {
+            id: 'paper',
+            label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print',
+            icon: <ClayIcon name="tab-paper" className="w-4 h-4" />,
+          },
         ]}
       />
 
@@ -196,12 +209,12 @@ export const NidControls: React.FC<Props> = ({
                         onClick={() => void onUniversalPasteToSide('front')}
                         className={`p-1 rounded cursor-pointer ${
                           hasCopiedImage
-                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            ? 'text-[#2563EB] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                             : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                         }`}
                         title={lang === 'en' ? 'Paste into Front' : 'সামনের অংশে পেস্ট'}
                       >
-                        <ClipboardPaste className="w-3.5 h-3.5" />
+                        <ClayIcon name="paste" className="w-4 h-4" />
                       </button>
                     )}
                     {nid.frontImage && (
@@ -215,10 +228,10 @@ export const NidControls: React.FC<Props> = ({
                                 'nid-front.png'
                               )
                             }
-                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-blue-600 rounded cursor-pointer"
                             title={lang === 'en' ? 'Copy Front' : 'কপি'}
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <ClayIcon name="copy" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -241,7 +254,7 @@ export const NidControls: React.FC<Props> = ({
                           className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
                           title={lang === 'en' ? 'Delete' : 'মুছুন'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <ClayIcon name="trash" className="w-3.5 h-3.5" />
                         </button>
                       </>
                     )}
@@ -266,7 +279,7 @@ export const NidControls: React.FC<Props> = ({
                     />
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400 group-hover:text-blue-600 p-2 text-center">
-                      <Upload className="w-4 h-4" />
+                      <ClayIcon name="upload" className="w-4 h-4" />
                       <span className="text-xs font-semibold">
                         {lang === 'en' ? 'Upload Front' : 'সামনের ছবি'}
                       </span>
@@ -288,12 +301,12 @@ export const NidControls: React.FC<Props> = ({
                         onClick={() => void onUniversalPasteToSide('back')}
                         className={`p-1 rounded cursor-pointer ${
                           hasCopiedImage
-                            ? 'text-[#D97706] dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            ? 'text-[#2563EB] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                             : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                         }`}
                         title={lang === 'en' ? 'Paste into Back' : 'পেছনের অংশে পেস্ট'}
                       >
-                        <ClipboardPaste className="w-3.5 h-3.5" />
+                        <ClayIcon name="paste" className="w-4 h-4" />
                       </button>
                     )}
                     {nid.backImage && (
@@ -307,10 +320,10 @@ export const NidControls: React.FC<Props> = ({
                                 'nid-back.png'
                               )
                             }
-                            className="p-1 text-slate-500 hover:text-amber-600 rounded cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-blue-600 rounded cursor-pointer"
                             title={lang === 'en' ? 'Copy Back' : 'কপি'}
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <ClayIcon name="copy" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -333,7 +346,7 @@ export const NidControls: React.FC<Props> = ({
                           className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
                           title={lang === 'en' ? 'Delete' : 'মুছুন'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <ClayIcon name="trash" className="w-3.5 h-3.5" />
                         </button>
                       </>
                     )}
@@ -358,7 +371,7 @@ export const NidControls: React.FC<Props> = ({
                     />
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400 group-hover:text-blue-600 p-2 text-center">
-                      <Upload className="w-4 h-4" />
+                      <ClayIcon name="upload" className="w-4 h-4" />
                       <span className="text-xs font-semibold">
                         {lang === 'en' ? 'Upload Back' : 'পেছনের ছবি'}
                       </span>
@@ -370,7 +383,7 @@ export const NidControls: React.FC<Props> = ({
 
             <label className="p-3 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-between gap-3 cursor-pointer">
               <div className="flex items-center gap-2.5">
-                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <ClayIcon name="sparkles" className="w-4 h-4 shrink-0" />
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                     {lang === 'en' ? 'Clean White Document Filter' : 'সাদা ডকুমেন্ট স্ক্যানার ফিল্টার'}

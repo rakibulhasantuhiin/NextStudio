@@ -135,7 +135,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
   const renderTypeIcon = (id: CustomDownloadFileType) => {
     switch (id) {
       case 'pdf':
-        return <FileText className="w-4 h-4 text-[#D97706]" />;
+        return <FileText className="w-4 h-4 text-[#2563EB]" />;
       case 'svg':
         return <FileCode2 className="w-4 h-4 text-emerald-600" />;
       case 'mp4':
@@ -144,7 +144,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
       case 'pptx':
         return <FileSpreadsheet className="w-4 h-4 text-orange-600" />;
       default:
-        return <FileImage className="w-4 h-4 text-[#E58D00]" />;
+        return <FileImage className="w-4 h-4 text-[#2563EB]" />;
     }
   };
 
@@ -160,11 +160,11 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[400px] rounded-2xl bg-[#FFFFFF] dark:bg-slate-900 border border-[#E7E0D3] dark:border-slate-700 shadow-2xl overflow-visible text-slate-900 dark:text-slate-100"
+        className="w-full max-w-[400px] rounded-2xl bg-[#FFFFFF] dark:bg-slate-900 border border-[#E2EAF6] dark:border-slate-700 shadow-2xl overflow-visible text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-5 py-3.5 border-b border-[#EFEAE0] dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[#E6EDF7] dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -198,7 +198,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
             <button
               type="button"
               onClick={() => setShowFileDropdown((v) => !v)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8D0C2] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800 hover:border-[#E58D00] flex items-center justify-between gap-2 text-left cursor-pointer transition"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8D0C2] dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-800 hover:border-[#2563EB] flex items-center justify-between gap-2 text-left cursor-pointer transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 {renderTypeIcon(activeTypeObj.id)}
@@ -206,7 +206,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                   {activeTypeObj.label}
                 </span>
                 {activeTypeObj.suggested && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#E58D00] text-white text-[10px] font-bold shrink-0">
+                  <span className="px-2 py-0.5 rounded-md bg-[#2563EB] text-white text-[10px] font-bold shrink-0">
                     {lang === 'bn' ? 'প্রস্তাবিত' : 'Suggested'}
                   </span>
                 )}
@@ -232,7 +232,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                       }}
                       className={`w-full px-3.5 py-2 text-left flex items-center gap-2.5 cursor-pointer transition ${
                         selected
-                          ? 'bg-[#FFF4E0] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-300'
+                          ? 'bg-[#EAF2FF] dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
                           : 'hover:bg-slate-100/80 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -241,7 +241,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold">{opt.label}</span>
                           {opt.suggested && (
-                            <span className="px-1.5 py-0.2 rounded bg-[#E58D00] text-white text-[9px] font-bold">
+                            <span className="px-1.5 py-0.2 rounded bg-[#2563EB] text-white text-[9px] font-bold">
                               Suggested
                             </span>
                           )}
@@ -326,11 +326,11 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                     }
                     className={`py-2 px-2 rounded-lg text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1 ${
                       active
-                        ? 'bg-[#FFFFFF] dark:bg-slate-800 text-[#D97706] dark:text-amber-300 shadow-xs border border-[#E58D00]/40'
+                        ? 'bg-[#FFFFFF] dark:bg-slate-800 text-[#2563EB] dark:text-blue-300 shadow-xs border border-[#2563EB]/40'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    {qMode === 'limit' && <Sparkles className="w-3 h-3 text-[#E58D00]" />}
+                    {qMode === 'limit' && <Sparkles className="w-3 h-3 text-[#2563EB]" />}
                     <span>{label}</span>
                   </button>
                 );
@@ -338,7 +338,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
             </div>
 
             {settings.qualityMode === 'limit' && (
-              <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-slate-800/60 border border-[#E7E0D3] dark:border-slate-700 flex items-center gap-2">
+              <div className="p-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800/60 border border-[#E2EAF6] dark:border-slate-700 flex items-center gap-2">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                   {lang === 'bn' ? 'সর্বোচ্চ সাইজ:' : 'Max file size:'}
                 </span>
@@ -391,7 +391,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                     transparentBg: e.target.checked,
                   })
                 }
-                className="w-4 h-4 rounded accent-[#E58D00] cursor-pointer"
+                className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
               />
               <span>
                 {lang === 'bn'
@@ -410,7 +410,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                     saveSettings: e.target.checked,
                   })
                 }
-                className="w-4 h-4 rounded accent-[#E58D00] cursor-pointer"
+                className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
               />
               <span>
                 {lang === 'bn'
@@ -421,7 +421,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
           </div>
 
           {/* 5. Select Pages */}
-          <div className="space-y-2 pt-1 border-t border-[#EFEAE0] dark:border-slate-800">
+          <div className="space-y-2 pt-1 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                 {lang === 'bn' ? 'পেইজ নির্বাচন করুন' : 'Select pages'}
@@ -440,7 +440,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                 }
                 className={`py-2 px-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
                   settings.pageScope === 'all'
-                    ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300'
+                    ? 'border-[#2563EB] bg-[#EAF2FF] dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300'
                     : 'glass-tile text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -453,7 +453,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                 }
                 className={`py-2 px-2 rounded-xl text-xs font-bold border cursor-pointer transition truncate ${
                   settings.pageScope === 'current'
-                    ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300'
+                    ? 'border-[#2563EB] bg-[#EAF2FF] dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300'
                     : 'glass-tile text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -468,7 +468,7 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
                 }
                 className={`py-2 px-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
                   settings.pageScope === 'custom'
-                    ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300'
+                    ? 'border-[#2563EB] bg-[#EAF2FF] dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300'
                     : 'glass-tile text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -506,12 +506,12 @@ export const CustomDownloadModal: React.FC<CustomDownloadModalProps> = ({
         </div>
 
         {/* Footer Action Buttons: Download & Print */}
-        <div className="px-5 py-4 border-t border-[#EFEAE0] dark:border-slate-800 flex items-center gap-2.5 bg-[#FAF7F2]/60 dark:bg-slate-900/80 rounded-b-2xl">
+        <div className="px-5 py-4 border-t border-[#E6EDF7] dark:border-slate-800 flex items-center gap-2.5 bg-[#F4F7FC]/60 dark:bg-slate-900/80 rounded-b-2xl">
           <button
             type="button"
             disabled={isProcessing}
             onClick={onDownload}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-[#E58D00] hover:bg-[#D17D00] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition"
+            className="flex-1 py-2.5 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition"
           >
             {isProcessing ? (
               <>

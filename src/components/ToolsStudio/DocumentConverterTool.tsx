@@ -912,7 +912,7 @@ export const DocumentConverterTool: React.FC<DocumentConverterToolProps> = ({
                         activePayload.sourceKind === 'csv' ? (
                         <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                       ) : activePayload.sourceKind === 'pptx' ? (
-                        <Presentation className="w-4 h-4 text-amber-600" />
+                        <Presentation className="w-4 h-4 text-blue-600" />
                       ) : (
                         <FileText className="w-4 h-4 text-blue-600" />
                       )}

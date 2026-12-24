@@ -33,6 +33,7 @@ import {
   InspectorTabs,
   PaperOutputSection,
 } from '../ui/InspectorPrimitives';
+import { ClayIcon } from '../ui/ClayIcons';
 
 interface Props {
   lang: 'bn' | 'en';
@@ -176,8 +177,16 @@ export const PhotoPrintControls: React.FC<Props> = ({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'photos', label: lang === 'bn' ? 'ছবি ও সাইজ' : 'Photo & Size' },
-          { id: 'paper', label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print' },
+          {
+            id: 'photos',
+            label: lang === 'bn' ? 'ছবি ও সাইজ' : 'Photo & Size',
+            icon: <ClayIcon name="image" className="w-4 h-4" />,
+          },
+          {
+            id: 'paper',
+            label: lang === 'bn' ? 'পেপার ও প্রিন্ট' : 'Paper & Print',
+            icon: <ClayIcon name="tab-paper" className="w-4 h-4" />,
+          },
         ]}
       />
 
@@ -213,7 +222,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
               onDrop={handleDrop}
               className="rounded-xl border-2 border-dashed border-blue-400/70 dark:border-blue-500/50 bg-blue-50/45 dark:bg-blue-950/20 hover:bg-blue-50/80 dark:hover:bg-blue-950/35 p-3.5 text-center cursor-pointer transition space-y-1.5"
             >
-              <Upload className="w-5 h-5 text-blue-600 dark:text-blue-400 mx-auto" />
+              <ClayIcon name="upload" className="w-6 h-6 mx-auto" />
               <p className="text-xs font-bold text-slate-900 dark:text-white">
                 {lang === 'bn'
                   ? 'ছবি বেছে নিন (১টি বা একসাথে ৪টি+)'
@@ -260,11 +269,11 @@ export const PhotoPrintControls: React.FC<Props> = ({
                     onClick={() => void onUniversalPaste()}
                     className={`flex-1 py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                       hasCopiedImage
-                        ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#B45309] dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300'
-                        : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-amber-500 text-slate-700 dark:text-slate-200'
+                        ? 'border-blue-400 bg-blue-50 hover:bg-blue-100 text-[#B45309] dark:border-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-blue-500 text-slate-700 dark:text-slate-200'
                     }`}
                   >
-                    <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                    <ClayIcon name="paste" className="w-4 h-4 shrink-0" />
                     <span>
                       {lang === 'bn'
                         ? hasCopiedImage
@@ -285,10 +294,10 @@ export const PhotoPrintControls: React.FC<Props> = ({
                         void onUniversalCopy(first.imageSrc, first.name || 'photo-print.png');
                       }
                     }}
-                    className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-amber-500 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer shrink-0"
+                    className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-500 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer shrink-0"
                     title={lang === 'bn' ? 'প্রথম ছবিটি কপি করুন' : 'Copy First Photo'}
                   >
-                    <Copy className="w-3 h-3" />
+                    <ClayIcon name="copy" className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
                   </button>
                 )}
@@ -303,7 +312,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
                     onClick={onFillAllWithFirst}
                     className="flex-1 py-1.5 px-2.5 rounded-lg glass-tile text-[11px] font-semibold text-blue-700 dark:text-blue-300 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Copy className="w-3 h-3 shrink-0" />
+                    <ClayIcon name="copy" className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {lang === 'bn' ? `সব ${grid.totalSlots} ঘরে কপি` : `Fill All ${grid.totalSlots}`}
                     </span>
@@ -314,7 +323,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
                   onClick={onClearAllSlots}
                   className="py-1.5 px-2.5 rounded-lg glass-tile text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Trash2 className="w-3 h-3 shrink-0" />
+                  <ClayIcon name="trash" className="w-3.5 h-3.5 shrink-0" />
                   <span>{lang === 'bn' ? 'সব মুছুন' : 'Clear'}</span>
                 </button>
               </div>
@@ -364,7 +373,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
                             className="p-0.5 text-white hover:text-rose-400 cursor-pointer"
                             title={lang === 'bn' ? 'বাদ দিন' : 'Remove'}
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <ClayIcon name="trash" className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </>
@@ -374,7 +383,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
                         onClick={() => onUploadSlot(idx)}
                         className="w-full h-full flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/40 dark:hover:bg-blue-950/30 transition cursor-pointer"
                       >
-                        <ImageIcon className="w-3.5 h-3.5" />
+                        <ClayIcon name="image" className="w-4 h-4" />
                         <span className="text-[10px] font-mono font-bold tabular-nums">
                           #{idx + 1}
                         </span>
@@ -716,7 +725,7 @@ export const PhotoPrintControls: React.FC<Props> = ({
                 onClick={onPrint}
                 className="py-2.5 px-3 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Printer className="w-4 h-4 shrink-0" />
+                <ClayIcon name="print" className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? 'প্রিন্ট করুন' : 'Print Now'}</span>
               </button>
               <button

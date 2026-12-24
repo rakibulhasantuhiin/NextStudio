@@ -38,6 +38,7 @@ import {
   saveAiEditedHistory,
 } from '../../utils/storage';
 import { AiInstructionLineIcon, AiSizePresetIcon } from '../ui/StudioIcons';
+import { ClayIcon } from '../ui/ClayIcons';
 import { AiPhotoCropModal } from './AiPhotoCropModal';
 import {
   AI_BG_COLOR_OPTIONS,
@@ -525,7 +526,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
 
   return (
     <div
-      className="flex-1 flex flex-col overflow-y-auto bg-[#FAF7F2] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100"
+      className="flex-1 flex flex-col overflow-y-auto bg-[#F4F7FC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100"
       onClick={() => setContextMenu(null)}
     >
       {/* Hidden File Inputs */}
@@ -555,7 +556,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
       {/* Toast Feedback */}
       {toastMsg && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 border border-white/10">
-          <Check className="w-4 h-4 text-amber-400 shrink-0" />
+          <Check className="w-4 h-4 text-blue-400 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
@@ -564,12 +565,11 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
       <div className="w-full max-w-[1620px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 pb-6 space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)_270px] xl:grid-cols-[380px_minmax(0,1fr)_285px] gap-4 items-start">
           {/* LEFT PANEL: Photo Size, Background, Outfit Style, Additional Instructions, Generate CTA */}
-          <div className="bg-white dark:bg-[#0f1422] rounded-2xl border border-[#EAE4D8] dark:border-slate-800 shadow-xs p-4 space-y-4">
+          <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#E6EDF7] dark:border-slate-800 shadow-xs p-4 space-y-4">
             {/* 1. ছবির মাপ (Photo Size) */}
             <div>
               <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-[#E58D00]" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {lang === 'bn' ? 'ছবির মাপ' : 'Photo Size'}
                   </h3>
@@ -578,9 +578,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                   type="button"
                   onClick={handleResetOptions}
                   title={lang === 'bn' ? 'সেটিংস রিসেট' : 'Reset Settings'}
-                  className="p-1.5 rounded-lg text-[#D97706] hover:bg-[#FFF4E0] dark:hover:bg-amber-950/40 transition cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#2563EB] hover:bg-[#EAF2FF] dark:hover:bg-blue-950/40 transition cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <ClayIcon name="reset" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -598,20 +598,20 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       <div
                         className={`relative w-full aspect-square rounded-xl border-2 flex items-center justify-center transition ${
                           active
-                            ? 'border-[#E58D00] bg-[#FFF8EB] dark:bg-amber-950/30 text-slate-900 dark:text-white shadow-2xs'
-                            : 'border-[#E7E0D3] dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:border-amber-300'
+                            ? 'border-[#2563EB] bg-[#EEF4FF] dark:bg-blue-950/30 text-slate-900 dark:text-white shadow-2xs'
+                            : 'border-[#E2EAF6] dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:border-blue-300'
                         }`}
                       >
                         <AiSizePresetIcon id={item.id} active={active} />
                         {active && (
-                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#E58D00] text-white flex items-center justify-center shadow">
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow">
                             <Check className="w-2.5 h-2.5" strokeWidth={3} />
                           </span>
                         )}
                       </div>
                       <span
                         className={`text-[11px] font-bold leading-tight text-center ${
-                          active ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-400'
+                          active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
                         {lang === 'bn' ? item.labelBn : item.labelEn}
@@ -625,7 +625,6 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             {/* 2. ব্যাকগ্রাউন্ড (Background) */}
             <div>
               <div className="flex items-center gap-2 mb-2.5">
-                <span className="w-1 h-4 rounded-full bg-amber-500" />
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {lang === 'bn' ? 'ব্যাকগ্রাউন্ড' : 'Background'}
                 </h3>
@@ -641,7 +640,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         title={lang === 'bn' ? swatch.labelBn : swatch.labelEn}
                         className={`relative aspect-square rounded-xl border-2 cursor-pointer flex items-center justify-center transition ${
                           active
-                            ? 'border-amber-500 ring-2 ring-amber-200 dark:ring-amber-900'
+                            ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-900'
                             : 'border-slate-200 dark:border-slate-700'
                         }`}
                         style={{
@@ -649,7 +648,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                             'linear-gradient(135deg, #6366f1 0%, #7c3aed 55%, #ec4899 100%)',
                         }}
                       >
-                        <Palette className="w-4 h-4 text-white drop-shadow" />
+                        <ClayIcon name="palette" className="w-5 h-5 drop-shadow" />
                         <span
                           className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white shadow"
                           style={{ backgroundColor: customBgHex }}
@@ -675,7 +674,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       title={lang === 'bn' ? swatch.labelBn : swatch.labelEn}
                       className={`relative aspect-square rounded-xl border-2 flex items-center justify-center cursor-pointer transition ${
                         active
-                          ? 'border-amber-500 shadow-xs'
+                          ? 'border-blue-500 shadow-xs'
                           : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
                       }`}
                       style={{
@@ -687,7 +686,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         <Ban className="w-4 h-4 text-slate-400" />
                       )}
                       {active && (
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center shadow">
+                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center shadow">
                           <Check className="w-2.5 h-2.5" strokeWidth={3} />
                         </span>
                       )}
@@ -701,7 +700,6 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-amber-500" />
                   <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                     {lang === 'bn' ? 'পোশাক স্টাইল' : 'Outfit Style'}
                   </h3>
@@ -715,12 +713,12 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     onClick={() => setShowOutfitSettings((v) => !v)}
                     className={`p-1 rounded-lg transition cursor-pointer ${
                       showOutfitSettings
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 hover:bg-amber-100'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 hover:bg-blue-100'
                     }`}
                     title={lang === 'bn' ? 'পোশাক তালিকা সাজান' : 'Customize Outfits'}
                   >
-                    <Settings className="w-3.5 h-3.5" />
+                    <ClayIcon name="settings" className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -738,7 +736,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                             : AI_OUTFIT_OPTIONS.map((o) => o.id)
                         )
                       }
-                      className="text-amber-600 hover:underline cursor-pointer"
+                      className="text-blue-600 hover:underline cursor-pointer"
                     >
                       {enabledOutfitIds.length === AI_OUTFIT_OPTIONS.length
                         ? lang === 'bn'
@@ -766,7 +764,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           }}
                           className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer ${
                             on
-                              ? 'bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-300'
+                              ? 'bg-blue-500/15 border-blue-500 text-blue-700 dark:text-blue-300'
                               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400'
                           }`}
                         >
@@ -789,13 +787,13 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       title={lang === 'bn' ? outfit.labelBn : outfit.labelEn}
                       className={`relative aspect-square rounded-xl border-2 flex items-center justify-center p-1 cursor-pointer transition ${
                         active
-                          ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/30 shadow-xs'
+                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30 shadow-xs'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
                       }`}
                     >
                       {outfit.renderSvg()}
                       {active && (
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center shadow">
+                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center shadow">
                           <Check className="w-2.5 h-2.5" strokeWidth={3} />
                         </span>
                       )}
@@ -804,7 +802,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 })}
               </div>
               {outfitStyle !== 'none' && (
-                <div className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                <div className="mt-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400">
                   {lang === 'bn' ? 'নির্বাচিত পোশাক:' : 'Selected Outfit:'}{' '}
                   {lang === 'bn'
                     ? AI_OUTFIT_OPTIONS.find((o) => o.id === outfitStyle)?.labelBn
@@ -817,7 +815,6 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-amber-500" />
                   <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                     {lang === 'bn' ? 'অতিরিক্ত নির্দেশনা' : 'Additional Instructions'}
                   </h3>
@@ -831,12 +828,12 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     onClick={() => setShowInstructionSettings((v) => !v)}
                     className={`p-1 rounded-lg transition cursor-pointer ${
                       showInstructionSettings
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 hover:bg-amber-100'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 hover:bg-blue-100'
                     }`}
                     title={lang === 'bn' ? 'নির্দেশনা কাস্টমাইজ করুন' : 'Customize Instructions'}
                   >
-                    <Settings className="w-3.5 h-3.5" />
+                    <ClayIcon name="settings" className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -857,7 +854,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedInstructions(['beautify', 'studio-lighting'])}
-                      className="text-amber-600 hover:underline cursor-pointer font-semibold"
+                      className="text-blue-600 hover:underline cursor-pointer font-semibold"
                     >
                       {lang === 'bn' ? 'স্ট্যান্ডার্ড' : 'Defaults'}
                     </button>
@@ -879,20 +876,20 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       <div
                         className={`relative w-full aspect-square rounded-xl border-2 flex items-center justify-center transition ${
                           active
-                            ? 'border-[#E58D00] bg-[#FFF8EB] dark:bg-amber-950/30 text-slate-900 dark:text-white'
-                            : 'border-[#E7E0D3] dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:border-amber-300'
+                            ? 'border-[#2563EB] bg-[#EEF4FF] dark:bg-blue-950/30 text-slate-900 dark:text-white'
+                            : 'border-[#E2EAF6] dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:border-blue-300'
                         }`}
                       >
                         <AiInstructionLineIcon id={inst.id} active={active} />
                         {active && (
-                          <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#E58D00] text-white flex items-center justify-center shadow">
+                          <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow">
                             <Check className="w-2.5 h-2.5" strokeWidth={3} />
                           </span>
                         )}
                       </div>
                       <span
                         className={`text-[10px] leading-tight text-center font-semibold line-clamp-2 ${
-                          active ? 'text-[#D97706] dark:text-amber-400' : 'text-slate-600 dark:text-slate-400'
+                          active ? 'text-[#2563EB] dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
                         {lang === 'bn' ? inst.labelBn : inst.labelEn}
@@ -913,7 +910,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         ? 'যেমন: কালো চশমা সরান, কোট ঠিক করুন...'
                         : 'e.g. Remove glasses glare, add subtle smile...'
                     }
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               )}
@@ -948,7 +945,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                       engineMode === 'gemini-pro'
-                        ? 'bg-amber-500 text-white shadow-2xs'
+                        ? 'bg-blue-500 text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -979,7 +976,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       onClick={() => setQualityMode('hd')}
                       className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                         qualityMode === 'hd'
-                          ? 'bg-amber-500 text-white shadow-2xs'
+                          ? 'bg-blue-500 text-white shadow-2xs'
                           : 'text-slate-500'
                       }`}
                     >
@@ -997,7 +994,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
               onClick={() => void handleGenerateAiPhoto()}
               className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition cursor-pointer shadow-sm disabled:opacity-65 ${
                 sourceImage
-                  ? 'bg-[#E58D00] hover:bg-[#D17D00] shadow-amber-500/25'
+                  ? 'bg-[#2563EB] hover:bg-[#1D4ED8] shadow-blue-500/25'
                   : 'bg-[#E7BE74] hover:bg-[#DFAD52] text-white'
               }`}
             >
@@ -1011,7 +1008,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
+                  <ClayIcon name="sparkles" className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'ফটো এডিট করুন' : 'Generate AI Photo'}</span>
                 </>
               )}
@@ -1076,16 +1073,16 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 void handleUploadPrimaryFile(files[0], true);
               }
             }}
-            className={`relative bg-[#F4EFE6] dark:bg-[#0F1422] rounded-2xl border-2 transition min-h-[540px] lg:min-h-[650px] p-4 sm:p-6 flex flex-col items-center justify-between overflow-hidden ${
+            className={`relative bg-[#EDF2F9] dark:bg-[#0f172a] rounded-2xl border-2 transition min-h-[540px] lg:min-h-[650px] p-4 sm:p-6 flex flex-col items-center justify-between overflow-hidden ${
               isDragOver
-                ? 'border-amber-500 ring-4 ring-amber-400/20'
-                : 'border-[#E6DFD3] dark:border-slate-800'
+                ? 'border-blue-500 ring-4 ring-blue-400/20'
+                : 'border-[#E2EAF6] dark:border-slate-800'
             }`}
           >
             {/* Top Status / Before-After Switcher when AI image is ready */}
             <div className="w-full flex items-center justify-between gap-2 min-h-[32px] z-10">
               {generatedImage ? (
-                <div className="inline-flex rounded-xl bg-white dark:bg-slate-900/90 border border-[#E6DFD3] dark:border-white/10 p-1 gap-1 shadow-2xs">
+                <div className="inline-flex rounded-xl bg-white dark:bg-slate-900/90 border border-[#E2EAF6] dark:border-white/10 p-1 gap-1 shadow-2xs">
                   {(
                     [
                       { id: 'after' as const, bn: 'এআই রেজাল্ট', en: 'AI Result' },
@@ -1099,7 +1096,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       onClick={() => setViewMode(tab.id)}
                       className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition whitespace-nowrap ${
                         viewMode === tab.id
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-blue-500 text-white'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1149,15 +1146,15 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setCropTarget('primary')}
-                            className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-white/10 hover:bg-amber-50 dark:hover:bg-white/20 border border-[#E6DFD3] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#F4F7FC] dark:bg-white/10 hover:bg-blue-50 dark:hover:bg-white/20 border border-[#E2EAF6] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                           >
-                            <Crop className="w-3.5 h-3.5" />
+                            <ClayIcon name="crop" className="w-4 h-4" />
                             <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => primaryInputRef.current?.click()}
-                            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold cursor-pointer"
                           >
                             {lang === 'bn' ? 'বদলান' : 'Change'}
                           </button>
@@ -1165,8 +1162,8 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       </>
                     ) : (
                       <div className="text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
-                          <User className="w-6 h-6" />
+                        <div className="w-12 h-12 rounded-full bg-[#F4F7FC] dark:bg-slate-800 border border-[#E2EAF6] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
+                          <ClayIcon name="user" className="w-7 h-7" />
                         </div>
                         <p className="text-sm font-bold text-slate-900 dark:text-white">
                           {lang === 'bn' ? 'প্রথম ব্যক্তির ছবি (বাম)' : 'First Person (Left)'}
@@ -1174,9 +1171,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => primaryInputRef.current?.click()}
-                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Upload className="w-3.5 h-3.5" />
+                          <ClayIcon name="upload" className="w-4 h-4" />
                           <span>{lang === 'bn' ? 'ছবি আপলোড করুন' : 'Upload Photo 1'}</span>
                         </button>
                       </div>
@@ -1196,15 +1193,15 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setCropTarget('secondary')}
-                            className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-white/10 hover:bg-amber-50 dark:hover:bg-white/20 border border-[#E6DFD3] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#F4F7FC] dark:bg-white/10 hover:bg-blue-50 dark:hover:bg-white/20 border border-[#E2EAF6] dark:border-transparent text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                           >
-                            <Crop className="w-3.5 h-3.5" />
+                            <ClayIcon name="crop" className="w-4 h-4" />
                             <span>{lang === 'bn' ? 'ক্রপ' : 'Crop'}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => secondaryInputRef.current?.click()}
-                            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold cursor-pointer"
                           >
                             {lang === 'bn' ? 'বদলান' : 'Change'}
                           </button>
@@ -1212,8 +1209,8 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       </>
                     ) : (
                       <div className="text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
-                          <User className="w-6 h-6" />
+                        <div className="w-12 h-12 rounded-full bg-[#F4F7FC] dark:bg-slate-800 border border-[#E2EAF6] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
+                          <ClayIcon name="user" className="w-7 h-7" />
                         </div>
                         <p className="text-sm font-bold text-slate-900 dark:text-white">
                           {lang === 'bn' ? 'দ্বিতীয় ব্যক্তির ছবি (ডান)' : 'Second Person (Right)'}
@@ -1221,9 +1218,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => secondaryInputRef.current?.click()}
-                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Upload className="w-3.5 h-3.5" />
+                          <ClayIcon name="upload" className="w-4 h-4" />
                           <span>{lang === 'bn' ? 'ছবি আপলোড করুন' : 'Upload Photo 2'}</span>
                         </button>
                       </div>
@@ -1251,7 +1248,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           />
                         </div>
                         <div
-                          className="absolute inset-y-0 w-0.5 bg-amber-400 shadow"
+                          className="absolute inset-y-0 w-0.5 bg-blue-400 shadow"
                           style={{ left: `${splitPos}%` }}
                         />
                         <input
@@ -1260,7 +1257,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                           max={100}
                           value={splitPos}
                           onChange={(e) => setSplitPos(Number(e.target.value))}
-                          className="absolute inset-x-0 bottom-2 mx-auto w-48 accent-amber-500 cursor-ew-resize"
+                          className="absolute inset-x-0 bottom-2 mx-auto w-48 accent-blue-500 cursor-ew-resize"
                         />
                       </div>
                     ) : (
@@ -1273,7 +1270,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
 
                     {isGenerating && (
                       <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-white p-6 text-center">
-                        <Loader2 className="w-9 h-9 animate-spin text-amber-400" />
+                        <Loader2 className="w-9 h-9 animate-spin text-blue-400" />
                         <p className="text-sm font-bold">
                           {genProgressText ||
                             (lang === 'bn'
@@ -1283,7 +1280,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         {genProgressPct > 0 && (
                           <div className="w-48 h-1.5 rounded-full bg-white/20 overflow-hidden">
                             <div
-                              className="h-full bg-amber-400 transition-all duration-200"
+                              className="h-full bg-blue-400 transition-all duration-200"
                               style={{ width: `${Math.min(100, genProgressPct)}%` }}
                             />
                           </div>
@@ -1296,10 +1293,10 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 /* Empty Upload Box — Theme-Matched Light/Dark */
                 <div
                   onClick={() => primaryInputRef.current?.click()}
-                  className="w-full max-w-[440px] min-h-[460px] rounded-2xl border-2 border-dashed border-[#D8CEBE] dark:border-slate-600/80 hover:border-amber-500 dark:hover:border-amber-400/70 bg-white/85 dark:bg-slate-900/35 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition shadow-xs dark:shadow-none"
+                  className="w-full max-w-[440px] min-h-[460px] rounded-2xl border-2 border-dashed border-[#D8CEBE] dark:border-slate-600/80 hover:border-blue-500 dark:hover:border-blue-400/70 bg-white/85 dark:bg-slate-900/35 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition shadow-xs dark:shadow-none"
                 >
-                  <div className="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-slate-800/90 border border-[#E6DFD3] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
-                    <ImageIcon className="w-6 h-6" />
+                  <div className="w-12 h-12 rounded-full bg-[#F4F7FC] dark:bg-slate-800/90 border border-[#E2EAF6] dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                    <ClayIcon name="image" className="w-8 h-8" />
                   </div>
                   <div className="space-y-1">
                     <h4 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1317,12 +1314,12 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       e.stopPropagation();
                       primaryInputRef.current?.click();
                     }}
-                    className="mt-1 px-5 py-2.5 rounded-xl bg-[#E58D00] hover:bg-[#D17D00] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer transition"
+                    className="mt-1 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer transition"
                   >
-                    <Upload className="w-4 h-4" />
+                    <ClayIcon name="upload" className="w-4 h-4" />
                     <span>{lang === 'bn' ? 'ছবি আপলোড করুন' : 'Upload Photo'}</span>
                   </button>
-                  <span className="px-2.5 py-1 rounded-md border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-900 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                  <span className="px-2.5 py-1 rounded-md border border-[#E2EAF6] dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-900 text-[11px] font-mono text-slate-600 dark:text-slate-300">
                     Ctrl+U
                   </span>
                 </div>
@@ -1336,11 +1333,11 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 onClick={handleToggleDualMode}
                 className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 border cursor-pointer transition ${
                   dualMode
-                    ? 'bg-[#E58D00] text-white border-amber-500 shadow-sm'
-                    : 'bg-white dark:bg-slate-800/90 hover:bg-amber-50 dark:hover:bg-slate-700 text-[#B45309] dark:text-amber-400 border-[#E6DFD3] dark:border-slate-700'
+                    ? 'bg-[#2563EB] text-white border-blue-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-800/90 hover:bg-blue-50 dark:hover:bg-slate-700 text-[#B45309] dark:text-blue-400 border-[#E2EAF6] dark:border-slate-700'
                 }`}
               >
-                <Users className="w-4 h-4" />
+                <ClayIcon name="users" className="w-4 h-4" />
                 <span>
                   {dualMode
                     ? lang === 'bn'
@@ -1358,7 +1355,6 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
           <div className="space-y-4">
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 space-y-2.5">
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-1 h-4 rounded-full bg-amber-500" />
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {lang === 'bn' ? 'ছবির অ্যাকশন' : 'Photo Actions'}
                 </h3>
@@ -1372,7 +1368,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 }
                 className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-2.5 cursor-pointer disabled:opacity-45 transition"
               >
-                <Crop className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                <ClayIcon name="crop" className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? 'ক্রপ করুন' : 'Crop & Rotate'}</span>
               </button>
 
@@ -1381,7 +1377,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 onClick={() => primaryInputRef.current?.click()}
                 className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition"
               >
-                <Upload className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                <ClayIcon name="upload" className="w-4 h-4 shrink-0" />
                 <span>
                   {sourceImage
                     ? lang === 'bn'
@@ -1398,7 +1394,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                 onClick={() => void handlePasteFromClipboard()}
                 className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition"
               >
-                <ClipboardPaste className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                <ClayIcon name="paste" className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? 'ক্লিপবোর্ড থেকে পেস্ট' : 'Paste from Clipboard'}</span>
               </button>
 
@@ -1409,7 +1405,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     onClick={() => void handleCopyActiveImage()}
                     className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition"
                   >
-                    <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                    <ClayIcon name="copy" className="w-4 h-4 shrink-0" />
                     <span>{lang === 'bn' ? 'ছবি কপি করুন' : 'Copy Photo'}</span>
                   </button>
 
@@ -1419,7 +1415,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       onClick={() => void handleDownloadResult('png')}
                       className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <ClayIcon name="download" className="w-4 h-4" />
                       <span>PNG</span>
                     </button>
                     <button
@@ -1427,7 +1423,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       onClick={() => void handleDownloadResult('jpeg')}
                       className="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <ClayIcon name="download" className="w-4 h-4" />
                       <span>JPG</span>
                     </button>
                   </div>
@@ -1436,9 +1432,8 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             </div>
 
             {/* Direct Print Sheet Transfer Card matching Reference (Amber + Black + White) */}
-            <div className="bg-white dark:bg-[#0f1422] rounded-2xl border border-[#EAE4D8] dark:border-slate-800 shadow-xs p-4 space-y-3">
+            <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#E6EDF7] dark:border-slate-800 shadow-xs p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="w-1 h-4 rounded-full bg-[#111827] dark:bg-amber-400" />
                 <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   {lang === 'bn' ? 'প্রিন্ট শীটে পাঠান' : 'Send to Print Sheet'}
                 </h3>
@@ -1466,7 +1461,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         isCouple: photoSize === 'dual' || dualMode,
                       });
                     }}
-                    className="py-2 px-1 rounded-xl border border-[#F4C77B] dark:border-amber-800 bg-[#FFF8EB] dark:bg-amber-950/30 hover:bg-[#E58D00] hover:text-white text-[#B45309] dark:text-amber-300 text-xs font-extrabold font-mono tabular-nums cursor-pointer disabled:opacity-40 transition"
+                    className="py-2 px-1 rounded-xl border border-[#93C5FD] dark:border-blue-800 bg-[#EEF4FF] dark:bg-blue-950/30 hover:bg-[#2563EB] hover:text-white text-[#B45309] dark:text-blue-300 text-xs font-extrabold font-mono tabular-nums cursor-pointer disabled:opacity-40 transition"
                   >
                     {count}+
                   </button>
@@ -1486,9 +1481,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                     isCouple: photoSize === 'dual' || dualMode,
                   });
                 }}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#111827] hover:bg-slate-800 dark:bg-[#E58D00] dark:hover:bg-[#D17D00] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition shadow-xs"
+                className="w-full py-2.5 px-3 rounded-xl bg-[#111827] hover:bg-slate-800 dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition shadow-xs"
               >
-                <Printer className="w-3.5 h-3.5 text-amber-400 dark:text-white" />
+                <ClayIcon name="print" className="w-4 h-4" />
                 <span>{lang === 'bn' ? 'পাসপোর্ট প্রিন্ট শীটে নিন' : 'Open in Passport Sheet'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -1504,7 +1499,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       if (!img) return;
                       onSendToPhotoPrint({ imageDataUrl: img, sizeId: sz });
                     }}
-                    className="py-1.5 px-2 rounded-lg border border-[#E7E0D3] dark:border-slate-700 hover:border-[#E58D00] hover:bg-[#FFF8EB] text-[11px] font-bold uppercase text-slate-800 dark:text-slate-200 cursor-pointer disabled:opacity-40 transition"
+                    className="py-1.5 px-2 rounded-lg border border-[#E2EAF6] dark:border-slate-700 hover:border-[#2563EB] hover:bg-[#EEF4FF] text-[11px] font-bold uppercase text-slate-800 dark:text-slate-200 cursor-pointer disabled:opacity-40 transition"
                   >
                     {sz}
                   </button>
@@ -1518,7 +1513,6 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
             <div className="flex items-center gap-2">
-              <span className="w-1 h-4 rounded-full bg-amber-500" />
               <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
                 {lang === 'bn' ? 'সাম্প্রতিক এডিট করা ছবি' : 'Recently Edited Photos'}
               </h3>
@@ -1551,9 +1545,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllGallery(true)}
-                className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                className="h-8 px-3 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
               >
-                <ImageIcon className="w-3.5 h-3.5" />
+                <ClayIcon name="image" className="w-4 h-4" />
                 <span>{lang === 'bn' ? 'সব ছবি দেখুন' : 'View All Photos'}</span>
               </button>
               {recentHistory.length > 0 && (
@@ -1566,7 +1560,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                   title={lang === 'bn' ? 'হিস্টোরি মুছুন' : 'Clear History'}
                   className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-red-50 hover:text-red-600 text-slate-500 flex items-center justify-center cursor-pointer transition"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <ClayIcon name="trash" className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -1586,7 +1580,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
               {recentHistory.map((item) => (
                 <div
                   key={item.id}
-                  className="group relative shrink-0 w-24 sm:w-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden shadow-2xs hover:border-amber-500 transition"
+                  className="group relative shrink-0 w-24 sm:w-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden shadow-2xs hover:border-blue-500 transition"
                 >
                   <button
                     type="button"
@@ -1627,9 +1621,9 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         })
                       }
                       title={lang === 'bn' ? 'প্রিন্ট শীটে নিন' : 'Send to Print Sheet'}
-                      className="p-1 rounded bg-[#FFF4E0] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 hover:bg-[#E58D00] hover:text-white cursor-pointer"
+                      className="p-1 rounded bg-[#EAF2FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 hover:bg-[#2563EB] hover:text-white cursor-pointer"
                     >
-                      <Printer className="w-3 h-3" />
+                      <ClayIcon name="print" className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1657,7 +1651,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             }}
             className="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer font-semibold"
           >
-            <ClipboardPaste className="w-3.5 h-3.5 text-amber-500" />
+            <ClayIcon name="paste" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'ছবি পেস্ট করুন (Ctrl+V)' : 'Paste Image (Ctrl+V)'}</span>
           </button>
           <button
@@ -1669,7 +1663,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             }}
             className="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer disabled:opacity-40"
           >
-            <Copy className="w-3.5 h-3.5 text-slate-500" />
+            <ClayIcon name="copy" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'ছবি কপি করুন' : 'Copy Photo'}</span>
           </button>
           <button
@@ -1681,7 +1675,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             }}
             className="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer disabled:opacity-40"
           >
-            <Crop className="w-3.5 h-3.5 text-slate-500" />
+            <ClayIcon name="crop" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'ক্রপ ও ঘোরান' : 'Crop & Rotate'}</span>
           </button>
           <button
@@ -1692,7 +1686,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             }}
             className="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-slate-500" />
+            <ClayIcon name="upload" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'নতুন ছবি আপলোড' : 'Upload Photo'}</span>
           </button>
           <div className="h-px bg-slate-200 dark:bg-slate-700 my-1" />
@@ -1707,7 +1701,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
             }}
             className="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 cursor-pointer disabled:opacity-40"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <ClayIcon name="refresh" className="w-4 h-4" />
             <span>{lang === 'bn' ? 'ক্যানভাস খালি করুন' : 'Clear Canvas'}</span>
           </button>
         </div>
@@ -1761,7 +1755,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                         });
                         setShowAllGallery(false);
                       }}
-                      className="flex-1 py-1 px-2 rounded-lg bg-[#E58D00] hover:bg-[#D17D00] text-white text-[11px] font-bold cursor-pointer"
+                      className="flex-1 py-1 px-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold cursor-pointer"
                     >
                       {lang === 'bn' ? 'প্রিন্ট শীট (৪+)' : 'Print (4+)'}
                     </button>
@@ -1774,7 +1768,7 @@ export const AiPhotoEditorWorkspace: React.FC<AiPhotoEditorWorkspaceProps> = ({
                       }}
                       className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <ClayIcon name="trash" className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

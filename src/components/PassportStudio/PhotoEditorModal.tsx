@@ -444,7 +444,7 @@ export const PhotoEditorModal: React.FC<Props> = ({
           <div>
             <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
               <span className="flex items-center gap-1.5">
-                <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <Sun className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                 <span>
                   {lang === 'bn' ? 'স্ক্রিন আলো (অটো ± সমন্বয়)' : 'Skin Light (Auto ± Balance)'}
                 </span>

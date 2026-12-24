@@ -30,6 +30,7 @@ import {
   CvSectionKey,
   CvTemplateId,
 } from '../../types/cv';
+import { ClayIcon } from '../ui/ClayIcons';
 import {
   BLOOD_GROUP_OPTIONS,
   CV_ACCENT_COLORS,
@@ -151,7 +152,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
             onClick={onPrintCv}
             className="py-2 px-3 rounded-xl glass-btn-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" />
+            <ClayIcon name="print" className="w-4 h-4" />
             <span>{isBn ? 'প্রিন্ট করুন' : 'Print CV'}</span>
           </button>
         </div>
@@ -159,9 +160,9 @@ export const CvControls: React.FC<CvControlsProps> = ({
           <button
             type="button"
             onClick={() => void onCopyPage()}
-            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800 hover:border-amber-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E2EAF6] dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <Copy className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+            <ClayIcon name="copy" className="w-4 h-4" />
             <span>{isBn ? 'সিভি পেজ কপি করুন (কাস্টমে পেস্ট করুন)' : 'Copy CV Page (Paste in Any Studio)'}</span>
           </button>
         )}
@@ -199,7 +200,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
           {/* Quick Fill Sample Selector */}
           <div className="p-2.5 rounded-xl glass-tile space-y-1.5">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <Zap className="w-3.5 h-3.5 text-blue-500" />
               <span>{isBn ? 'দ্রুত নমুনা তথ্য বসান (Quick Fill)' : 'Quick Fill Sample Preset'}</span>
             </div>
             <select
@@ -226,7 +227,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
               {cvData.photo ? (
                 <img src={cvData.photo} alt="CV Portrait" className="w-full h-full object-cover" />
               ) : (
-                <Camera className="w-5 h-5 text-slate-400" />
+                <ClayIcon name="camera" className="w-6 h-6" />
               )}
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
@@ -398,7 +399,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
                     className="text-red-500 hover:bg-red-500/10 p-1 rounded cursor-pointer"
                     title={isBn ? 'মুছে ফেলুন' : 'Delete'}
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <ClayIcon name="trash" className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -522,7 +523,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
                     className="text-red-500 hover:bg-red-500/10 p-1 rounded cursor-pointer"
                     title={isBn ? 'মুছে ফেলুন' : 'Delete'}
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <ClayIcon name="trash" className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <EducationSelectInput
@@ -1096,7 +1097,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
             {/* Highlighter Swatches */}
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <Highlighter className="w-3.5 h-3.5 text-amber-500" />
+                <Highlighter className="w-3.5 h-3.5 text-blue-500" />
                 <span>{isBn ? 'হাইলাইটার:' : 'Highlighter:'}</span>
               </span>
               <div className="flex items-center gap-1.5">
@@ -1260,7 +1261,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
             onClick={onResetCv}
             className="w-full py-2 px-3 rounded-xl glass-tile text-red-600 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <ClayIcon name="reset" className="w-4 h-4" />
             <span>{isBn ? 'সিভির সব তথ্য মুছে নতুন শুরু করুন' : 'Clear All CV Fields'}</span>
           </button>
         </div>
@@ -1268,7 +1269,7 @@ export const CvControls: React.FC<CvControlsProps> = ({
 
       {/* Helpful tip */}
       <div className="p-2.5 rounded-xl glass-banner text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
-        <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+        <ClayIcon name="sparkles" className="w-4 h-4 shrink-0 mt-0.5" />
         <span>
           {isBn
             ? 'ডান পাশের সিভি পেজের যেকোনো হলুদ ঘরে সরাসরি ক্লিক করেও নাম, ছবি, শিক্ষা বা অভিজ্ঞতা বসাতে পারবেন।'

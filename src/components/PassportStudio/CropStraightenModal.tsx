@@ -346,7 +346,7 @@ export const CropStraightenModal: React.FC<Props> = ({
               {lang === 'bn' ? 'ছবি সোজা ও ক্রপ করুন' : 'Straighten & Crop Photo'}
             </h2>
           </div>
-          <p className="text-[11px] sm:text-xs text-amber-400/95 mt-0.5 truncate">
+          <p className="text-[11px] sm:text-xs text-blue-400/95 mt-0.5 truncate">
             {lang === 'bn'
               ? 'ছবি বাঁকা — সোজা করে নিন (নিচের স্লাইডার বা দুই আঙুল মুচড়ে)'
               : 'Tilt, drag photo to position, or drag the 4 circular corners to resize'}

@@ -1133,7 +1133,7 @@ export const CustomGraphicSvg: React.FC<{
       return (
         <svg viewBox="0 0 100 100" className="w-full h-full">
           <circle cx="50" cy="50" r="44" fill={accentColor || '#111827'} />
-          <circle cx="50" cy="50" r="35" fill="#FAF7F2" />
+          <circle cx="50" cy="50" r="35" fill="#F4F7FC" />
           <polyline points="50,24 50,50 68,58" fill="none" stroke="#D97706" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
           <circle cx="50" cy="50" r="4.5" fill="#111827" />
         </svg>
@@ -1211,7 +1211,7 @@ export const CustomGraphicSvg: React.FC<{
  * (replaces generic "1x" text boxes with Canva-style geometric previews).
  */
 export const FramePreviewThumb: React.FC<{ frameId: string }> = ({ frameId }) => {
-  const sky = '#FFF4E0';
+  const sky = '#EAF2FF';
   const hillBack = '#F59E0B';
   const hillFront = '#D97706';
   const ink = '#111827';
@@ -1278,7 +1278,7 @@ export const FramePreviewThumb: React.FC<{ frameId: string }> = ({ frameId }) =>
   if (frameId === 'frame-polaroid') {
     return (
       <svg viewBox="0 0 100 100" className="w-full h-full">
-        <rect x="14" y="8" width="72" height="84" rx="5" fill="#FFFFFF" stroke="#D6CFC2" strokeWidth="3" />
+        <rect x="14" y="8" width="72" height="84" rx="5" fill="#FFFFFF" stroke="#CBD7EB" strokeWidth="3" />
         <defs>
           <clipPath id="fp-pol"><rect x="21" y="15" width="58" height="52" rx="2" /></clipPath>
         </defs>
@@ -1747,13 +1747,13 @@ export const CustomElementRenderer: React.FC<ElementRendererProps> = ({
           onAssignFrameSlot?.(element.id, slotIdx);
         }}
         style={extraStyle}
-        className={`relative overflow-hidden bg-gradient-to-b from-[#FFF4E0] via-[#FDE68A]/55 to-[#F59E0B]/30 flex items-center justify-center ${slotClass}`}
+        className={`relative overflow-hidden bg-gradient-to-b from-[#EAF2FF] via-[#DBEAFE]/60 to-[#93C5FD]/35 flex items-center justify-center ${slotClass}`}
       >
         {imgSrc ? (
           <img src={imgSrc} alt="" draggable={false} className="w-full h-full object-cover block" />
         ) : (
           <div className="relative w-full h-full flex flex-col items-center justify-center text-[#92400E] p-2 text-center select-none pointer-events-none">
-            <ImagePlus className="w-6 h-6 mb-1 opacity-80 text-[#D97706]" />
+            <ImagePlus className="w-6 h-6 mb-1 opacity-80 text-[#2563EB]" />
             {interactive && (
               <span className="text-[10px] font-semibold leading-tight text-[#78350F]">
                 Double-click to add photo
@@ -1768,7 +1768,7 @@ export const CustomElementRenderer: React.FC<ElementRendererProps> = ({
   if (frameId === 'frame-circle' || frameId === 'frame-oval') {
     return (
       <div style={wrapStyle} className={animClass}>
-        {renderSlot(0, 'w-full h-full rounded-full border-2 border-[#E58D00]/40')}
+        {renderSlot(0, 'w-full h-full rounded-full border-2 border-[#2563EB]/40')}
       </div>
     );
   }
@@ -1776,7 +1776,7 @@ export const CustomElementRenderer: React.FC<ElementRendererProps> = ({
   if (frameId === 'frame-arch') {
     return (
       <div style={wrapStyle} className={animClass}>
-        {renderSlot(0, 'w-full h-full rounded-t-full border-2 border-[#E58D00]/40')}
+        {renderSlot(0, 'w-full h-full rounded-t-full border-2 border-[#2563EB]/40')}
       </div>
     );
   }
@@ -1817,7 +1817,7 @@ export const CustomElementRenderer: React.FC<ElementRendererProps> = ({
     return (
       <div
         style={wrapStyle}
-        className={`${animClass} bg-white p-3 pb-10 rounded-md shadow-md border border-[#EAE4D8] flex flex-col`}
+        className={`${animClass} bg-white p-3 pb-10 rounded-md shadow-md border border-[#E6EDF7] flex flex-col`}
       >
         {renderSlot(0, 'w-full flex-1 rounded-sm')}
       </div>
@@ -1911,7 +1911,7 @@ export const CustomElementRenderer: React.FC<ElementRendererProps> = ({
 
   return (
     <div style={wrapStyle} className={animClass}>
-      {renderSlot(0, 'w-full h-full rounded-2xl border-2 border-[#E58D00]/40')}
+      {renderSlot(0, 'w-full h-full rounded-2xl border-2 border-[#2563EB]/40')}
     </div>
   );
 };

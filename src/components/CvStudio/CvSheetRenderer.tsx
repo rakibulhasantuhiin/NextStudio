@@ -635,7 +635,7 @@ export const CvSheetRenderer: React.FC<CvSheetRendererProps> = ({
             </div>
           ) : (
             <div
-              className="h-11 rounded border border-dashed border-amber-600 bg-amber-50/90 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 transition"
+              className="h-11 rounded border border-dashed border-blue-600 bg-amber-50/90 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 transition"
               style={{ borderBottom: '1.5px solid #334155' }}
             >
               <PenTool className="w-3.5 h-3.5" />
@@ -1264,7 +1264,7 @@ export const CvSheetRenderer: React.FC<CvSheetRendererProps> = ({
                 onEditField({ type: 'training', index: idx });
               }}
               className={`flex items-baseline justify-between gap-2 text-[12px] ${
-                interactive ? 'cursor-pointer hover:bg-amber-50 rounded px-1 -mx-1' : ''
+                interactive ? 'cursor-pointer hover:bg-blue-50 rounded px-1 -mx-1' : ''
               }`}
             >
               <div>
@@ -1324,7 +1324,7 @@ export const CvSheetRenderer: React.FC<CvSheetRendererProps> = ({
                 onEditField({ type: 'reference', index: idx });
               }}
               className={`text-[11.5px] leading-snug ${
-                interactive ? 'cursor-pointer hover:bg-amber-50 rounded p-1 -m-1' : ''
+                interactive ? 'cursor-pointer hover:bg-blue-50 rounded p-1 -m-1' : ''
               }`}
             >
               <div className="flex items-center justify-between">
@@ -2381,7 +2381,7 @@ export const CvSheetRenderer: React.FC<CvSheetRendererProps> = ({
               className={`px-1 py-0.5 rounded cursor-pointer flex items-center gap-0.5 text-[9.5px] border-l border-white/20 ml-0.5 ${
                 hasManualBreak || isOnPage2OrHigher
                   ? 'bg-blue-500 text-white hover:bg-blue-600'
-                  : 'hover:bg-white/15 text-amber-300'
+                  : 'hover:bg-white/15 text-blue-300'
               }`}
               title={
                 hasManualBreak

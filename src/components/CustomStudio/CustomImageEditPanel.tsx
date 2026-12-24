@@ -106,7 +106,7 @@ const AdjustSliderRow: React.FC<AdjustSliderRowProps> = ({
             onChange(Math.max(min, Math.min(max, Math.round(parsed))));
           }
         }}
-        className="w-12 h-7 text-center text-xs font-bold rounded-lg border border-[#E6DFD3] dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:border-[#E58D00] tabular-nums"
+        className="w-12 h-7 text-center text-xs font-bold rounded-lg border border-[#E2EAF6] dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:border-[#2563EB] tabular-nums"
       />
     </div>
     <div className="relative flex items-center">
@@ -231,8 +231,8 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={() => setAdjField('selectTarget', id)}
               className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap truncate ${
                 active
-                  ? 'border-[#E58D00] bg-[#FFF4E0] dark:bg-amber-950/50 text-[#D97706] dark:text-amber-300 shadow-2xs'
-                  : 'border-[#EAE4D8] dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#E58D00]/60'
+                  ? 'border-[#2563EB] bg-[#EAF2FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 shadow-2xs'
+                  : 'border-[#E6EDF7] dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#2563EB]/60'
               }`}
             >
               {label}
@@ -254,7 +254,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
     return (
       <div className="flex flex-col h-full w-full min-w-0">
         {/* Header */}
-        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#EAE4D8] dark:border-slate-700">
+        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E6EDF7] dark:border-slate-700">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -286,7 +286,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             type="button"
             disabled={isProcessing}
             onClick={onAutoAdjust}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E58D00] to-[#D97706] hover:from-[#D97706] hover:to-[#B45309] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 transition"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 transition"
           >
             {isProcessing ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -297,9 +297,9 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           </button>
 
           {/* White Balance */}
-          <div className="space-y-2.5 pt-1 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2.5 pt-1 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-              <Thermometer className="w-3.5 h-3.5 text-[#D97706]" />
+              <Thermometer className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>{lang === 'bn' ? 'হোয়াইট ব্যালেন্স' : 'White balance'}</span>
             </div>
             <AdjustSliderRow
@@ -321,9 +321,9 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           </div>
 
           {/* Light */}
-          <div className="space-y-2.5 pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2.5 pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-              <Sun className="w-3.5 h-3.5 text-[#D97706]" />
+              <Sun className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>{lang === 'bn' ? 'আলো (Light)' : 'Light'}</span>
             </div>
             <AdjustSliderRow
@@ -371,10 +371,10 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           </div>
 
           {/* Color & Invert + Color Edit */}
-          <div className="space-y-2.5 pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2.5 pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                <Palette className="w-3.5 h-3.5 text-[#D97706]" />
+                <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
                 <span>{lang === 'bn' ? 'কালার (Color)' : 'Color'}</span>
               </div>
               <label className="flex items-center gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
@@ -385,7 +385,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   aria-checked={Boolean(adj.invert)}
                   onClick={() => setAdjField('invert', !adj.invert)}
                   className={`w-9 h-5 rounded-full transition relative cursor-pointer ${
-                    adj.invert ? 'bg-[#E58D00]' : 'bg-slate-300 dark:bg-slate-700'
+                    adj.invert ? 'bg-[#2563EB]' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                 >
                   <span
@@ -424,7 +424,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                     onClick={() => setActiveColorHex(null)}
                     className={`w-8 h-8 rounded-full overflow-hidden border-2 cursor-pointer transition ${
                       activeColorHex === null
-                        ? 'border-[#E58D00] ring-2 ring-[#E58D00]/30'
+                        ? 'border-[#2563EB] ring-2 ring-[#2563EB]/30'
                         : 'border-slate-300 dark:border-slate-600'
                     }`}
                     title={lang === 'bn' ? 'সব রঙ' : 'All image colors'}
@@ -443,14 +443,14 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                         onClick={() => setActiveColorHex(isSel ? null : hex)}
                         className={`w-8 h-8 rounded-full border-2 cursor-pointer transition relative hover:scale-105 ${
                           isSel
-                            ? 'border-[#111827] dark:border-white ring-2 ring-[#E58D00]'
+                            ? 'border-[#111827] dark:border-white ring-2 ring-[#2563EB]'
                             : 'border-white dark:border-slate-700 shadow-xs'
                         }`}
                         style={{ backgroundColor: adj.colorEdits?.[hex]?.replaceHex || hex }}
                         title={hex}
                       >
                         {isEdited && (
-                          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E58D00] border border-white" />
+                          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2563EB] border border-white" />
                         )}
                       </button>
                     );
@@ -458,7 +458,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                 </div>
 
                 {activeColorHex && activeEditEntry && (
-                  <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-slate-900 border border-[#EAE4D8] dark:border-slate-700 space-y-2.5">
+                  <div className="p-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E6EDF7] dark:border-slate-700 space-y-2.5">
                     <div className="flex items-center justify-between text-[11px] font-bold">
                       <div className="flex items-center gap-1.5">
                         <span
@@ -477,7 +477,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                             replaceHex: undefined,
                           })
                         }
-                        className="text-[#D97706] hover:underline cursor-pointer"
+                        className="text-[#2563EB] hover:underline cursor-pointer"
                       >
                         Reset
                       </button>
@@ -523,7 +523,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                               onClick={() => updateColorEdit(activeColorHex, { replaceHex: rep })}
                               className={`w-6 h-6 rounded-full border cursor-pointer ${
                                 activeEditEntry.replaceHex === rep
-                                  ? 'ring-2 ring-[#E58D00] border-white'
+                                  ? 'ring-2 ring-[#2563EB] border-white'
                                   : 'border-slate-300'
                               }`}
                               style={{ backgroundColor: rep }}
@@ -555,9 +555,9 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           </div>
 
           {/* Texture */}
-          <div className="space-y-2.5 pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2.5 pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-              <Contrast className="w-3.5 h-3.5 text-[#D97706]" />
+              <Contrast className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>{lang === 'bn' ? 'টেক্সচার (Texture)' : 'Texture'}</span>
             </div>
             <AdjustSliderRow
@@ -585,12 +585,12 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
         </div>
 
         {/* Bottom Reset Adjustments */}
-        <div className="pt-2.5 border-t border-[#EAE4D8] dark:border-slate-700 shrink-0">
+        <div className="pt-2.5 border-t border-[#E6EDF7] dark:border-slate-700 shrink-0">
           <button
             type="button"
             disabled={!hasActiveImageAdjustments(adj)}
             onClick={onResetAdjustments}
-            className="w-full py-2 px-3 rounded-xl border border-[#EAE4D8] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#E58D00] hover:text-[#D97706] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition"
+            className="w-full py-2 px-3 rounded-xl border border-[#E6EDF7] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition"
           >
             {lang === 'bn' ? 'অ্যাডজাস্টমেন্ট রিসেট করুন' : 'Reset adjustments'}
           </button>
@@ -605,7 +605,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
   if (subView === 'bg-generator') {
     return (
       <div className="flex flex-col h-full w-full min-w-0">
-        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#EAE4D8] dark:border-slate-700">
+        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E6EDF7] dark:border-slate-700">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -648,7 +648,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                 onClick={() => setBgType(t)}
                 className={`py-1.5 rounded-lg cursor-pointer transition ${
                   bgType === t
-                    ? 'glass-tab-active text-[#D97706] dark:text-amber-300'
+                    ? 'glass-tab-active text-[#2563EB] dark:text-blue-300'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -666,7 +666,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   onClick={() => setBgSceneId(sc.id)}
                   className={`p-2 rounded-xl border text-left cursor-pointer transition ${
                     bgSceneId === sc.id
-                      ? 'border-[#E58D00] ring-2 ring-[#E58D00]/25 bg-[#FFF4E0]/50 dark:bg-amber-950/30'
+                      ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 bg-[#EAF2FF]/50 dark:bg-blue-950/30'
                       : 'glass-tile'
                   }`}
                 >
@@ -691,7 +691,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   onClick={() => setBgGradientId(gr.id)}
                   className={`p-2 rounded-xl border text-left cursor-pointer transition ${
                     bgGradientId === gr.id
-                      ? 'border-[#E58D00] ring-2 ring-[#E58D00]/25 bg-[#FFF4E0]/50 dark:bg-amber-950/30'
+                      ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 bg-[#EAF2FF]/50 dark:bg-blue-950/30'
                       : 'glass-tile'
                   }`}
                 >
@@ -710,14 +710,14 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           {bgType === 'solid' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-5 gap-2">
-                {['#FFFFFF', '#1877F2', '#0EA5E9', '#0D9488', '#FEF3C7', '#111827', '#9CA3AF', '#EF4444', '#2563EB', '#FAF7F2'].map(
+                {['#FFFFFF', '#1877F2', '#0EA5E9', '#0D9488', '#FEF3C7', '#111827', '#9CA3AF', '#EF4444', '#2563EB', '#F4F7FC'].map(
                   (hex) => (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => setBgSolidColor(hex)}
                       className={`h-9 rounded-lg border cursor-pointer ${
-                        bgSolidColor === hex ? 'ring-2 ring-[#E58D00] border-white' : 'border-slate-300'
+                        bgSolidColor === hex ? 'ring-2 ring-[#2563EB] border-white' : 'border-slate-300'
                       }`}
                       style={{ backgroundColor: hex }}
                     />
@@ -736,7 +736,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             </div>
           )}
 
-          <div className="space-y-2 pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200">
               {lang === 'bn' ? 'ছায়া (Shadow Style)' : 'Subject Shadow'}
             </div>
@@ -755,8 +755,8 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   onClick={() => setBgShadowMode(sm)}
                   className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border cursor-pointer ${
                     bgShadowMode === sm
-                      ? 'border-[#E58D00] bg-[#FFF4E0] text-[#D97706]'
-                      : 'border-[#EAE4D8] dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      ? 'border-[#2563EB] bg-[#EAF2FF] text-[#2563EB]'
+                      : 'border-[#E6EDF7] dark:border-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {lbl}
@@ -774,7 +774,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           />
         </div>
 
-        <div className="pt-2.5 border-t border-[#EAE4D8] dark:border-slate-700 shrink-0">
+        <div className="pt-2.5 border-t border-[#E6EDF7] dark:border-slate-700 shrink-0">
           <button
             type="button"
             disabled={isProcessing}
@@ -788,7 +788,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                 stickerOutlinePx: bgStickerOutline,
               })
             }
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E58D00] to-[#D97706] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
           >
             {isProcessing ? (
               <>
@@ -822,7 +822,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
 
     return (
       <div className="flex flex-col h-full w-full min-w-0">
-        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#EAE4D8] dark:border-slate-700">
+        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E6EDF7] dark:border-slate-700">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -864,7 +864,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               type="button"
               disabled={isProcessing || !magicPrompt.trim()}
               onClick={() => onRunMagicEdit(magicPrompt.trim())}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E58D00] to-[#D97706] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
             >
               {isProcessing ? (
                 <>
@@ -880,7 +880,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             </button>
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
               {lang === 'bn' ? 'এক-ক্লিক স্মার্ট এডিট' : 'One-Click Studio Edits'}
             </div>
@@ -891,7 +891,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   type="button"
                   disabled={isProcessing}
                   onClick={() => onRunMagicEdit(p.id)}
-                  className="p-2.5 rounded-xl glass-tile text-left text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:border-[#E58D00] cursor-pointer disabled:opacity-50"
+                  className="p-2.5 rounded-xl glass-tile text-left text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:border-[#2563EB] cursor-pointer disabled:opacity-50"
                 >
                   {lang === 'bn' ? p.labelBn : p.labelEn}
                 </button>
@@ -912,7 +912,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
   return (
     <div className="flex flex-col h-full w-full min-w-0">
       {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#EAE4D8] dark:border-slate-700">
+      <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E6EDF7] dark:border-slate-700">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
             {lang === 'bn' ? 'ছবি এডিট (Edit image)' : 'Edit image'}
@@ -923,7 +923,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             <button
               type="button"
               onClick={onRevertToOriginal}
-              className="px-2 py-1 rounded-lg text-[10.5px] font-bold text-[#D97706] hover:bg-[#FFF4E0] dark:hover:bg-amber-950/40 flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-lg text-[10.5px] font-bold text-[#2563EB] hover:bg-[#EAF2FF] dark:hover:bg-blue-950/40 flex items-center gap-1 cursor-pointer"
               title={lang === 'bn' ? 'মূল ছবিতে ফিরে যান' : 'Revert to original'}
             >
               <RotateCcw className="w-3 h-3" />
@@ -942,8 +942,8 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
       </div>
 
       {isProcessing && (
-        <div className="mb-3 px-3 py-2 rounded-xl bg-[#FFF4E0] dark:bg-amber-950/40 border border-[#F3D79B] dark:border-amber-800 flex items-center gap-2 text-xs font-bold text-[#B45309] dark:text-amber-200">
-          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[#E58D00]" />
+        <div className="mb-3 px-3 py-2 rounded-xl bg-[#EAF2FF] dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center gap-2 text-xs font-bold text-[#1D4ED8] dark:text-blue-200">
+          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[#2563EB]" />
           <span className="truncate">{processingLabel || (lang === 'bn' ? 'প্রসেস হচ্ছে...' : 'Processing...')}</span>
         </div>
       )}
@@ -964,7 +964,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={() => setSubView('adjust')}
               className="flex flex-col items-center gap-1.5 group cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-full bg-white dark:bg-slate-800 border border-[#EAE4D8] dark:border-slate-700 group-hover:border-[#E58D00] flex items-center justify-center text-slate-800 dark:text-slate-100 shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-white dark:bg-slate-800 border border-[#E6EDF7] dark:border-slate-700 group-hover:border-[#2563EB] flex items-center justify-center text-slate-800 dark:text-slate-100 shadow-xs transition">
                 <SlidersHorizontal className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -979,7 +979,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={onRunMagicLayers}
               className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-50"
             >
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1E293B] to-[#0F172A] border border-slate-700 group-hover:border-[#E58D00] flex items-center justify-center text-[#F59E0B] shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1E293B] to-[#0F172A] border border-slate-700 group-hover:border-[#2563EB] flex items-center justify-center text-[#F59E0B] shadow-xs transition">
                 <Layers className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -993,7 +993,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={() => setSubView('magic-edit')}
               className="flex flex-col items-center gap-1.5 group cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FFF4E0] to-[#FDE68A] border border-[#F3D79B] group-hover:border-[#E58D00] flex items-center justify-center text-[#B45309] shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#EAF2FF] to-[#FDE68A] border border-blue-200 group-hover:border-[#2563EB] flex items-center justify-center text-[#1D4ED8] shadow-xs transition">
                 <Wand2 className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -1011,7 +1011,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               <span className="absolute -top-1 right-0.5 px-1.5 py-0.2 rounded-full bg-[#111827] text-[#FDE047] text-[8.5px] font-extrabold z-10 shadow-2xs">
                 HD
               </span>
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#F59E0B] to-[#D97706] group-hover:scale-105 flex items-center justify-center text-white shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#F59E0B] to-[#2563EB] group-hover:scale-105 flex items-center justify-center text-white shadow-xs transition">
                 <ArrowUpCircle className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -1027,7 +1027,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-50"
             >
               <div
-                className="w-12 h-12 rounded-full border border-[#EAE4D8] dark:border-slate-700 group-hover:border-[#E58D00] flex items-center justify-center shadow-xs transition"
+                className="w-12 h-12 rounded-full border border-[#E6EDF7] dark:border-slate-700 group-hover:border-[#2563EB] flex items-center justify-center shadow-xs transition"
                 style={{
                   backgroundImage:
                     'linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)',
@@ -1035,7 +1035,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0',
                 }}
               >
-                <span className="w-7 h-7 rounded-full bg-[#E58D00] text-white flex items-center justify-center shadow">
+                <span className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow">
                   <Scissors className="w-3.5 h-3.5" />
                 </span>
               </div>
@@ -1051,7 +1051,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={onOpenMagicEraser}
               className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-50"
             >
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FAF7F2] to-[#E6DFD3] dark:from-slate-800 dark:to-slate-900 border border-[#D6CFC2] dark:border-slate-700 group-hover:border-[#E58D00] flex items-center justify-center text-[#111827] dark:text-amber-300 shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#F4F7FC] to-[#E2EAF6] dark:from-slate-800 dark:to-slate-900 border border-[#CBD7EB] dark:border-slate-700 group-hover:border-[#2563EB] flex items-center justify-center text-[#111827] dark:text-blue-300 shadow-xs transition">
                 <Eraser className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -1080,7 +1080,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
               onClick={onAutoAdjust}
               className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-50"
             >
-              <div className="w-12 h-12 rounded-full bg-[#111827] group-hover:border-[#E58D00] border border-slate-700 flex items-center justify-center text-[#FDE047] shadow-xs transition">
+              <div className="w-12 h-12 rounded-full bg-[#111827] group-hover:border-[#2563EB] border border-slate-700 flex items-center justify-center text-[#FDE047] shadow-xs transition">
                 <Paintbrush className="w-5 h-5" />
               </div>
               <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">
@@ -1091,7 +1091,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
         </div>
 
         {/* Style Match */}
-        <div className="pt-2 border-t border-[#EAE4D8] dark:border-slate-800">
+        <div className="pt-2 border-t border-[#E6EDF7] dark:border-slate-800">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
               {lang === 'bn' ? 'স্টাইল ম্যাচ (Style Match)' : 'Style Match'}
@@ -1099,7 +1099,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowAllStyles((v) => !v)}
-              className="text-[11px] font-bold text-[#D97706] hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer"
             >
               {showAllStyles
                 ? lang === 'bn'
@@ -1123,8 +1123,8 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   <div
                     className={`w-full aspect-square rounded-xl overflow-hidden border-2 transition ${
                       active
-                        ? 'border-[#E58D00] ring-2 ring-[#E58D00]/25'
-                        : 'border-[#EAE4D8] dark:border-slate-700 group-hover:border-[#E58D00]/60'
+                        ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25'
+                        : 'border-[#E6EDF7] dark:border-slate-700 group-hover:border-[#2563EB]/60'
                     }`}
                   >
                     {basePreviewSrc && (
@@ -1138,7 +1138,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   </div>
                   <span
                     className={`text-[10.5px] font-bold truncate max-w-full ${
-                      active ? 'text-[#D97706]' : 'text-slate-600 dark:text-slate-300'
+                      active ? 'text-[#2563EB]' : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {lang === 'bn' ? st.labelBn : st.labelEn}
@@ -1150,7 +1150,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="pt-2 border-t border-[#EAE4D8] dark:border-slate-800 space-y-2.5">
+        <div className="pt-2 border-t border-[#E6EDF7] dark:border-slate-800 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
               {lang === 'bn' ? 'ফিল্টার (Filters)' : 'Filters'}
@@ -1158,7 +1158,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowAllFilters((v) => !v)}
-              className="text-[11px] font-bold text-[#D97706] hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer"
             >
               {showAllFilters
                 ? lang === 'bn'
@@ -1171,7 +1171,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
           </div>
 
           {currentFilter !== 'none' && (
-            <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-slate-900 border border-[#EAE4D8] dark:border-slate-700">
+            <div className="p-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E6EDF7] dark:border-slate-700">
               <AdjustSliderRow
                 label={lang === 'bn' ? 'ফিল্টার মাত্রা (Intensity)' : 'Filter intensity'}
                 value={currentFilterInt}
@@ -1195,8 +1195,8 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   <div
                     className={`w-full aspect-square rounded-xl overflow-hidden border-2 transition ${
                       active
-                        ? 'border-[#E58D00] ring-2 ring-[#E58D00]/25'
-                        : 'border-[#EAE4D8] dark:border-slate-700 group-hover:border-[#E58D00]/60'
+                        ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25'
+                        : 'border-[#E6EDF7] dark:border-slate-700 group-hover:border-[#2563EB]/60'
                     }`}
                   >
                     {basePreviewSrc && (
@@ -1210,7 +1210,7 @@ export const CustomImageEditPanel: React.FC<CustomImageEditPanelProps> = ({
                   </div>
                   <span
                     className={`text-[10.5px] font-bold truncate max-w-full ${
-                      active ? 'text-[#D97706]' : 'text-slate-600 dark:text-slate-300'
+                      active ? 'text-[#2563EB]' : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {lang === 'bn' ? flt.labelBn : flt.labelEn}

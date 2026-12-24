@@ -305,8 +305,8 @@ export const AiPhotoCropModal: React.FC<AiPhotoCropModalProps> = ({
       {/* Top Bar */}
       <div className="px-4 sm:px-6 py-3 bg-white text-slate-900 flex items-center justify-between gap-3 border-b border-slate-200">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-            <CropIcon className="w-4 h-4 text-amber-600" />
+          <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+            <CropIcon className="w-4 h-4 text-blue-600" />
           </div>
           <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
             {lang === 'bn' ? 'ছবি ক্রপ করুন ও ঘোরান' : 'Crop & Rotate Photo'}
@@ -476,7 +476,7 @@ export const AiPhotoCropModal: React.FC<AiPhotoCropModalProps> = ({
           type="button"
           disabled={isApplying}
           onClick={() => void handleApplyCrop()}
-          className="h-9 px-6 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60 transition whitespace-nowrap"
+          className="h-9 px-6 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60 transition whitespace-nowrap"
         >
           <Check className="w-4 h-4" />
           <span>{lang === 'bn' ? 'ক্রপ করুন' : 'Apply Crop'}</span>

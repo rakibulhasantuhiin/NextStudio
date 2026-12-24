@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ToolId, ToolsLang } from './SharedToolUI';
+import { ClayIcon, ClayIconName } from '../ui/ClayIcons';
 
 interface ToolCardMeta {
   serial: string;
@@ -267,6 +268,26 @@ interface ToolsDashboardProps {
   onSelectTool: (id: ToolId) => void;
 }
 
+const TOOL_CLAY_ICON_MAP: Record<ToolId, ClayIconName> = {
+  dashboard: 'tab-templates',
+  'doc-scanner': 'tool-scanner',
+  'watermark-remove': 'tool-watermark',
+  'govt-photo-sign': 'tool-govt-photo',
+  'image-resize': 'tool-resize',
+  'image-compress': 'tool-compress',
+  'image-convert': 'tool-convert',
+  'image-to-pdf': 'tool-img-pdf',
+  'pdf-merge': 'tool-pdf-merge',
+  'pdf-split': 'tool-pdf-split',
+  'pdf-organize': 'tool-pdf-organize',
+  'pdf-watermark-number': 'tool-pdf-number',
+  'pdf-compress': 'tool-pdf-compress',
+  'pdf-to-image': 'tool-pdf-img',
+  'bangla-ocr': 'tool-ocr',
+  'pdf-extract-text': 'tool-pdf-text',
+  'doc-converter': 'tool-converter',
+};
+
 export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
   lang = 'en',
   onSelectTool,
@@ -288,13 +309,14 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
           key={tool.id}
           type="button"
           onClick={() => onSelectTool(tool.id)}
-          className="group glass-panel rounded-2xl p-5 text-left flex flex-col justify-between gap-4 hover:-translate-y-0.5 hover:border-blue-400/60 dark:hover:border-blue-400/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="group clay-card p-5 text-left flex flex-col justify-between gap-4 hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-blue-500/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <div className="space-y-3.5">
-            <div
-              className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${tool.iconBg} shadow-md flex items-center justify-center group-hover:scale-105 transition-transform`}
-            >
-              {tool.icon}
+            <div className="clay-icon-bubble w-14 h-11 flex items-center justify-center">
+              <ClayIcon
+                name={TOOL_CLAY_ICON_MAP[tool.id]}
+                className="w-8 h-8 group-hover:scale-105 transition-transform"
+              />
             </div>
             <div>
               <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
@@ -306,12 +328,12 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
             </div>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-900/6 dark:border-white/8 flex items-center justify-between text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+          <div className="pt-2.5 border-t border-[#E6EDF7] dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-[#2563EB] dark:text-blue-400">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               {footerIcon}
               <span className="truncate">{isBn ? tool.badgeBn : tool.badgeEn}</span>
             </span>
-            <span className="text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors shrink-0">
+            <span className="text-slate-400 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors shrink-0">
               {isBn ? 'খুলুন →' : 'Open →'}
             </span>
           </div>
@@ -321,7 +343,64 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
   );
 
   return (
-    <div className="space-y-9">
+    <div className="space-y-8">
+      {/* Top Quick Shortcut Stadium Pills (Real Studio Shortcuts) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <button
+          type="button"
+          onClick={() => onSelectTool('doc-scanner')}
+          className="clay-stat-pill group px-4 py-3 flex items-center gap-3.5 text-left cursor-pointer"
+        >
+          <span className="w-11 h-11 rounded-full bg-white dark:bg-slate-800 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <ClayIcon name="tool-scanner" className="w-7 h-7" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-extrabold text-slate-900 dark:text-white truncate">
+              {isBn ? 'ডকুমেন্ট স্ক্যানার' : 'Document Scanner'}
+            </span>
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              {isBn ? 'অটো ক্রপ ও প্রিন্ট করুন' : 'Auto crop & print now'}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTool('bangla-ocr')}
+          className="clay-stat-pill group px-4 py-3 flex items-center gap-3.5 text-left cursor-pointer"
+        >
+          <span className="w-11 h-11 rounded-full bg-white dark:bg-slate-800 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <ClayIcon name="tool-ocr" className="w-7 h-7" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-extrabold text-slate-900 dark:text-white truncate">
+              {isBn ? 'বাংলা ওসিআর স্টুডিও' : 'Bangla OCR Studio'}
+            </span>
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              {isBn ? 'ছবি ও PDF থেকে লেখা' : 'Image & PDF to editable text'}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTool('govt-photo-sign')}
+          className="clay-stat-pill group px-4 py-3 flex items-center gap-3.5 text-left cursor-pointer sm:col-span-2 lg:col-span-1"
+        >
+          <span className="w-11 h-11 rounded-full bg-white dark:bg-slate-800 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <ClayIcon name="tool-govt-photo" className="w-7 h-7" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-extrabold text-slate-900 dark:text-white truncate">
+              {isBn ? 'চাকরির ছবি ও স্বাক্ষর' : 'Job Photo & Sign'}
+            </span>
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              {isBn ? '৩০০×৩০০ ও KB রেডি সাইজ' : 'Exact 300×300 & KB ready'}
+            </span>
+          </span>
+        </button>
+      </div>
+
       {/* Section 1: Image Tools */}
       <section id="section-image-tools" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -331,7 +410,7 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
           <button
             type="button"
             onClick={() => scrollToSection('section-pdf-tools')}
-            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+            className="text-xs font-bold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap px-3 py-1.5 rounded-full bg-[#EEF4FF] dark:bg-blue-950/40"
           >
             {isBn ? 'PDF টুলস →' : 'PDF Tools →'}
           </button>
@@ -349,7 +428,7 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
           <button
             type="button"
             onClick={() => scrollToSection('section-ocr-office-tools')}
-            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+            className="text-xs font-bold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap px-3 py-1.5 rounded-full bg-[#EEF4FF] dark:bg-blue-950/40"
           >
             {isBn ? 'বাংলা OCR ও অফিস →' : 'Bangla OCR & Office →'}
           </button>
@@ -367,7 +446,7 @@ export const ToolsDashboard: React.FC<ToolsDashboardProps> = ({
           <button
             type="button"
             onClick={() => scrollToSection('section-image-tools')}
-            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+            className="text-xs font-bold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap px-3 py-1.5 rounded-full bg-[#EEF4FF] dark:bg-blue-950/40"
           >
             {isBn ? 'উপরে ফিরুন ↑' : 'Back to Top ↑'}
           </button>

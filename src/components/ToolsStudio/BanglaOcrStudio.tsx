@@ -632,7 +632,7 @@ export const BanglaOcrStudio: React.FC<BanglaOcrStudioProps> = ({
           {browserOnline ? (
             <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           ) : (
-            <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <WifiOff className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
           )}
           <span className="font-bold">
             {browserOnline
@@ -1163,7 +1163,7 @@ export const BanglaOcrStudio: React.FC<BanglaOcrStudioProps> = ({
           </div>
 
           {activeDoc.fallbackNotice && (
-            <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+            <div className="rounded-xl bg-blue-500/12 border border-blue-500/30 px-3 py-2 text-xs font-medium text-blue-800 dark:text-blue-300">
               {activeDoc.fallbackNotice}
             </div>
           )}

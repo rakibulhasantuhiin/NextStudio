@@ -22,6 +22,7 @@ import {
   ReadyDocState,
   ReadyDocTemplate,
 } from '../../types/readyDocs';
+import { ClayIcon } from '../ui/ClayIcons';
 import {
   getDefaultValuesForTemplate,
   READY_DOC_PAPER_SPECS,
@@ -152,7 +153,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
             onClick={() => setShowGallery(!showGallery)}
             className="glass-tile px-2.5 py-1.5 rounded-xl text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <LayoutGrid className="w-3.5 h-3.5" />
+            <ClayIcon name="tab-templates" className="w-4 h-4" />
             <span>{showGallery ? (isBn ? 'এডিটর' : 'Editor') : isBn ? '৬৫টি কাগজ' : '65 Docs'}</span>
           </button>
         </div>
@@ -168,7 +169,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
             {isExporting ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <FileDown className="w-3.5 h-3.5" />
+              <ClayIcon name="file-pdf" className="w-4 h-4" />
             )}
             <span>{isBn ? 'PDF সেভ' : 'Save PDF'}</span>
           </button>
@@ -177,7 +178,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
             onClick={onPrintDoc}
             className="glass-btn-primary py-2 px-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" />
+            <ClayIcon name="print" className="w-4 h-4" />
             <span>{isBn ? 'প্রিন্ট করুন' : 'Print Now'}</span>
           </button>
         </div>
@@ -185,9 +186,9 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
           <button
             type="button"
             onClick={() => void onCopyPage()}
-            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E6DFD3] dark:border-slate-700 bg-[#FAF7F2] dark:bg-slate-800 hover:border-amber-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="w-full mt-2 py-1.5 px-3 rounded-xl border border-[#E2EAF6] dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <Copy className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
+            <ClayIcon name="copy" className="w-4 h-4" />
             <span>{isBn ? 'ডকুমেন্ট পেজ কপি করুন (যেকোনো স্টুডিওতে পেস্ট)' : 'Copy Page (Paste in Any Studio)'}</span>
           </button>
         )}
@@ -216,7 +217,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <ClayIcon name="sliders" className="w-4 h-4" />
           <span>{isBn ? 'পেজ ও স্টাইল' : 'Page & Style'}</span>
         </button>
       </div>
@@ -232,7 +233,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
                 onClick={handleQuickFillSample}
                 className="glass-tile px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1 cursor-pointer"
               >
-                <Sparkles className="w-3 h-3" />
+                <ClayIcon name="sparkles" className="w-3.5 h-3.5" />
                 <span>{isBn ? 'স্যাম্পল ভরুন' : 'Fill Sample'}</span>
               </button>
             ) : (
@@ -245,7 +246,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
               onClick={handleResetDocFields}
               className="glass-tile px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" />
+              <ClayIcon name="reset" className="w-3.5 h-3.5" />
               <span>{isBn ? 'খালি করুন' : 'Clear'}</span>
             </button>
           </div>
@@ -261,8 +262,8 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
                     className="w-10 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
                   />
                 ) : (
-                  <div className="w-10 h-12 rounded-lg bg-amber-100/80 dark:bg-amber-500/20 border border-dashed border-amber-400 flex items-center justify-center">
-                    <Camera className="w-4 h-4 text-amber-700 dark:text-amber-300" />
+                  <div className="w-10 h-12 rounded-lg bg-blue-100/80 dark:bg-blue-500/20 border border-dashed border-blue-400 flex items-center justify-center">
+                    <ClayIcon name="camera" className="w-4 h-4" />
                   </div>
                 )}
                 <div>
@@ -299,7 +300,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
                     }
                     className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <ClayIcon name="trash" className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -385,7 +386,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {isBn ? 'স্ট্যাম্প-পেপার উপরের ফাঁকা' : 'Stamp Top Clearance'}
                 </span>
-                <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                <span className="text-xs font-mono font-bold text-blue-700 dark:text-blue-300 tabular-nums">
                   {readyDocState.stampTopMm}mm ({(readyDocState.stampTopMm / 25.4).toFixed(1)}")
                 </span>
               </div>
@@ -431,7 +432,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
           {/* Bangla Font Family Selector (Default: SolaimanLipi) */}
           <div className="glass-tile rounded-xl p-3 space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-              <Type className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <ClayIcon name="tab-text" className="w-4 h-4" />
               <span>{isBn ? 'বাংলা ফন্ট সিলেক্ট করুন' : 'Select Bangla Font'}</span>
             </div>
             <select
@@ -508,7 +509,7 @@ export const ReadyDocControls: React.FC<ReadyDocControlsProps> = ({
             {/* Highlighter Swatches */}
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <Highlighter className="w-3.5 h-3.5 text-amber-500" />
+                <Highlighter className="w-3.5 h-3.5 text-blue-500" />
                 <span>{isBn ? 'হাইলাইটার:' : 'Highlighter:'}</span>
               </span>
               <div className="flex items-center gap-1.5">
