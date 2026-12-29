@@ -5,9 +5,16 @@
   "functions": {
     "api/generate-passport.ts": {
       "maxDuration": 60
+    },
+    "api/mudron.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/api/mudron/:path*",
+      "destination": "/api/mudron?path=:path*"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

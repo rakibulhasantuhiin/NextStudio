@@ -1,0 +1,12 @@
+{
+  "projectId": "telemsg-app",
+  "appId": "1:209402570311:web:0d4bb9d0e36962a6803362",
+  "apiKey": "AIzaSyCik2rjcl7TKRiLGhGw8ID5YZepiAJHCSs",
+  "authDomain": "telemsg-app.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-photostudiobd-1654c319-cc64-4dde-982a-66a114f3a9fd",
+  "storageBucket": "telemsg-app.firebasestorage.app",
+  "messagingSenderId": "209402570311",
+  "measurementId": "",
+  "oAuthClientId": "209402570311-mqdbgg9jadfhhe1sighrnpob38bc5uui.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}

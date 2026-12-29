@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "MudronShop": {
+      "title": "MudronShop",
+      "description": "Shop profile, pricing, payment methods, auto-print settings, and token counter for a Mudron QR Scan-to-Print counter.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shopSlug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "autoPrint": { "type": "boolean" },
+        "autoDeleteAfterPrint": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "allowCash": { "type": "boolean" },
+        "allowBkash": { "type": "boolean" },
+        "bkashNumber": { "type": "string", "maxLength": 40 },
+        "bkashType": { "type": "string", "enum": ["personal", "merchant"] },
+        "allowNagad": { "type": "boolean" },
+        "nagadNumber": { "type": "string", "maxLength": 40 },
+        "pricing": { "type": "object" },
+        "referralCode": { "type": "string", "maxLength": 40 },
+        "deviceLimit": { "type": "number" },
+        "monthlyFeePerDevice": { "type": "number" },
+        "subscriptionExpiresAt": { "type": "string", "maxLength": 64 },
+        "dismissedAutoPrintBanner": { "type": "boolean" },
+        "nextTokenNumber": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["shopName", "shopSlug", "autoPrint", "autoDeleteAfterPrint", "soundEnabled", "pricing", "nextTokenNumber"]
+    },
+    "MudronPairing": {
+      "title": "MudronPairing",
+      "description": "One-time 6-digit pairing code used by the Windows PowerShell Print Agent to link a shop computer.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "shopSlug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "used": { "type": "boolean" },
+        "usedByDeviceId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["code", "shopSlug", "createdAt", "expiresAt", "used"]
+    },
+    "MudronDevice": {
+      "title": "MudronDevice",
+      "description": "Paired Windows shop PC running the Mudron System Tray Print Agent and its detected printers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "shopSlug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "agentVersion": { "type": "string", "maxLength": 32 },
+        "platform": { "type": "string", "maxLength": 32 },
+        "tokenHash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "lastSeenAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "printers": { "type": "array" }
+      },
+      "required": ["id", "shopSlug", "name", "agentVersion", "platform", "tokenHash", "lastSeenAt", "printers"]
+    },
+    "MudronOrder": {
+      "title": "MudronOrder",
+      "description": "Print order metadata queued by QR customers or shop counter staff.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "shopSlug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tokenNumber": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "completedAt": { "type": "number" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSizeBytes": { "type": "number" },
+        "fileChunkCount": { "type": "number" },
+        "fileDeleted": { "type": "boolean" },
+        "pageCount": { "type": "number" },
+        "copies": { "type": "number" },
+        "paperSize": { "type": "string", "enum": ["A4", "Legal", "A3"] },
+        "colorMode": { "type": "string", "enum": ["bw", "color"] },
+        "sideMode": { "type": "string", "enum": ["single", "double"] },
+        "unitPrice": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "due"] },
+        "trxId": { "type": "string", "maxLength": 80 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "printing", "completed", "cancelled"] },
+        "source": { "type": "string", "enum": ["qr", "counter"] },
+        "assignedPrinterName": { "type": "string", "maxLength": 160 },
+        "assignedDeviceId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "shopSlug", "tokenNumber", "createdAt", "fileName", "mimeType", "fileSizeBytes", "fileDeleted", "pageCount", "copies", "paperSize", "colorMode", "sideMode", "unitPrice", "totalPrice", "paymentMethod", "paymentStatus", "status", "source"]
+    },
+    "MudronOrderFileChunk": {
+      "title": "MudronOrderFileChunk",
+      "description": "Temporary base64 file chunk auto-deleted after printing finishes or is cancelled.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["orderId", "index", "data", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/mudron_shops/{shopSlug}": {
+      "schema": { "$ref": "#/entities/MudronShop" },
+      "description": "Shop settings, pricing, payment methods, and sequential token counter."
+    },
+    "/mudron_pairings/{code}": {
+      "schema": { "$ref": "#/entities/MudronPairing" },
+      "description": "Temporary 6-digit pairing codes for linking Windows Print Agents."
+    },
+    "/mudron_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/MudronDevice" },
+      "description": "Paired shop PCs and their Windows printers."
+    },
+    "/mudron_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/MudronOrder" },
+      "description": "Print queue order metadata (files isolated in mudron_order_files)."
+    },
+    "/mudron_order_files/{orderId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MudronOrderFileChunk" },
+      "description": "Temporary print job file chunks deleted automatically after printing."
+    }
+  }
+}

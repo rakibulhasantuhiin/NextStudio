@@ -62,7 +62,6 @@ import {
   loadLocalMudronSnapshot,
   mudronFetchJson,
   saveLocalMudronShopPatch,
-  setMudronServerBaseUrl,
   updateLocalMudronOrder,
 } from '../../utils/mudronLocalStore';
 
@@ -94,14 +93,11 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const [error, setError] = useState('');
   const [toast, setToast] = useState<string>('');
 
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [serverUrlInput, setServerUrlInput] = useState(() => getMudronServerBaseUrl());
-  const [serverUrlVersion, setServerUrlVersion] = useState(0);
-
   const [counterModalOpen, setCounterModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [previewOrder, setPreviewOrder] = useState<MudronPrintOrder | null>(null);
   const [isGeneratingPair, setIsGeneratingPair] = useState(false);
+  const seenOrderIdsRef = React.useRef<Set<string> | null>(null);
 
   // Settings form draft
   const [draftShop, setDraftShop] = useState<MudronShopSettings | null>(null);
@@ -117,6 +113,19 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const fetchState = useCallback(async () => {
     const res = await mudronFetchJson<MudronDashboardSnapshot>('/api/mudron/state');
     if (res.ok) {
+      const nextOrders = res.data.orders || [];
+      if (seenOrderIdsRef.current) {
+        const brandNew = nextOrders.find((o) => !seenOrderIdsRef.current!.has(o.id));
+        if (brandNew) {
+          if (res.data.shop.soundEnabled) playMudronOrderChime();
+          showToast(
+            isBn
+              ? `নতুন অর্ডার #${toBnNumber(brandNew.tokenNumber)}: ${brandNew.fileName}`
+              : `New order #${brandNew.tokenNumber}: ${brandNew.fileName}`
+          );
+        }
+      }
+      seenOrderIdsRef.current = new Set(nextOrders.map((o) => o.id));
       setBackendMode('server');
       setSnapshot(res.data);
       setDraftShop((prev) => prev || res.data.shop);
@@ -131,59 +140,16 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
       setError(res.error || 'Unable to connect to Mudron server');
     }
     setLoading(false);
-  }, []);
+  }, [isBn, showToast]);
 
   useEffect(() => {
     void fetchState();
-  }, [fetchState, serverUrlVersion]);
+  }, [fetchState]);
 
   useEffect(() => {
-    if (backendMode !== 'server') return;
-    const poll = setInterval(() => void fetchState(), 12000);
-
-    let es: EventSource | null = null;
-    try {
-      es = new EventSource(buildMudronApiUrl('/api/mudron/events'));
-      es.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data) as { type: string; payload?: MudronPrintOrder };
-          if (msg.type === 'order-created' && msg.payload) {
-            if (draftShop?.soundEnabled ?? true) {
-              playMudronOrderChime();
-            }
-            showToast(
-              isBn
-                ? `নতুন অর্ডার #${toBnNumber(msg.payload.tokenNumber)}: ${msg.payload.fileName}`
-                : `New order #${msg.payload.tokenNumber}: ${msg.payload.fileName}`
-            );
-            void fetchState();
-          } else if (
-            msg.type === 'order-updated' ||
-            msg.type === 'order-deleted' ||
-            msg.type === 'device-updated' ||
-            msg.type === 'device-deleted' ||
-            msg.type === 'settings-updated' ||
-            msg.type === 'pairing-created'
-          ) {
-            void fetchState();
-          }
-        } catch {
-          // ignore malformed SSE
-        }
-      };
-      es.onerror = () => {
-        // Avoid noisy reconnect loops if proxy/SSE is unsupported
-        es?.close();
-      };
-    } catch {
-      // EventSource unsupported -> polling handles updates
-    }
-
-    return () => {
-      clearInterval(poll);
-      es?.close();
-    };
-  }, [backendMode, fetchState, showToast, isBn, draftShop?.soundEnabled, serverUrlVersion]);
+    const poll = setInterval(() => void fetchState(), 6000);
+    return () => clearInterval(poll);
+  }, [fetchState]);
 
   const shop = snapshot?.shop;
   const orders = snapshot?.orders || [];
@@ -192,8 +158,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
 
   const customerUrl = useMemo(
     () => buildCustomerUploadUrl(shop?.shopSlug || 'tawakkul-corner'),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shop?.shopSlug, serverUrlVersion]
+    [shop?.shopSlug]
   );
 
   // Derived real stats from live orders & paired devices
@@ -435,34 +400,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     }
   };
 
-  const handleSaveServerUrl = async () => {
-    const saved = setMudronServerBaseUrl(serverUrlInput);
-    setServerUrlInput(saved);
-    setDraftShop(null);
-    setLoading(true);
-    setServerUrlVersion((v) => v + 1);
-    setShowServerConfig(false);
-    showToast(
-      saved
-        ? isBn
-          ? 'প্রিন্ট সার্ভার সংযোগ পরীক্ষা করা হচ্ছে...'
-          : 'Connecting to print server...'
-        : isBn
-        ? 'লোকাল / ডিফল্ট সার্ভারে ফিরে যাওয়া হচ্ছে...'
-        : 'Reset to default server...'
-    );
-  };
-
   const handleGeneratePairing = async () => {
-    if (backendMode === 'local') {
-      setShowServerConfig(true);
-      showToast(
-        isBn
-          ? 'পিসি পেয়ার করতে প্রথমে লাইভ প্রিন্ট সার্ভার URL সংযুক্ত করুন।'
-          : 'Connect a live print server URL first to pair a Windows PC.'
-      );
-      return;
-    }
     setIsGeneratingPair(true);
     try {
       const res = await mudronFetchJson<{ pairing?: MudronDashboardSnapshot['activePairing'] }>(
@@ -470,15 +408,16 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
         { method: 'POST' }
       );
       if (res.ok && res.data.pairing) {
+        setBackendMode('server');
         setSnapshot((prev) => (prev ? { ...prev, activePairing: res.data.pairing || null } : prev));
         setConnectModalOpen(true);
-      } else if (!res.ok && res.unavailable) {
-        setBackendMode('local');
-        setShowServerConfig(true);
+      } else {
         showToast(
-          isBn
-            ? 'ব্যাকএন্ড সার্ভার পাওয়া যায়নি। প্রিন্ট সার্ভার URL যুক্ত করুন।'
-            : 'Print backend unavailable. Connect a live print server URL.'
+          !res.ok
+            ? res.error
+            : isBn
+            ? 'পেয়ারিং কোড তৈরি করতে সমস্যা হয়েছে।'
+            : 'Failed to generate pairing code.'
         );
       }
     } finally {
@@ -671,79 +610,6 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
             >
               {isBn ? 'পুনরায় চেষ্টা' : 'Retry'}
             </button>
-          </div>
-        )}
-
-        {/* Calm Local Browser Mode Banner (shown only on static hosts like Vercel with no Express print server) */}
-        {backendMode === 'local' && (
-          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 px-4 py-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
-                <span className="font-extrabold">
-                  {isBn ? 'ব্রাউজার মোড চালু আছে: ' : 'Browser Local Mode: '}
-                </span>
-                <span>
-                  {isBn
-                    ? 'এই ডোমেইনে (যেমন Vercel) লাইভ প্রিন্ট সার্ভার নেই — তবে কাউন্টার অর্ডার, QR পোস্টার, বিলিং, সেটিংস, সরাসরি প্রিন্ট ও এজেন্ট ডাউনলোড এখনই কাজ করছে। ফোন→পিসি অটো প্রিন্টের জন্য প্রিন্ট সার্ভার URL সংযুক্ত করুন।'
-                    : 'No live print backend detected on this host (e.g. Vercel static deploy). Counter orders, QR poster, billing, settings, direct print & Agent ZIP work locally. Connect a live print server URL for phone-to-PC auto-print.'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowServerConfig((v) => !v)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer transition"
-                >
-                  {showServerConfig
-                    ? isBn
-                      ? 'বন্ধ করুন'
-                      : 'Hide'
-                    : isBn
-                    ? 'সার্ভার URL'
-                    : 'Server URL'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void fetchState()}
-                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>{isBn ? 'রিফ্রেশ' : 'Retry'}</span>
-                </button>
-              </div>
-            </div>
-            {showServerConfig && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <input
-                  type="url"
-                  value={serverUrlInput}
-                  onChange={(e) => setServerUrlInput(e.target.value)}
-                  placeholder="https://your-print-server.example.com"
-                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleSaveServerUrl()}
-                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
-                >
-                  {isBn ? 'সংযুক্ত করুন' : 'Connect'}
-                </button>
-                {serverUrlInput && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setServerUrlInput('');
-                      setMudronServerBaseUrl('');
-                      setServerUrlVersion((v) => v + 1);
-                      setShowServerConfig(false);
-                    }}
-                    className="px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    {isBn ? 'রিসেট' : 'Reset'}
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         )}
 

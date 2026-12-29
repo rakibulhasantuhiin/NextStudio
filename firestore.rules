@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[0-9]{6}$');
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidPricing(p) {
+      return p is map
+        && p.keys().hasAll(['bwSingle', 'bwDouble', 'colorSingle', 'colorDouble', 'legalMultiplier', 'a3Multiplier', 'photoPrintPrice'])
+        && p.keys().hasOnly(['bwSingle', 'bwDouble', 'colorSingle', 'colorDouble', 'legalMultiplier', 'a3Multiplier', 'photoPrintPrice'])
+        && p.bwSingle is number && p.bwSingle >= 0 && p.bwSingle <= 5000
+        && p.bwDouble is number && p.bwDouble >= 0 && p.bwDouble <= 5000
+        && p.colorSingle is number && p.colorSingle >= 0 && p.colorSingle <= 5000
+        && p.colorDouble is number && p.colorDouble >= 0 && p.colorDouble <= 5000
+        && p.legalMultiplier is number && p.legalMultiplier >= 0.5 && p.legalMultiplier <= 10
+        && p.a3Multiplier is number && p.a3Multiplier >= 0.5 && p.a3Multiplier <= 10
+        && p.photoPrintPrice is number && p.photoPrintPrice >= 0 && p.photoPrintPrice <= 10000;
+    }
+
+    function isValidShop(data) {
+      return data.keys().hasAll(['shopName', 'shopSlug', 'autoPrint', 'autoDeleteAfterPrint', 'soundEnabled', 'pricing', 'nextTokenNumber'])
+        && data.keys().hasOnly([
+          'shopName', 'shopSlug', 'address', 'phone', 'email',
+          'autoPrint', 'autoDeleteAfterPrint', 'soundEnabled',
+          'allowCash', 'allowBkash', 'bkashNumber', 'bkashType',
+          'allowNagad', 'nagadNumber', 'pricing', 'referralCode',
+          'deviceLimit', 'monthlyFeePerDevice', 'subscriptionExpiresAt',
+          'dismissedAutoPrintBanner', 'nextTokenNumber', 'updatedAt'
+        ])
+        && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
+        && data.shopSlug is string && data.shopSlug.size() >= 1 && data.shopSlug.size() <= 80 && data.shopSlug.matches('^[a-z0-9\\-]+$')
+        && isOptString(data, 'address', 300)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'email', 160)
+        && data.autoPrint is bool
+        && data.autoDeleteAfterPrint is bool
+        && data.soundEnabled is bool
+        && isOptBool(data, 'allowCash')
+        && isOptBool(data, 'allowBkash')
+        && isOptString(data, 'bkashNumber', 40)
+        && (!( 'bkashType' in data ) || (data.bkashType is string && data.bkashType in ['personal', 'merchant']))
+        && isOptBool(data, 'allowNagad')
+        && isOptString(data, 'nagadNumber', 40)
+        && isValidPricing(data.pricing)
+        && isOptString(data, 'referralCode', 40)
+        && isOptNumber(data, 'deviceLimit', 1, 50)
+        && isOptNumber(data, 'monthlyFeePerDevice', 0, 50000)
+        && isOptString(data, 'subscriptionExpiresAt', 64)
+        && isOptBool(data, 'dismissedAutoPrintBanner')
+        && data.nextTokenNumber is number && data.nextTokenNumber >= 1 && data.nextTokenNumber <= 10000000
+        && isOptNumber(data, 'updatedAt', 0, 9999999999999);
+    }
+
+    function isValidPairing(data) {
+      return data.keys().hasAll(['code', 'shopSlug', 'createdAt', 'expiresAt', 'used'])
+        && data.keys().hasOnly(['code', 'shopSlug', 'createdAt', 'expiresAt', 'used', 'usedByDeviceId'])
+        && isValidCode(data.code)
+        && data.shopSlug is string && data.shopSlug.size() >= 1 && data.shopSlug.size() <= 80 && data.shopSlug.matches('^[a-z0-9\\-]+$')
+        && data.createdAt is number && data.createdAt >= 0 && data.createdAt <= 9999999999999
+        && data.expiresAt is number && data.expiresAt >= data.createdAt && data.expiresAt <= 9999999999999
+        && data.used is bool
+        && isOptString(data, 'usedByDeviceId', 128);
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll(['id', 'shopSlug', 'name', 'agentVersion', 'platform', 'tokenHash', 'lastSeenAt', 'printers'])
+        && data.keys().hasOnly(['id', 'shopSlug', 'name', 'agentVersion', 'platform', 'tokenHash', 'lastSeenAt', 'createdAt', 'printers'])
+        && isValidId(data.id)
+        && data.shopSlug is string && data.shopSlug.size() >= 1 && data.shopSlug.size() <= 80 && data.shopSlug.matches('^[a-z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.agentVersion is string && data.agentVersion.size() >= 1 && data.agentVersion.size() <= 32
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 32
+        && data.tokenHash is string && data.tokenHash.size() >= 16 && data.tokenHash.size() <= 128
+        && data.lastSeenAt is number && data.lastSeenAt >= 0 && data.lastSeenAt <= 9999999999999
+        && isOptNumber(data, 'createdAt', 0, 9999999999999)
+        && data.printers is list && data.printers.size() <= 20
+        && (data.printers.size() == 0 || data.printers[0] is map);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'shopSlug', 'tokenNumber', 'createdAt', 'fileName', 'mimeType',
+          'fileSizeBytes', 'fileDeleted', 'pageCount', 'copies', 'paperSize',
+          'colorMode', 'sideMode', 'unitPrice', 'totalPrice',
+          'paymentMethod', 'paymentStatus', 'status', 'source'
+        ])
+        && data.keys().hasOnly([
+          'id', 'shopSlug', 'tokenNumber', 'createdAt', 'completedAt',
+          'fileName', 'mimeType', 'fileSizeBytes', 'fileChunkCount', 'fileDeleted',
+          'pageCount', 'copies', 'paperSize', 'colorMode', 'sideMode',
+          'unitPrice', 'totalPrice', 'paymentMethod', 'paymentStatus',
+          'trxId', 'customerName', 'customerPhone', 'status', 'source',
+          'assignedPrinterName', 'assignedDeviceId', 'notes'
+        ])
+        && isValidId(data.id)
+        && data.shopSlug is string && data.shopSlug.size() >= 1 && data.shopSlug.size() <= 80 && data.shopSlug.matches('^[a-z0-9\\-]+$')
+        && data.tokenNumber is number && data.tokenNumber >= 1 && data.tokenNumber <= 10000000
+        && data.createdAt is number && data.createdAt >= 0 && data.createdAt <= 9999999999999
+        && isOptNumber(data, 'completedAt', 0, 9999999999999)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 50000000
+        && isOptNumber(data, 'fileChunkCount', 0, 100)
+        && data.fileDeleted is bool
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 2000
+        && data.copies is number && data.copies >= 1 && data.copies <= 500
+        && data.paperSize is string && data.paperSize in ['A4', 'Legal', 'A3']
+        && data.colorMode is string && data.colorMode in ['bw', 'color']
+        && data.sideMode is string && data.sideMode in ['single', 'double']
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000
+        && data.totalPrice is number && data.totalPrice >= 0 && data.totalPrice <= 10000000
+        && data.paymentMethod is string && data.paymentMethod in ['cash', 'bkash', 'nagad']
+        && data.paymentStatus is string && data.paymentStatus in ['paid', 'due']
+        && isOptString(data, 'trxId', 80)
+        && isOptString(data, 'customerName', 120)
+        && isOptString(data, 'customerPhone', 40)
+        && data.status is string && data.status in ['pending', 'printing', 'completed', 'cancelled']
+        && data.source is string && data.source in ['qr', 'counter']
+        && isOptString(data, 'assignedPrinterName', 160)
+        && isOptString(data, 'assignedDeviceId', 128)
+        && isOptString(data, 'notes', 500);
+    }
+
+    function isValidChunk(data) {
+      return data.keys().hasAll(['orderId', 'index', 'data', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'index', 'data', 'createdAt'])
+        && isValidId(data.orderId)
+        && data.index is number && data.index >= 0 && data.index < 100
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000
+        && data.createdAt is number && data.createdAt >= 0 && data.createdAt <= 9999999999999;
+    }
+
+    // Shop config & token counter (accessible to shop dashboard, QR portal, and print agent via Vercel API)
+    match /mudron_shops/{shopSlug} {
+      allow get: if isValidId(shopSlug);
+      allow list: if false;
+      allow create: if isValidId(shopSlug) && isValidShop(incoming()) && incoming().shopSlug == shopSlug;
+      allow update: if isValidId(shopSlug)
+        && isValidShop(incoming())
+        && incoming().shopSlug == existing().shopSlug
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName', 'address', 'phone', 'email',
+          'autoPrint', 'autoDeleteAfterPrint', 'soundEnabled',
+          'allowCash', 'allowBkash', 'bkashNumber', 'bkashType',
+          'allowNagad', 'nagadNumber', 'pricing', 'dismissedAutoPrintBanner',
+          'nextTokenNumber', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // One-time 6-digit Windows Print Agent pairing codes
+    match /mudron_pairings/{code} {
+      allow get: if isValidCode(code);
+      allow list: if resource.data.shopSlug is string;
+      allow create: if isValidCode(code) && isValidPairing(incoming()) && incoming().code == code && incoming().used == false;
+      allow update: if isValidCode(code)
+        && isValidPairing(incoming())
+        && existing().used == false
+        && incoming().used == true
+        && incoming().code == existing().code
+        && incoming().shopSlug == existing().shopSlug
+        && incoming().createdAt == existing().createdAt
+        && incoming().expiresAt == existing().expiresAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['used', 'usedByDeviceId']);
+      allow delete: if isValidCode(code);
+    }
+
+    // Paired shop Windows PCs & their installed printers
+    match /mudron_devices/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if resource.data.shopSlug is string;
+      allow create: if isValidId(deviceId) && isValidDevice(incoming()) && incoming().id == deviceId;
+      allow update: if isValidId(deviceId)
+        && isValidDevice(incoming())
+        && incoming().id == existing().id
+        && incoming().shopSlug == existing().shopSlug
+        && incoming().tokenHash == existing().tokenHash
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'agentVersion', 'platform', 'lastSeenAt', 'printers']);
+      allow delete: if isValidId(deviceId);
+    }
+
+    // Print queue order metadata (files isolated in mudron_order_files)
+    match /mudron_orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if resource.data.shopSlug is string;
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) && incoming().id == orderId;
+      allow update: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().shopSlug == existing().shopSlug
+        && incoming().tokenNumber == existing().tokenNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().fileName == existing().fileName
+        && incoming().mimeType == existing().mimeType
+        && incoming().fileSizeBytes == existing().fileSizeBytes
+        && incoming().source == existing().source
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'assignedPrinterName', 'assignedDeviceId',
+          'completedAt', 'fileDeleted', 'fileChunkCount', 'notes'
+        ])
+        && (
+          !(existing().status in ['completed', 'cancelled'])
+          || incoming().status == existing().status
+        );
+      allow delete: if isValidId(orderId);
+    }
+
+    // Temporary print job file chunks (auto-deleted after printing)
+    match /mudron_order_files/{orderId}/chunks/{chunkId} {
+      allow get: if isValidId(orderId) && isValidId(chunkId);
+      allow list: if resource.data.orderId == orderId;
+      allow create: if isValidId(orderId) && isValidId(chunkId) && isValidChunk(incoming()) && incoming().orderId == orderId;
+      allow update: if false;
+      allow delete: if isValidId(orderId) && isValidId(chunkId);
+    }
+  }
+}

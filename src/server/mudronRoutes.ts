@@ -17,6 +17,12 @@ import type {
   MudronShopSettings,
   MudronSideMode,
 } from '../types/mudron';
+import {
+  buildMudronAgentAutoStartBat as buildUpgradedAutoStartBat,
+  buildMudronAgentStartBat as buildUpgradedStartBat,
+  buildSetupGuideBn as buildUpgradedGuideBn,
+  buildWindowsPowerShellAgentScript as buildUpgradedPs1,
+} from '../utils/mudronAgentScripts';
 
 const AGENT_VERSION = 'v1.4.0';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -1329,16 +1335,10 @@ export function registerMudronRoutes(app: Express): void {
           2
         )
       );
-      zip.file('NextStudio-Mudron-Agent.ps1', buildWindowsPowerShellAgentScript());
-      zip.file(
-        'Start-Mudron-Agent.bat',
-        `@echo off\r\ntitle NextStudio Mudron Print Agent\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0NextStudio-Mudron-Agent.ps1"\r\n`
-      );
-      zip.file(
-        'Install-AutoStart.bat',
-        `@echo off\r\nset "TARGET=%~dp0Start-Mudron-Agent.bat"\r\nset "SHORTCUT=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\NextStudioMudronAgent.lnk"\r\npowershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%SHORTCUT%'); $s.TargetPath = '%TARGET%'; $s.WorkingDirectory = '%~dp0'; $s.WindowStyle = 7; $s.Save()"\r\necho Auto-start shortcut added! Agent will launch automatically with Windows.\r\npause\r\n`
-      );
-      zip.file('SETUP-GUIDE-BN.txt', buildSetupGuideBn(serverUrl));
+      zip.file('NextStudio-Mudron-Agent.ps1', buildUpgradedPs1(serverUrl));
+      zip.file('Start-Mudron-Agent.bat', buildUpgradedStartBat());
+      zip.file('Install-AutoStart.bat', buildUpgradedAutoStartBat());
+      zip.file('SETUP-GUIDE-BN.txt', buildUpgradedGuideBn(serverUrl));
 
       const buf = await zip.generateAsync({ type: 'nodebuffer' });
       res.setHeader('Content-Type', 'application/zip');
