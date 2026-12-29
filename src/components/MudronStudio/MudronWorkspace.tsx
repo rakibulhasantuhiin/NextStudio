@@ -3,8 +3,8 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  CreditCard,
   Download,
+  Eraser,
   ExternalLink,
   Eye,
   FileText,
@@ -19,6 +19,7 @@ import {
   QrCode,
   RefreshCw,
   Save,
+  ScanLine,
   Settings,
   Share2,
   Store,
@@ -53,6 +54,8 @@ import {
 } from './MudronModals';
 import { QrCodeSvg } from './QrCodeSvg';
 import { generateQrSvgPath } from '../../utils/qrCodeGenerator';
+import { DocumentScannerTool } from '../ToolsStudio/DocumentScannerTool';
+import { WatermarkRemoveTool } from '../ToolsStudio/WatermarkRemoveTool';
 import {
   buildMudronApiUrl,
   deleteLocalMudronOrder,
@@ -68,6 +71,8 @@ import {
 type MudronNavTab =
   | 'overview'
   | 'orders'
+  | 'scanner'
+  | 'watermark'
   | 'devices'
   | 'qr'
   | 'billing'
@@ -94,6 +99,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const [toast, setToast] = useState<string>('');
 
   const [counterModalOpen, setCounterModalOpen] = useState(false);
+  const [prefilledOrder, setPrefilledOrder] = useState<{ file: File; pageCount: number } | null>(null);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [previewOrder, setPreviewOrder] = useState<MudronPrintOrder | null>(null);
   const [isGeneratingPair, setIsGeneratingPair] = useState(false);
@@ -344,6 +350,31 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const handlePrintQrPoster = () => {
     if (!shop) return;
     const qr = generateQrSvgPath(customerUrl, 3);
+    const shortDisplayUrl = (() => {
+      try {
+        const u = new URL(customerUrl);
+        return u.host;
+      } catch {
+        return customerUrl.replace(/^https?:\/\//i, '').split('?')[0];
+      }
+    })();
+    const escapeHtml = (val: string) =>
+      val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const safeName = escapeHtml(shop.shopName);
+    const safeAddr = escapeHtml(shop.address);
+    const safeHost = escapeHtml(shortDisplayUrl);
+    const safeHeadline = isBn ? 'নিজের ডকুমেন্ট নিজেই প্রিন্ট করুন' : 'Print Your Own Documents';
+    const safeSubline = isBn
+      ? 'স্ক্যান করুন • আপলোড করুন • সাথে সাথে প্রিন্ট নিন'
+      : 'Scan • Upload • Print Instantly';
+    const step1 = isBn ? 'স্ক্যান করুন' : 'Scan QR';
+    const step2 = isBn ? 'ফাইল আপলোড' : 'Upload File';
+    const step3 = isBn ? 'প্রিন্ট সংগ্রহ' : 'Collect Print';
+    const footerTag = isBn
+      ? 'PDF ও ছবি · A4 / লিগ্যাল · ক্যাশ / বিকাশ / নগদ'
+      : 'PDF & Photo · A4 / Legal · Cash / bKash / Nagad';
+
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.width = '0';
@@ -353,35 +384,212 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     const doc = iframe.contentWindow?.document;
     if (!doc) return;
     doc.open();
-    doc.write(`<!doctype html><html><head><meta charset="utf-8" /><title>${shop.shopName} QR Poster</title>
+    doc.write(`<!doctype html><html><head><meta charset="utf-8" /><title></title>
       <style>
-        @page { size: A4 portrait; margin: 12mm; }
-        body { font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 92vh; background: #fff; color: #0f172a; }
-        .poster { width: 100%; max-width: 520px; border: 2px solid #dbeafe; border-radius: 28px; overflow: hidden; text-align: center; box-shadow: none; }
-        .banner { background: #1d4ed8; color: #fff; font-size: 26px; font-weight: 800; padding: 24px 20px; }
-        .body { padding: 36px 32px 40px; }
-        h1 { margin: 0 0 8px; font-size: 28px; font-weight: 900; letter-spacing: 0.02em; }
-        .addr { margin: 0 0 28px; font-size: 13px; color: #475569; line-height: 1.5; }
-        .qr-box { display: inline-block; padding: 18px; border: 4px solid #2563eb; border-radius: 22px; background: #fff; }
-        .steps { margin: 26px 0 12px; font-size: 15px; font-weight: 700; color: #1e293b; }
-        .url { font-family: monospace; font-size: 12px; color: #2563eb; word-break: break-all; }
+        @page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        html, body {
+          margin: 0;
+          padding: 0;
+          width: 210mm;
+          height: 297mm;
+          background: #ffffff;
+          color: #0f172a;
+          font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+        }
+        .sheet {
+          width: 174mm;
+          min-height: 252mm;
+          border-radius: 10mm;
+          overflow: hidden;
+          border: 1.5px solid #dbeafe;
+          background: #ffffff;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 24px 60px -24px rgba(29, 78, 216, 0.22);
+        }
+        .hero {
+          background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%);
+          color: #ffffff;
+          padding: 15mm 14mm 12mm;
+          text-align: center;
+        }
+        .kicker {
+          display: inline-block;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #dbeafe;
+          margin-bottom: 4mm;
+        }
+        .headline {
+          margin: 0;
+          font-size: 30px;
+          line-height: 1.24;
+          font-weight: 800;
+          letter-spacing: -0.01em;
+          text-wrap: balance;
+        }
+        .subline {
+          margin: 3.5mm 0 0;
+          font-size: 14px;
+          font-weight: 600;
+          color: #dbeafe;
+        }
+        .content {
+          flex: 1;
+          padding: 10mm 14mm 12mm;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: space-between;
+          text-align: center;
+          background: radial-gradient(circle at top, #f8fbff 0%, #ffffff 62%);
+        }
+        .shop-block {
+          width: 100%;
+          padding-bottom: 6mm;
+          border-bottom: 1px solid #e2e8f0;
+        }
+        .shop-name {
+          margin: 0;
+          font-size: 27px;
+          line-height: 1.18;
+          font-weight: 900;
+          letter-spacing: 0.03em;
+          color: #0f172a;
+          text-wrap: balance;
+        }
+        .shop-addr {
+          margin: 2.5mm auto 0;
+          max-width: 138mm;
+          font-size: 13px;
+          line-height: 1.45;
+          font-weight: 500;
+          color: #475569;
+          text-wrap: balance;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .qr-frame {
+          position: relative;
+          margin: 8mm auto;
+          padding: 7mm;
+          border-radius: 7mm;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .corner {
+          position: absolute;
+          width: 9mm;
+          height: 9mm;
+          border-color: #2563eb;
+          border-style: solid;
+        }
+        .tl { top: -1px; left: -1px; border-width: 4px 0 0 4px; border-top-left-radius: 6mm; }
+        .tr { top: -1px; right: -1px; border-width: 4px 4px 0 0; border-top-right-radius: 6mm; }
+        .bl { bottom: -1px; left: -1px; border-width: 0 0 4px 4px; border-bottom-left-radius: 6mm; }
+        .br { bottom: -1px; right: -1px; border-width: 0 4px 4px 0; border-bottom-right-radius: 6mm; }
+        .steps {
+          width: 100%;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 4mm;
+          margin-top: 2mm;
+        }
+        .step {
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 4mm;
+          padding: 3.5mm 2.5mm;
+        }
+        .step-num {
+          display: inline-flex;
+          width: 6.5mm;
+          height: 6.5mm;
+          align-items: center;
+          justify-content: center;
+          border-radius: 999px;
+          background: #2563eb;
+          color: #ffffff;
+          font-size: 11px;
+          font-weight: 800;
+          margin-bottom: 1.5mm;
+        }
+        .step-label {
+          display: block;
+          font-size: 12.5px;
+          font-weight: 700;
+          color: #0f172a;
+        }
+        .footer {
+          width: 100%;
+          margin-top: 7mm;
+          padding-top: 5mm;
+          border-top: 1px dashed #cbd5e1;
+          display: flex;
+          flex-direction: column;
+          gap: 1.8mm;
+        }
+        .footer-meta {
+          font-size: 12px;
+          font-weight: 700;
+          color: #334155;
+        }
+        .footer-url {
+          font-size: 12px;
+          font-weight: 700;
+          color: #1d4ed8;
+          letter-spacing: 0.01em;
+        }
       </style></head><body>
-      <div class="poster">
-        <div class="banner">${isBn ? 'স্ক্যান করুন, আপলোড করুন, প্রিন্ট নিন' : 'Scan, Upload & Print'}</div>
-        <div class="body">
-          <h1>${shop.shopName}</h1>
-          <p class="addr">${shop.address}</p>
-          <div class="qr-box">
-            <svg viewBox="0 0 ${qr.viewBox} ${qr.viewBox}" width="260" height="260" shape-rendering="crispEdges">
+      <div class="sheet">
+        <div class="hero">
+          <div class="kicker">SELF-PRINT QR COUNTER</div>
+          <h1 class="headline">${safeHeadline}</h1>
+          <p class="subline">${safeSubline}</p>
+        </div>
+        <div class="content">
+          <div class="shop-block">
+            <h2 class="shop-name">${safeName}</h2>
+            <p class="shop-addr">${safeAddr}</p>
+          </div>
+          <div class="qr-frame">
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+            <svg viewBox="0 0 ${qr.viewBox} ${qr.viewBox}" width="320" height="320" shape-rendering="crispEdges">
               <rect width="${qr.viewBox}" height="${qr.viewBox}" fill="#ffffff" />
               <path d="${qr.path}" fill="#0f172a" />
             </svg>
           </div>
-          <p class="steps">${isBn ? 'PDF বা ছবি আপলোড করুন → বিকাশ বা ক্যাশে পেমেন্ট → টোকেন দেখিয়ে প্রিন্ট সংগ্রহ করুন' : 'Upload PDF/Image → Pay via bKash or Cash → Show Token & Collect Print'}</p>
-          <div class="url">${customerUrl}</div>
+          <div class="steps">
+            <div class="step"><span class="step-num">${isBn ? '১' : '1'}</span><span class="step-label">${step1}</span></div>
+            <div class="step"><span class="step-num">${isBn ? '২' : '2'}</span><span class="step-label">${step2}</span></div>
+            <div class="step"><span class="step-num">${isBn ? '৩' : '3'}</span><span class="step-label">${step3}</span></div>
+          </div>
+          <div class="footer">
+            <div class="footer-meta">${footerTag}</div>
+            <div class="footer-url">${safeHost}</div>
+          </div>
         </div>
       </div>
-      <script>setTimeout(()=>{window.print();}, 250);</script>
+      <script>
+        window.addEventListener('load', function() {
+          setTimeout(function() { window.print(); }, 250);
+        });
+      </script>
     </body></html>`);
     doc.close();
     setTimeout(() => iframe.remove(), 30_000);
@@ -481,6 +689,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const navItems: Array<{ id: MudronNavTab; labelBn: string; labelEn: string; icon: React.ReactNode }> = [
     { id: 'overview', labelBn: 'সারসংক্ষেপ', labelEn: 'Overview', icon: <LayoutGrid className="w-4 h-4" /> },
     { id: 'orders', labelBn: 'প্রিন্ট অর্ডার', labelEn: 'Print Orders', icon: <ListOrdered className="w-4 h-4" /> },
+    { id: 'scanner', labelBn: 'ডকুমেন্ট স্ক্যানার', labelEn: 'Doc Scanner', icon: <ScanLine className="w-4 h-4" /> },
+    { id: 'watermark', labelBn: 'ওয়াটারমার্ক রিমুভার', labelEn: 'Clean Document', icon: <Eraser className="w-4 h-4" /> },
     { id: 'devices', labelBn: 'ডিভাইস', labelEn: 'Devices', icon: <Printer className="w-4 h-4" /> },
     { id: 'qr', labelBn: 'QR ও লিংক', labelEn: 'QR & Link', icon: <QrCode className="w-4 h-4" /> },
     { id: 'billing', labelBn: 'বিল ও পেমেন্ট', labelEn: 'Billing', icon: <Wallet className="w-4 h-4" /> },
@@ -766,124 +976,121 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
               </div>
             </div>
 
-            {/* Bottom 2-column: Recent Orders + Subscription */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-              <div className="xl:col-span-2 rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 flex items-center justify-center">
-                      <ListOrdered className="w-4 h-4" />
-                    </div>
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      {isBn ? 'সাম্প্রতিক অর্ডার' : 'Recent Orders'}
-                    </h3>
+            {/* Full-width Recent Orders (Personal shop — Subscription card removed) */}
+            <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 flex items-center justify-center">
+                    <ListOrdered className="w-4 h-4" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('orders')}
-                    className="px-3 py-1.5 rounded-xl border border-[#E6EDF7] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-blue-400 cursor-pointer"
-                  >
-                    {isBn ? 'সব দেখুন' : 'View All'}
-                  </button>
-                </div>
-
-                {orders.length === 0 ? (
-                  <div className="py-10 text-center space-y-2 border border-dashed border-[#DCE6F5] dark:border-slate-700 rounded-2xl bg-[#F8FAFE] dark:bg-slate-900/40">
-                    <Printer className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                      {isBn ? 'এখনো কোনো প্রিন্ট অর্ডার আসেনি' : 'No print orders yet'}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {isBn
-                        ? 'QR ও লিংক পেজ থেকে QR স্ক্যান করুন অথবা "কাউন্টার অর্ডার" বাটনে ক্লিক করুন।'
-                        : 'Scan your shop QR poster or click "Counter Order" to create your first job.'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#E6EDF7] dark:border-slate-800 text-slate-500 font-bold">
-                          <th className="py-2.5 pr-3">{isBn ? 'টোকেন' : 'Token'}</th>
-                          <th className="py-2.5 pr-3">{isBn ? 'ফাইল' : 'File'}</th>
-                          <th className="py-2.5 pr-3">{isBn ? 'ধরন' : 'Type'}</th>
-                          <th className="py-2.5 pr-3">{isBn ? 'মূল্য' : 'Price'}</th>
-                          <th className="py-2.5 text-right">{isBn ? 'অবস্থা' : 'Status'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800/70">
-                        {orders.slice(0, 6).map((o) => (
-                          <tr key={o.id} className="hover:bg-[#F8FAFE] dark:hover:bg-slate-800/40">
-                            <td className="py-3 pr-3 font-extrabold text-blue-600 dark:text-blue-400">
-                              #{isBn ? toBnNumber(o.tokenNumber) : o.tokenNumber}
-                            </td>
-                            <td className="py-3 pr-3 font-semibold text-slate-800 dark:text-slate-100 max-w-[180px] truncate">
-                              {o.fileName}
-                            </td>
-                            <td className="py-3 pr-3 text-slate-600 dark:text-slate-300">
-                              {o.colorMode === 'color' ? (isBn ? 'রঙিন' : 'Color') : isBn ? 'সাদা-কালো' : 'B&W'}
-                            </td>
-                            <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white tabular-nums">
-                              {formatCurrency(o.totalPrice, lang)}
-                            </td>
-                            <td className="py-3 text-right">{statusBadge(o.status)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                      <CreditCard className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        {isBn ? 'সাবস্ক্রিপশন' : 'Subscription'}
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        {isBn
-                          ? `ডিভাইস প্রতি মাসে ${formatCurrency(shop.monthlyFeePerDevice, lang)}`
-                          : `${formatCurrency(shop.monthlyFeePerDevice, lang)} / device / month`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="space-y-2.5 text-xs pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">{isBn ? 'চালু ডিভাইস' : 'Active Devices'}</span>
-                      <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
-                        {isBn
-                          ? `${toBnNumber(stats.totalActiveDevices)} / ${toBnNumber(shop.deviceLimit)}`
-                          : `${stats.totalActiveDevices} / ${shop.deviceLimit}`}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">{isBn ? 'মাসিক ফি' : 'Monthly Fee'}</span>
-                      <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
-                        {formatCurrency(Math.max(1, stats.totalActiveDevices) * shop.monthlyFeePerDevice, lang)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">{isBn ? 'মেয়াদ শেষ' : 'Expires'}</span>
-                      <span className="font-extrabold text-slate-900 dark:text-white">
-                        {formatDateOnly(shop.subscriptionExpiresAt, lang)}
-                      </span>
-                    </div>
-                  </div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {isBn ? 'সাম্প্রতিক অর্ডার' : 'Recent Orders'}
+                  </h3>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('billing')}
-                  className="w-full py-2.5 rounded-xl border border-[#DCE6F5] dark:border-slate-700 hover:border-blue-400 text-xs font-extrabold text-slate-800 dark:text-slate-100 cursor-pointer transition"
+                  onClick={() => setActiveTab('orders')}
+                  className="px-3 py-1.5 rounded-xl border border-[#E6EDF7] dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-blue-400 cursor-pointer"
                 >
-                  {isBn ? 'বিল ও পেমেন্ট দেখুন' : 'View Billing'}
+                  {isBn ? 'সব দেখুন' : 'View All'}
                 </button>
               </div>
+
+              {orders.length === 0 ? (
+                <div className="py-10 text-center space-y-2 border border-dashed border-[#DCE6F5] dark:border-slate-700 rounded-2xl bg-[#F8FAFE] dark:bg-slate-900/40">
+                  <Printer className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    {isBn ? 'এখনো কোনো প্রিন্ট অর্ডার আসেনি' : 'No print orders yet'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {isBn
+                      ? 'QR ও লিংক পেজ থেকে QR স্ক্যান করুন অথবা "কাউন্টার অর্ডার" বাটনে ক্লিক করুন।'
+                      : 'Scan your shop QR poster or click "Counter Order" to create your first job.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E6EDF7] dark:border-slate-800 text-slate-500 font-bold">
+                        <th className="py-2.5 pr-3">{isBn ? 'টোকেন' : 'Token'}</th>
+                        <th className="py-2.5 pr-3">{isBn ? 'ফাইল' : 'File'}</th>
+                        <th className="py-2.5 pr-3">{isBn ? 'পেপার' : 'Paper'}</th>
+                        <th className="py-2.5 pr-3">{isBn ? 'ধরন' : 'Type'}</th>
+                        <th className="py-2.5 pr-3">{isBn ? 'মূল্য' : 'Price'}</th>
+                        <th className="py-2.5 text-right">{isBn ? 'অবস্থা' : 'Status'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800/70">
+                      {orders.slice(0, 8).map((o) => (
+                        <tr key={o.id} className="hover:bg-[#F8FAFE] dark:hover:bg-slate-800/40">
+                          <td className="py-3 pr-3 font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
+                            #{isBn ? toBnNumber(o.tokenNumber) : o.tokenNumber}
+                          </td>
+                          <td className="py-3 pr-3 font-semibold text-slate-800 dark:text-slate-100 max-w-[260px] truncate">
+                            {o.fileName}
+                          </td>
+                          <td className="py-3 pr-3 font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                            {o.paperSize} · {isBn ? `${toBnNumber(o.pageCount)} পৃষ্ঠা` : `${o.pageCount}p`}
+                          </td>
+                          <td className="py-3 pr-3 text-slate-600 dark:text-slate-300">
+                            {o.colorMode === 'color' ? (isBn ? 'রঙিন' : 'Color') : isBn ? 'সাদা-কালো' : 'B&W'}
+                          </td>
+                          <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white tabular-nums">
+                            {formatCurrency(o.totalPrice, lang)}
+                          </td>
+                          <td className="py-3 text-right">{statusBadge(o.status)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
+          </div>
+        )}
+
+        {/* ==================== 1B. DOCUMENT SCANNER PRO ==================== */}
+        {activeTab === 'scanner' && (
+          <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-3 sm:p-5">
+            <DocumentScannerTool
+              lang={lang}
+              onBack={() => setActiveTab('overview')}
+              sendToPrintLabel={
+                isBn ? 'মুদ্রণ কিউতে পাঠান' : 'Send to Mudron Print Queue'
+              }
+              onSendToPrint={(file, pageCount) => {
+                setPrefilledOrder({ file, pageCount });
+                setCounterModalOpen(true);
+                showToast(
+                  isBn
+                    ? `স্ক্যান করা PDF (${toBnNumber(pageCount)} পৃষ্ঠা) প্রিন্ট অর্ডারে যুক্ত হয়েছে`
+                    : `Scanned PDF (${pageCount} page${pageCount === 1 ? '' : 's'}) loaded for printing`
+                );
+              }}
+            />
+          </div>
+        )}
+
+        {/* ==================== 1C. WATERMARK REMOVER ==================== */}
+        {activeTab === 'watermark' && (
+          <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-3 sm:p-5">
+            <WatermarkRemoveTool
+              lang={lang}
+              onBack={() => setActiveTab('overview')}
+              sendToPrintLabel={
+                isBn ? 'মুদ্রণ কিউতে পাঠান' : 'Send to Mudron Print Queue'
+              }
+              onSendToPrint={(file, pageCount) => {
+                setPrefilledOrder({ file, pageCount });
+                setCounterModalOpen(true);
+                showToast(
+                  isBn
+                    ? `পরিষ্কার করা PDF (${toBnNumber(pageCount)} পৃষ্ঠা) প্রিন্ট অর্ডারে যুক্ত হয়েছে`
+                    : `Cleaned PDF (${pageCount} page${pageCount === 1 ? '' : 's'}) loaded for printing`
+                );
+              }}
+            />
           </div>
         )}
 
@@ -1448,31 +1655,76 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
               </div>
             </div>
 
-            {/* Counter Poster Preview (Matches Screenshot 4) */}
+            {/* Photo-Card Counter Poster Preview */}
             <div className="flex justify-center py-2">
-              <div className="w-full max-w-[420px] rounded-3xl bg-white dark:bg-slate-900 border border-[#DCE6F5] dark:border-slate-700 shadow-lg overflow-hidden text-center">
-                <div className="bg-[#1D4ED8] text-white py-4 px-5 text-base sm:text-lg font-black tracking-tight">
-                  {isBn ? 'স্ক্যান করুন, আপলোড করুন, প্রিন্ট নিন' : 'Scan, Upload & Print'}
+              <div className="w-full max-w-[440px] rounded-[28px] bg-white dark:bg-slate-900 border border-[#DCE6F5] dark:border-slate-700 shadow-xl overflow-hidden text-center">
+                <div className="bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#2563EB] text-white px-6 py-7 space-y-2">
+                  <div className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-blue-100/90">
+                    SELF-PRINT QR COUNTER
+                  </div>
+                  <h3 className="text-[22px] sm:text-[24px] font-black leading-tight tracking-tight [text-wrap:balance]">
+                    {isBn ? 'নিজের ডকুমেন্ট নিজেই প্রিন্ট করুন' : 'Print Your Own Documents'}
+                  </h3>
+                  <p className="text-xs font-semibold text-blue-100">
+                    {isBn ? 'স্ক্যান করুন • আপলোড করুন • সাথে সাথে প্রিন্ট নিন' : 'Scan • Upload • Print Instantly'}
+                  </p>
                 </div>
-                <div className="p-7 space-y-4">
-                  <div className="space-y-1">
-                    <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-wide">
+
+                <div className="px-7 py-6 space-y-5 bg-gradient-to-b from-blue-50/40 via-white to-white dark:from-slate-900 dark:to-slate-900">
+                  <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <h4 className="text-xl font-black text-slate-900 dark:text-white tracking-wide [text-wrap:balance]">
                       {shop.shopName}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    </h4>
+                    <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 [text-wrap:balance]">
                       {shop.address}
                     </p>
                   </div>
-                  <div className="inline-flex p-3 rounded-2xl border-[3px] border-[#2563EB] bg-white shadow-xs">
-                    <QrCodeSvg value={customerUrl} size={200} />
+
+                  {/* Viewfinder QR Frame */}
+                  <div className="relative inline-flex p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white shadow-sm">
+                    <span className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-4 border-l-4 border-[#2563EB] rounded-tl-xl pointer-events-none" />
+                    <span className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-4 border-r-4 border-[#2563EB] rounded-tr-xl pointer-events-none" />
+                    <span className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-4 border-l-4 border-[#2563EB] rounded-bl-xl pointer-events-none" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-4 border-r-4 border-[#2563EB] rounded-br-xl pointer-events-none" />
+                    <QrCodeSvg value={customerUrl} size={210} />
                   </div>
-                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200 leading-relaxed">
-                    {isBn
-                      ? 'PDF বা ছবি আপলোড করুন → বিকাশ বা ক্যাশে পেমেন্ট → টোকেন দেখিয়ে প্রিন্ট সংগ্রহ করুন'
-                      : 'Upload PDF or Photo → Pay via bKash/Cash → Show Token & Collect Print'}
-                  </p>
-                  <div className="text-[11px] font-mono text-blue-600 dark:text-blue-400 break-all bg-blue-50/70 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
-                    {customerUrl}
+
+                  {/* 3-Step Micro Guide */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { num: isBn ? '১' : '1', label: isBn ? 'স্ক্যান করুন' : 'Scan QR' },
+                      { num: isBn ? '২' : '2', label: isBn ? 'ফাইল আপলোড' : 'Upload File' },
+                      { num: isBn ? '৩' : '3', label: isBn ? 'প্রিন্ট সংগ্রহ' : 'Collect Print' },
+                    ].map((s) => (
+                      <div
+                        key={s.num}
+                        className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 py-2.5 px-2 space-y-1"
+                      >
+                        <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-[#2563EB] text-white text-[10px] font-extrabold">
+                          {s.num}
+                        </span>
+                        <div className="text-[11px] font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                          {s.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-3 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-1">
+                    <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {isBn
+                        ? 'PDF ও ছবি · A4 / লিগ্যাল · ক্যাশ / বিকাশ / নগদ'
+                        : 'PDF & Photo · A4 / Legal · Cash / bKash / Nagad'}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 truncate">
+                      {(() => {
+                        try {
+                          return new URL(customerUrl).host;
+                        } catch {
+                          return customerUrl;
+                        }
+                      })()}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1730,7 +1982,6 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                       ['colorSingle', isBn ? 'রঙিন (এক পাশে ৳)' : 'Color Single (৳)'],
                       ['colorDouble', isBn ? 'রঙিন (দুই পাশে ৳)' : 'Color Double (৳)'],
                       ['legalMultiplier', isBn ? 'লিগ্যাল সাইজ গুণিতক' : 'Legal Size Multiplier'],
-                      ['a3Multiplier', isBn ? 'A3 সাইজ গুণিতক' : 'A3 Size Multiplier'],
                     ] as const
                   ).map(([key, label]) => (
                     <div key={key}>
@@ -1883,11 +2134,17 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
       {shop && (
         <CounterOrderModal
           open={counterModalOpen}
-          onClose={() => setCounterModalOpen(false)}
+          onClose={() => {
+            setCounterModalOpen(false);
+            setPrefilledOrder(null);
+          }}
           lang={lang}
           shop={shop}
           localMode={backendMode === 'local'}
+          initialFile={prefilledOrder?.file || null}
+          initialPageCount={prefilledOrder?.pageCount}
           onCreated={(order) => {
+            setPrefilledOrder(null);
             showToast(
               isBn
                 ? `কাউন্টার অর্ডার #${toBnNumber(order.tokenNumber)} যুক্ত হয়েছে!`

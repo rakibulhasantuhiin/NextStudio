@@ -45,6 +45,9 @@ import {
 interface WatermarkRemoveToolProps {
   lang?: ToolsLang;
   onBack: () => void;
+  initialFiles?: File[];
+  onSendToPrint?: (file: File, pageCount: number) => void;
+  sendToPrintLabel?: string;
 }
 
 type CanvasToolMode = 'compare' | 'erase' | 'restore' | 'pick-color';
@@ -95,8 +98,12 @@ const REMOVAL_MODES: {
 export const WatermarkRemoveTool: React.FC<WatermarkRemoveToolProps> = ({
   lang = 'en',
   onBack,
+  initialFiles,
+  onSendToPrint,
+  sendToPrintLabel,
 }) => {
   const isBn = lang === 'bn';
+  const loadedInitialRef = useRef(false);
   const [files, setFiles] = useState<SelectedFileItem[]>([]);
   const [activeFileIndex, setActiveFileIndex] = useState<number>(0);
   const [opts, setOpts] = useState<WatermarkRemoveOptions>(DEFAULT_WATERMARK_OPTIONS);
@@ -120,6 +127,17 @@ export const WatermarkRemoveTool: React.FC<WatermarkRemoveToolProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const activeFileItem = files[activeFileIndex] || files[0] || null;
+
+  useEffect(() => {
+    if (loadedInitialRef.current || !initialFiles || initialFiles.length === 0) return;
+    loadedInitialRef.current = true;
+    const valid = initialFiles.filter((f) => f.type.startsWith('image/'));
+    if (valid.length === 0) return;
+    setFiles(createFileItems(valid, 'image'));
+    setActiveFileIndex(0);
+    setResults([]);
+    setError(null);
+  }, [initialFiles]);
 
   useEffect(() => {
     let cancelled = false;
@@ -340,6 +358,36 @@ export const WatermarkRemoveTool: React.FC<WatermarkRemoveToolProps> = ({
     } catch (e) {
       setError(
         e instanceof Error ? e.message : isBn ? 'PDF তৈরি করা যায়নি।' : 'Failed to create PDF.'
+      );
+    } finally {
+      setIsMakingPdf(false);
+    }
+  };
+
+  const handleSendToPrint = async () => {
+    if (!onSendToPrint || files.length === 0) return;
+    setIsMakingPdf(true);
+    setError(null);
+    try {
+      const out = await runFullResolutionProcess();
+      if (out.length === 0) return;
+      const cleanFiles = out.map(
+        (r) => new File([r.blob], r.name, { type: r.blob.type || 'image/png' })
+      );
+      const pdfBlob = await processImagesToPdf(cleanFiles, 'a4', 4);
+      const pdfName =
+        files.length === 1
+          ? `${getBaseName(files[0].file.name)}_clean.pdf`
+          : `Mudron_Clean_Documents_${files.length}pages.pdf`;
+      const pdfFile = new File([pdfBlob], pdfName, { type: 'application/pdf' });
+      onSendToPrint(pdfFile, out.length);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : isBn
+          ? 'প্রিন্টের জন্য ফাইল প্রস্তুত করা যায়নি।'
+          : 'Failed to prepare cleaned file for printing.'
       );
     } finally {
       setIsMakingPdf(false);
@@ -623,6 +671,26 @@ export const WatermarkRemoveTool: React.FC<WatermarkRemoveToolProps> = ({
             </div>
 
             <div className="space-y-2 pt-2 border-t border-slate-900/8 dark:border-white/10">
+              {onSendToPrint && (
+                <button
+                  type="button"
+                  disabled={files.length === 0 || isMakingPdf || isProcessing}
+                  onClick={() => void handleSendToPrint()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition"
+                >
+                  {isMakingPdf || isProcessing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Printer className="w-4 h-4" />
+                  )}
+                  <span>
+                    {sendToPrintLabel ||
+                      (isBn
+                        ? `মুদ্রণ কিউতে পাঠান (${fmtToolNum(files.length, lang)} পৃষ্ঠা)`
+                        : `Send to Mudron Print (${files.length} ${files.length === 1 ? 'page' : 'pages'})`)}
+                  </span>
+                </button>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"

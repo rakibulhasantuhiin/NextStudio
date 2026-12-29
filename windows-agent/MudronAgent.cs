@@ -755,7 +755,7 @@ namespace NextStudioMudronAgent
             return null;
         }
 
-        public static void PrintFile(string filePath, string printerName, int copies, bool isColor, bool isDuplex, string paperSize)
+        public static void PrintFile(string filePath, string printerName, int copies, bool isColor, bool isDuplex, string paperSize, int pageCount)
         {
             if (copies < 1) copies = 1;
             string targetPrinter = PickPhysicalPrinter(printerName);
@@ -816,13 +816,24 @@ namespace NextStudioMudronAgent
 
             if (ext == ".pdf")
             {
+                int safePages = pageCount > 0 ? pageCount : 1;
+                int waitMs = Math.Max(90000, Math.Min(600000, 60000 + (safePages * copies * 6000)));
+                string normalizedPaper = "";
+                if (!string.IsNullOrEmpty(paperSize))
+                {
+                    if (string.Equals(paperSize, "Legal", StringComparison.OrdinalIgnoreCase)) normalizedPaper = "legal";
+                    else if (string.Equals(paperSize, "A4", StringComparison.OrdinalIgnoreCase)) normalizedPaper = "A4";
+                    else normalizedPaper = paperSize;
+                }
+
                 string sumatra = EnsureSumatraPdf();
                 if (!string.IsNullOrEmpty(sumatra))
                 {
+                    // Never specify a page range so SumatraPDF prints ALL pages sequentially.
                     string settings = copies + "x,fit";
                     settings += isColor ? ",color" : ",monochrome";
-                    if (isDuplex) settings += ",duplexlong";
-                    if (!string.IsNullOrEmpty(paperSize)) settings += ",paper=" + paperSize;
+                    settings += isDuplex ? ",duplexlong" : ",simplex";
+                    if (!string.IsNullOrEmpty(normalizedPaper)) settings += ",paper=" + normalizedPaper;
 
                     ProcessStartInfo psi = new ProcessStartInfo();
                     psi.FileName = sumatra;
@@ -831,7 +842,7 @@ namespace NextStudioMudronAgent
                     psi.CreateNoWindow = true;
                     using (Process proc = Process.Start(psi))
                     {
-                        if (proc != null) proc.WaitForExit(60000);
+                        if (proc != null) proc.WaitForExit(waitMs);
                     }
                     return;
                 }
@@ -839,6 +850,7 @@ namespace NextStudioMudronAgent
                 string adobe = FindAdobeReader();
                 if (!string.IsNullOrEmpty(adobe))
                 {
+                    int adobeWaitMs = Math.Max(60000, Math.Min(300000, 45000 + (safePages * 5000)));
                     for (int i = 0; i < copies; i++)
                     {
                         ProcessStartInfo psi = new ProcessStartInfo();
@@ -848,7 +860,7 @@ namespace NextStudioMudronAgent
                         psi.CreateNoWindow = true;
                         using (Process proc = Process.Start(psi))
                         {
-                            if (proc != null) proc.WaitForExit(45000);
+                            if (proc != null) proc.WaitForExit(adobeWaitMs);
                         }
                     }
                     return;
@@ -876,6 +888,15 @@ namespace NextStudioMudronAgent
             {
                 try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; } catch { }
             }
+            // Turbo HTTP settings: reuse live TLS sockets, skip Expect:100-continue and Nagle delays
+            try
+            {
+                ServicePointManager.DefaultConnectionLimit = 16;
+                ServicePointManager.Expect100Continue = false;
+                ServicePointManager.UseNagleAlgorithm = false;
+                ServicePointManager.MaxServicePointIdleTime = 60000;
+            }
+            catch { }
             Json.MaxJsonLength = 20 * 1024 * 1024;
         }
 
@@ -903,8 +924,10 @@ namespace NextStudioMudronAgent
                 req.Method = "POST";
                 req.ContentType = "application/json; charset=utf-8";
                 req.ContentLength = bytes.Length;
-                req.Timeout = 20000;
-                req.ReadWriteTimeout = 20000;
+                req.KeepAlive = true;
+                req.Proxy = null;
+                req.Timeout = 15000;
+                req.ReadWriteTimeout = 15000;
                 ApplyAuthHeaders(req, deviceId, deviceToken);
                 using (Stream st = req.GetRequestStream())
                 {
@@ -936,7 +959,10 @@ namespace NextStudioMudronAgent
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
                 req.Method = "GET";
-                req.Timeout = 20000;
+                req.KeepAlive = true;
+                req.Proxy = null;
+                req.Timeout = 10000;
+                req.ReadWriteTimeout = 10000;
                 ApplyAuthHeaders(req, deviceId, deviceToken);
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                 using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
@@ -961,13 +987,16 @@ namespace NextStudioMudronAgent
         {
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = "GET";
-            req.Timeout = 60000;
+            req.KeepAlive = true;
+            req.Proxy = null;
+            req.Timeout = 45000;
+            req.ReadWriteTimeout = 45000;
             ApplyAuthHeaders(req, deviceId, deviceToken);
             using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
             using (Stream input = resp.GetResponseStream())
-            using (FileStream output = new FileStream(outPath, FileMode.Create, FileAccess.Write))
+            using (FileStream output = new FileStream(outPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
             {
-                byte[] buf = new byte[16384];
+                byte[] buf = new byte[65536];
                 int n;
                 while ((n = input.Read(buf, 0, buf.Length)) > 0)
                 {
@@ -1459,77 +1488,108 @@ namespace NextStudioMudronAgent
             catch { }
         }
 
+        private readonly object printLock = new object();
+        private readonly Dictionary<string, bool> activeOrderIds = new Dictionary<string, bool>();
+        private Thread heartbeatThread;
+
         private void StartWorker()
         {
             stopRequested = false;
             Thread pdfWarm = new Thread(delegate { try { PrinterHelper.EnsureSumatraPdf(); } catch { } });
             pdfWarm.IsBackground = true;
             pdfWarm.Start();
+
+            if (heartbeatThread == null || !heartbeatThread.IsAlive)
+            {
+                heartbeatThread = new Thread(HeartbeatLoop);
+                heartbeatThread.IsBackground = true;
+                heartbeatThread.Start();
+            }
+
             if (workerThread != null && workerThread.IsAlive) return;
             workerThread = new Thread(WorkerLoop);
             workerThread.IsBackground = true;
             workerThread.Start();
         }
 
-        private void WorkerLoop()
+        // Dedicated heartbeat thread so slow Windows Spooler queries NEVER delay print job pickup!
+        private void HeartbeatLoop()
         {
-            long lastHeartbeatTicks = 0;
             while (!stopRequested)
             {
                 try
                 {
                     if (string.IsNullOrEmpty(Config.deviceToken))
                     {
-                        Thread.Sleep(2000);
+                        Thread.Sleep(1500);
                         continue;
                     }
 
-                    long nowTicks = DateTime.UtcNow.Ticks;
-                    // Send heartbeat every 10 seconds
-                    if ((nowTicks - lastHeartbeatTicks) > TimeSpan.FromSeconds(10).Ticks)
-                    {
-                        Dictionary<string, object> hb = new Dictionary<string, object>();
-                        hb["deviceId"] = Config.deviceId;
-                        hb["agentVersion"] = "2.0";
-                        hb["printers"] = PrinterHelper.GetInstalledPrinters();
+                    Dictionary<string, object> hb = new Dictionary<string, object>();
+                    hb["deviceId"] = Config.deviceId;
+                    hb["agentVersion"] = "2.1";
+                    hb["printers"] = PrinterHelper.GetInstalledPrinters();
 
-                        string err;
-                        Dictionary<string, object> resp = MudronApi.PostJson(
-                            Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/heartbeat",
-                            hb,
-                            Config.deviceId,
-                            Config.deviceToken,
-                            out err
-                        );
-                        lastHeartbeatTicks = nowTicks;
-                        UpdateTray(resp != null);
-                    }
-
-                    if (!Config.autoPrintPaused)
-                    {
-                        PollAndPrintJobs();
-                    }
+                    string err;
+                    Dictionary<string, object> resp = MudronApi.PostJson(
+                        Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/heartbeat",
+                        hb,
+                        Config.deviceId,
+                        Config.deviceToken,
+                        out err
+                    );
+                    UpdateTray(resp != null);
                 }
                 catch
                 {
                     UpdateTray(false);
                 }
-                Thread.Sleep(1800);
+
+                for (int i = 0; i < 35 && !stopRequested; i++)
+                {
+                    Thread.Sleep(1000);
+                }
             }
         }
 
-        private void PollAndPrintJobs()
+        // Ultra-fast job poller: 500ms idle interval, 0ms immediate re-poll when jobs are active.
+        private void WorkerLoop()
+        {
+            while (!stopRequested)
+            {
+                int nextSleepMs = 500;
+                try
+                {
+                    if (string.IsNullOrEmpty(Config.deviceToken) || Config.autoPrintPaused)
+                    {
+                        Thread.Sleep(1000);
+                        continue;
+                    }
+
+                    bool hadJobs = PollAndPrintJobs();
+                    if (hadJobs) nextSleepMs = 0;
+                }
+                catch
+                {
+                    nextSleepMs = 1500;
+                }
+                if (nextSleepMs > 0) Thread.Sleep(nextSleepMs);
+            }
+        }
+
+        private bool PollAndPrintJobs()
         {
             string err;
             string url = Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs?deviceId=" + Uri.EscapeDataString(Config.deviceId);
             Dictionary<string, object> resp = MudronApi.GetJson(url, Config.deviceId, Config.deviceToken, out err);
-            if (resp == null || !resp.ContainsKey("jobs")) return;
+            if (resp == null || !resp.ContainsKey("jobs")) return false;
 
             UpdateTray(true);
             object jobsObj = resp["jobs"];
             System.Collections.ArrayList arr = jobsObj as System.Collections.ArrayList;
-            if (arr == null || arr.Count == 0) return;
+            if (arr == null || arr.Count == 0) return false;
 
+            bool dispatchedAny = false;
             foreach (object item in arr)
             {
                 Dictionary<string, object> job = item as Dictionary<string, object>;
@@ -1537,6 +1597,13 @@ namespace NextStudioMudronAgent
                 string orderId = GetString(job, "id");
                 if (string.IsNullOrEmpty(orderId)) continue;
 
+                lock (activeOrderIds)
+                {
+                    if (activeOrderIds.ContainsKey(orderId)) continue;
+                    activeOrderIds[orderId] = true;
+                }
+
+                dispatchedAny = true;
                 string fileName = GetString(job, "fileName");
                 if (string.IsNullOrEmpty(fileName)) fileName = "mudron-job.pdf";
                 string safeName = Path.GetFileName(fileName);
@@ -1552,51 +1619,76 @@ namespace NextStudioMudronAgent
                     try { printerName = (new PrinterSettings()).PrinterName; } catch { printerName = ""; }
                 }
                 int copies = GetInt(job, "copies", 1);
+                int pageCount = GetInt(job, "pageCount", 1);
                 bool isColor = string.Equals(GetString(job, "colorMode"), "color", StringComparison.OrdinalIgnoreCase);
                 bool isDuplex = string.Equals(GetString(job, "sideMode"), "double", StringComparison.OrdinalIgnoreCase);
                 string paperSize = GetString(job, "paperSize");
 
-                bool ok = false;
-                string printError = "";
-                try
-                {
-                    string dlUrl = Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(orderId) + "/file?deviceId=" + Uri.EscapeDataString(Config.deviceId);
-                    MudronApi.DownloadFile(dlUrl, tempFile, Config.deviceId, Config.deviceToken);
-                    PrinterHelper.PrintFile(tempFile, printerName, copies, isColor, isDuplex, paperSize);
-                    ok = true;
-                    string tipMsg = safeName + " (" + copies + "x) sent to " + printerName;
-                    if (uiContext != null)
-                    {
-                        uiContext.Post(delegate { try { tray.ShowBalloonTip(2500, "Mudron Printed", tipMsg, ToolTipIcon.Info); } catch { } }, null);
-                    }
-                    else
-                    {
-                        tray.ShowBalloonTip(2500, "Mudron Printed", tipMsg, ToolTipIcon.Info);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    printError = ex.Message;
-                    ok = false;
-                }
-                finally
-                {
-                    try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
-                }
+                // Download immediately, print serialized via printLock, report /complete without stalling next poll!
+                string captureOrderId = orderId;
+                string captureSafeName = safeName;
+                string captureTempFile = tempFile;
+                string capturePrinter = printerName;
+                int captureCopies = copies;
+                int capturePages = pageCount;
+                bool captureColor = isColor;
+                bool captureDuplex = isDuplex;
+                string capturePaper = paperSize;
 
-                Dictionary<string, object> donePayload = new Dictionary<string, object>();
-                donePayload["ok"] = ok;
-                donePayload["printerName"] = printerName;
-                if (!ok) donePayload["error"] = printError;
-                string completeErr;
-                MudronApi.PostJson(
-                    Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(orderId) + "/complete",
-                    donePayload,
-                    Config.deviceId,
-                    Config.deviceToken,
-                    out completeErr
-                );
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    bool ok = false;
+                    string printError = "";
+                    try
+                    {
+                        string dlUrl = Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(captureOrderId) + "/file?deviceId=" + Uri.EscapeDataString(Config.deviceId);
+                        MudronApi.DownloadFile(dlUrl, captureTempFile, Config.deviceId, Config.deviceToken);
+                        lock (printLock)
+                        {
+                            PrinterHelper.PrintFile(captureTempFile, capturePrinter, captureCopies, captureColor, captureDuplex, capturePaper, capturePages);
+                        }
+                        ok = true;
+                        string tipMsg = captureSafeName + " (" + captureCopies + "x) sent to " + capturePrinter;
+                        if (uiContext != null)
+                        {
+                            uiContext.Post(delegate { try { tray.ShowBalloonTip(2000, "Mudron Printed", tipMsg, ToolTipIcon.Info); } catch { } }, null);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        printError = ex.Message;
+                        ok = false;
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(captureTempFile)) File.Delete(captureTempFile); } catch { }
+                    }
+
+                    try
+                    {
+                        Dictionary<string, object> donePayload = new Dictionary<string, object>();
+                        donePayload["ok"] = ok;
+                        donePayload["printerName"] = capturePrinter;
+                        if (!ok) donePayload["error"] = printError;
+                        string completeErr;
+                        MudronApi.PostJson(
+                            Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(captureOrderId) + "/complete",
+                            donePayload,
+                            Config.deviceId,
+                            Config.deviceToken,
+                            out completeErr
+                        );
+                    }
+                    finally
+                    {
+                        lock (activeOrderIds)
+                        {
+                            activeOrderIds.Remove(captureOrderId);
+                        }
+                    }
+                });
             }
+            return dispatchedAny;
         }
 
         private static string GetString(Dictionary<string, object> d, string key)

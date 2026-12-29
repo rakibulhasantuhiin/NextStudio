@@ -124,8 +124,12 @@ const MARGIN_OPTIONS = [0, 4, 8, 12];
 export const DocumentScannerTool: React.FC<{
   lang?: ToolsLang;
   onBack: () => void;
-}> = ({ lang = 'en', onBack }) => {
+  initialFiles?: File[];
+  onSendToPrint?: (file: File, pageCount: number) => void;
+  sendToPrintLabel?: string;
+}> = ({ lang = 'en', onBack, initialFiles, onSendToPrint, sendToPrintLabel }) => {
   const isBn = lang === 'bn';
+  const loadedInitialRef = useRef(false);
   const [pages, setPages] = useState<ScannerPageDoc[]>([]);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [step, setStep] = useState<'crop' | 'enhance'>('crop');
@@ -219,6 +223,13 @@ export const DocumentScannerTool: React.FC<{
       setIsLoadingFiles(false);
     }
   };
+
+  useEffect(() => {
+    if (loadedInitialRef.current || !initialFiles || initialFiles.length === 0) return;
+    loadedInitialRef.current = true;
+    void handleAddFiles(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFiles]);
 
   const updateActivePage = useCallback(
     (updater: (prev: ScannerPageDoc) => ScannerPageDoc) => {
@@ -611,6 +622,29 @@ export const DocumentScannerTool: React.FC<{
       setResults([pdfRes]);
     } catch {
       setErrorMsg(isBn ? 'PDF তৈরি করতে সমস্যা হয়েছে।' : 'Failed to build PDF.');
+    } finally {
+      setIsExporting(false);
+      setExportStatus('');
+    }
+  };
+
+  const handleSendToPrint = async () => {
+    if (!onSendToPrint || pages.length === 0) return;
+    setIsExporting(true);
+    setErrorMsg(null);
+    try {
+      setExportStatus(
+        isBn ? 'মুদ্রণ কিউতে পাঠানোর জন্য PDF প্রস্তুত হচ্ছে...' : 'Preparing PDF for print queue...'
+      );
+      const pdfName =
+        pages.length === 1
+          ? `${getBaseName(pages[0].file.name)}_scanned.pdf`
+          : `Mudron_Scanned_${pages.length}_Pages.pdf`;
+      const pdfRes = await buildScannedPdf(pages, pdfName, lang);
+      const pdfFile = new File([pdfRes.blob], pdfRes.name, { type: 'application/pdf' });
+      onSendToPrint(pdfFile, pages.length);
+    } catch {
+      setErrorMsg(isBn ? 'প্রিন্টের জন্য ফাইল প্রস্তুত করা যায়নি।' : 'Failed to prepare file for printing.');
     } finally {
       setIsExporting(false);
       setExportStatus('');
@@ -1553,6 +1587,26 @@ export const DocumentScannerTool: React.FC<{
 
                   {/* Primary Action Buttons */}
                   <div className="pt-3 border-t border-slate-900/8 dark:border-white/10 space-y-2.5">
+                    {onSendToPrint && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSendToPrint()}
+                        disabled={isExporting}
+                        className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60 transition"
+                      >
+                        {isExporting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Printer className="w-4 h-4" />
+                        )}
+                        <span>
+                          {sendToPrintLabel ||
+                            (isBn
+                              ? `মুদ্রণ কিউতে পাঠান (${fmtToolNum(pages.length, lang)} পৃষ্ঠা)`
+                              : `Send to Mudron Print (${pages.length} ${pages.length === 1 ? 'page' : 'pages'})`)}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleDirectPrint(pages.length > 1)}

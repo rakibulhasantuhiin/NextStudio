@@ -38,6 +38,8 @@ export function CounterOrderModal({
   lang,
   shop,
   localMode = false,
+  initialFile = null,
+  initialPageCount,
   onCreated,
 }: {
   open: boolean;
@@ -45,6 +47,8 @@ export function CounterOrderModal({
   lang: 'bn' | 'en';
   shop: MudronShopSettings;
   localMode?: boolean;
+  initialFile?: File | null;
+  initialPageCount?: number;
   onCreated: (order: MudronPrintOrder) => void;
 }) {
   const isBn = lang === 'bn';
@@ -61,6 +65,20 @@ export function CounterOrderModal({
   const [customerPhone, setCustomerPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open && initialFile) {
+      setFile(initialFile);
+      setPaperSize('A4');
+      setError('');
+      if (initialPageCount && initialPageCount > 0) {
+        setPageCount(initialPageCount);
+      } else {
+        void handleFileChange(initialFile);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFile, initialPageCount]);
 
   if (!open) return null;
 
@@ -261,8 +279,8 @@ export function CounterOrderModal({
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                 {isBn ? 'পেপার সাইজ' : 'Paper Size'}
               </label>
-              <div className="grid grid-cols-3 gap-1">
-                {(['A4', 'Legal', 'A3'] as const).map((sz) => (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['A4', 'Legal'] as const).map((sz) => (
                   <button
                     key={sz}
                     type="button"
