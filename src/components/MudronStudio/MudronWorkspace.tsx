@@ -145,7 +145,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   }, [fetchState]);
 
   useEffect(() => {
-    const poll = setInterval(() => void fetchState(), 6000);
+    const poll = setInterval(() => void fetchState(), 3000);
     return () => clearInterval(poll);
   }, [fetchState]);
 
@@ -713,7 +713,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     }
     if (st === 'printing') {
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
           {isBn ? 'প্রিন্ট হচ্ছে' : 'Printing'}
         </span>
       );

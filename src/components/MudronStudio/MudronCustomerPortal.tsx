@@ -333,6 +333,7 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
   const [submitting, setSubmitting] = useState(false);
   const [submitPhase, setSubmitPhase] = useState('');
   const [submittedOrder, setSubmittedOrder] = useState<MudronPrintOrder | null>(null);
+  const [slowPrinting, setSlowPrinting] = useState(false);
   const [localMode, setLocalMode] = useState(false);
   const [prepTool, setPrepTool] = useState<'preview' | 'scanner' | 'watermark' | null>(null);
 
@@ -390,6 +391,15 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
       window.clearInterval(id);
     };
   }, [submittedOrder?.id, submittedOrder?.status, localMode]);
+
+  useEffect(() => {
+    setSlowPrinting(false);
+    if (!submittedOrder || localMode) return;
+    if (submittedOrder.status !== 'printing' && submittedOrder.status !== 'pending') return;
+    if (submittedOrder.autoPaused) return;
+    const t = window.setTimeout(() => setSlowPrinting(true), 25000);
+    return () => window.clearTimeout(t);
+  }, [submittedOrder?.id, submittedOrder?.status, submittedOrder?.autoPaused, localMode]);
 
   useEffect(() => {
     (async () => {
@@ -525,10 +535,19 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
       let finalFile: File;
       let finalPages = pageCount;
 
-      // Fast path: Pure single PDF goes straight to the printer untouched!
+      // Fast path 1: Pure single PDF goes straight to the printer untouched
       if (items.length === 1 && items[0].isPdf) {
         finalFile = items[0].file;
         finalPages = Math.max(1, pageCount);
+      } else if (items.length === 1 && !items[0].isPdf) {
+        // Fast path 2: Single image sends directly as a formatted JPG so native Windows PrintDocument
+        // prints instantly (<1s) with zero SumatraPDF dependency even on Agent v2.0!
+        setSubmitPhase('ফিট ও মার্জিনসহ ছবি প্রস্তুত হচ্ছে...');
+        const rendered = await renderImageToPaperJpeg(items[0], paperSize, imageLayout, colorMode);
+        const jpgBlob = new Blob([rendered.bytes.buffer as ArrayBuffer], { type: 'image/jpeg' });
+        const safePaperTag = paperSize === 'Legal' ? 'Legal' : 'A4';
+        finalFile = new File([jpgBlob], `mudron-print-${safePaperTag}.jpg`, { type: 'image/jpeg' });
+        finalPages = 1;
       } else {
         setSubmitPhase(
           hasImages ? 'ফিট ও মার্জিনসহ পেজ তৈরি হচ্ছে...' : 'ফাইলগুলো একসাথে যুক্ত হচ্ছে...'
@@ -713,6 +732,11 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
             {!isCompleted && !isCancelled && !submittedOrder.autoPaused && (
               <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
                 <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 mudron-progress-shimmer" />
+              </div>
+            )}
+            {!isCompleted && !isCancelled && !submittedOrder.autoPaused && slowPrinting && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] font-bold text-amber-900">
+                প্রিন্টে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। দোকানের প্রিন্টার ও পিসি চালু আছে কিনা দেখুন — অথবা কাউন্টারে টোকেন নম্বর দেখান।
               </div>
             )}
             {submittedOrder.autoPaused && submittedOrder.notes && (

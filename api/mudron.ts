@@ -790,6 +790,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const subPath = getApiSubPath(req);
   const parts = subPath ? subPath.split('/') : [];
 
+  const makeAsciiFileName = (rawName: string, fallbackExt = '.pdf'): string => {
+    const cleaned = String(rawName || '').replace(/[\r\n]/g, ' ').trim();
+    const extMatch = cleaned.match(/(\.[a-zA-Z0-9]{1,8})$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : fallbackExt;
+    const baseAscii = cleaned
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^\x20-\x7E]|["\\;~]/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 72);
+    return `${baseAscii || 'document'}${ext}`;
+  };
+
+  const buildContentDisposition = (kind: 'inline' | 'attachment', rawName: string): string => {
+    const safeInput = String(rawName || 'document.pdf').replace(/[\r\n]/g, ' ').trim() || 'document.pdf';
+    const asciiFallback = makeAsciiFileName(safeInput);
+    const utf8Encoded = encodeURIComponent(safeInput).replace(
+      /['()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+    return `${kind}; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`;
+  };
+
   const sendBinary = (buf: Buffer, contentType: string, disposition: string) => {
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Disposition', disposition);
@@ -1097,7 +1121,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         })
       );
 
-      res.status(200).json({ jobs: claimed });
+      const safeJobs = claimed.map((j) => {
+        const defaultExt = (j.mimeType || '').includes('jpeg') || (j.mimeType || '').includes('jpg')
+          ? '.jpg'
+          : (j.mimeType || '').includes('png')
+          ? '.png'
+          : '.pdf';
+        return {
+          ...j,
+          fileName: makeAsciiFileName(j.fileName, defaultExt),
+        };
+      });
+
+      res.status(200).json({ jobs: safeJobs });
       return;
     }
 
@@ -1119,7 +1155,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         res.status(404).json({ error: 'Order file chunks not found.' });
         return;
       }
-      sendBinary(buf, order.mimeType || 'application/octet-stream', `attachment; filename="${order.fileName.replace(/["\r\n]/g, '')}"`);
+      sendBinary(buf, order.mimeType || 'application/octet-stream', buildContentDisposition('attachment', order.fileName));
       return;
     }
 
@@ -1332,7 +1368,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         res.status(404).json({ error: 'ফাইলটি পাওয়া যায়নি।' });
         return;
       }
-      sendBinary(buf, order.mimeType || 'application/octet-stream', `inline; filename="${order.fileName.replace(/["\r\n]/g, '')}"`);
+      sendBinary(buf, order.mimeType || 'application/octet-stream', buildContentDisposition('inline', order.fileName));
       return;
     }
 
