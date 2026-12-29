@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  Gift,
   KeyRound,
   LayoutGrid,
   ListOrdered,
@@ -76,7 +75,6 @@ type MudronNavTab =
   | 'devices'
   | 'qr'
   | 'billing'
-  | 'refer'
   | 'settings';
 
 type MudronOrderFilterTab = 'pending' | 'completed' | 'cancelled';
@@ -386,6 +384,20 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     doc.open();
     doc.write(`<!doctype html><html><head><meta charset="utf-8" /><title></title>
       <style>
+        @font-face {
+          font-family: 'Li Ador Noirrit';
+          font-style: normal;
+          font-weight: 400;
+          unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+          src: url('https://db.onlinewebfonts.com/t/3565357604fee3776c402d09091028bb.woff2') format('woff2');
+        }
+        @font-face {
+          font-family: 'Li Ador Noirrit';
+          font-style: normal;
+          font-weight: 500 900;
+          unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+          src: url('https://db.onlinewebfonts.com/t/88b697da0ff9ad9755215ec90f53d173.woff2') format('woff2');
+        }
         @page { size: A4 portrait; margin: 0; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         html, body {
@@ -395,7 +407,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           height: 297mm;
           background: #ffffff;
           color: #0f172a;
-          font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          font-family: 'Li Ador Noirrit', 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -694,7 +706,6 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     { id: 'devices', labelBn: 'ডিভাইস', labelEn: 'Devices', icon: <Printer className="w-4 h-4" /> },
     { id: 'qr', labelBn: 'QR ও লিংক', labelEn: 'QR & Link', icon: <QrCode className="w-4 h-4" /> },
     { id: 'billing', labelBn: 'বিল ও পেমেন্ট', labelEn: 'Billing', icon: <Wallet className="w-4 h-4" /> },
-    { id: 'refer', labelBn: 'রেফার করুন', labelEn: 'Refer', icon: <Gift className="w-4 h-4" /> },
     { id: 'settings', labelBn: 'সেটিংস', labelEn: 'Settings', icon: <Settings className="w-4 h-4" /> },
   ];
 
@@ -1821,50 +1832,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           </div>
         )}
 
-        {/* ==================== 6. REFER (রেফার করুন) ==================== */}
-        {activeTab === 'refer' && shop && (
-          <div className="space-y-5 max-w-3xl">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
-                <Gift className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                  {isBn ? 'রেফার করুন' : 'Refer a Print Shop'}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {isBn ? 'অন্যান্য কম্পিউটার ও ফটোকপি দোকানকে মুদ্রণ সিস্টেম শেয়ার করুন।' : 'Share your referral code with nearby print & photocopy shops.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-6 space-y-4">
-              <div className="text-xs font-bold text-slate-500">{isBn ? 'আপনার রেফারেল কোড' : 'Your Referral Code'}</div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="px-5 py-3 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xl font-mono font-black tracking-widest text-blue-700 dark:text-blue-300">
-                  {shop.referralCode}
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(`${window.location.origin}/?ref=${shop.referralCode}`);
-                      showToast(isBn ? 'রেফারেল লিংক কপি হয়েছে!' : 'Referral link copied!');
-                    } catch {
-                      showToast(shop.referralCode);
-                    }
-                  }}
-                  className="px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Copy className="w-4 h-4" />
-                  <span>{isBn ? 'রেফারেল লিংক কপি করুন' : 'Copy Referral Link'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================== 7. SETTINGS (সেটিংস - 3 Tabs) ==================== */}
+        {/* ==================== 6. SETTINGS (সেটিংস - 3 Tabs) ==================== */}
         {activeTab === 'settings' && draftShop && (
           <div className="space-y-5 max-w-4xl">
             <div className="flex items-center gap-3">
