@@ -410,35 +410,11 @@ export async function downloadMudronAgentZipClient(opts: {
   shopName: string;
   pairingCode?: string;
 }): Promise<void> {
+  const { triggerMudronSetupDownloadClient } = await import('./mudronAgentInstaller');
   const effectiveUrl = (opts.serverUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
-  const zip = new JSZip();
-  zip.file(
-    'agent-config.json',
-    JSON.stringify(
-      {
-        serverUrl: effectiveUrl,
-        pairingCode: opts.pairingCode || '',
-        deviceId: '',
-        deviceToken: '',
-        shopName: opts.shopName,
-        agentVersion: MUDRON_AGENT_VERSION,
-      },
-      null,
-      2
-    )
-  );
-  zip.file('NextStudio-Mudron-Agent.ps1', buildWindowsPowerShellAgentScript());
-  zip.file('Start-Mudron-Agent.bat', buildMudronAgentStartBat());
-  zip.file('Install-AutoStart.bat', buildMudronAgentAutoStartBat());
-  zip.file('SETUP-GUIDE-BN.txt', buildSetupGuideBn(effectiveUrl));
-
-  const blob = await zip.generateAsync({ type: 'blob' });
-  const a = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  a.href = url;
-  a.download = `NextStudio-Mudron-Agent-${MUDRON_AGENT_VERSION}.zip`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  triggerMudronSetupDownloadClient({
+    serverUrl: effectiveUrl,
+    shopName: opts.shopName,
+    pairingCode: opts.pairingCode || '',
+  });
 }

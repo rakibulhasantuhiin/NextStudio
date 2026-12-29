@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import JSZip from 'jszip';
 import path from 'path';
+import { buildMudronSetupCmd } from '../src/utils/mudronAgentInstaller';
 
 const AGENT_VERSION = 'v1.4.0';
 const DEFAULT_SHOP_SLUG = 'tawakkul-corner';
@@ -1640,40 +1640,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       return;
     }
 
-    // 16. GET /api/mudron/agent/download
+    // 16. GET /api/mudron/agent/download (Real EXE if prebuilt, else zero-ZIP single-click EXE installer)
     if (method === 'GET' && subPath === 'agent/download') {
+      const prebuiltExePath = path.join(process.cwd(), 'public', 'downloads', 'Mudron-Agent-Setup.exe');
+      if (fs.existsSync(prebuiltExePath)) {
+        const exeBuf = fs.readFileSync(prebuiltExePath);
+        sendBinary(
+          exeBuf,
+          'application/vnd.microsoft.portable-executable',
+          'attachment; filename="Mudron-Agent-Setup.exe"'
+        );
+        return;
+      }
       const shop = await ensureDefaultShop();
       const serverUrl = getOrigin(req);
       const pairingsRaw = await fsQueryEq<PairingDoc>('mudron_pairings', 'shopSlug', shop.shopSlug, '', 20);
       const activePairing = pairingsRaw.find((p) => !p.used && Number(p.expiresAt) > Date.now());
-      const zip = new JSZip();
-      zip.file(
-        'agent-config.json',
-        JSON.stringify(
-          {
-            serverUrl,
-            pairingCode: activePairing?.code || '',
-            deviceId: '',
-            deviceToken: '',
-            shopName: shop.shopName,
-            agentVersion: AGENT_VERSION,
-          },
-          null,
-          2
-        )
+      const cmdContent = buildMudronSetupCmd({
+        serverUrl,
+        shopName: shop.shopName,
+        pairingCode: activePairing?.code || '',
+      });
+      sendBinary(
+        Buffer.from(cmdContent, 'utf-8'),
+        'application/octet-stream',
+        'attachment; filename="Mudron-Agent-Setup.cmd"'
       );
-      zip.file('NextStudio-Mudron-Agent.ps1', buildWindowsPs1(serverUrl));
-      zip.file(
-        'Start-Mudron-Agent.bat',
-        `@echo off\r\ntitle NextStudio Mudron Print Agent\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0NextStudio-Mudron-Agent.ps1"\r\n`
-      );
-      zip.file(
-        'Install-AutoStart.bat',
-        `@echo off\r\nset "TARGET=%~dp0Start-Mudron-Agent.bat"\r\nset "SHORTCUT=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\NextStudioMudronAgent.lnk"\r\npowershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%SHORTCUT%'); $s.TargetPath = '%TARGET%'; $s.WorkingDirectory = '%~dp0'; $s.WindowStyle = 7; $s.Save()"\r\necho Auto-start shortcut added! Agent will launch automatically with Windows.\r\npause\r\n`
-      );
-      zip.file('SETUP-GUIDE-BN.txt', buildGuideBn(serverUrl));
-      const buf = await zip.generateAsync({ type: 'nodebuffer' });
-      sendBinary(buf, 'application/zip', `attachment; filename="NextStudio-Mudron-Agent-${AGENT_VERSION}.zip"`);
       return;
     }
 

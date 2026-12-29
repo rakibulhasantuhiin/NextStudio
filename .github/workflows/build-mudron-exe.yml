@@ -1,0 +1,57 @@
+name: Build Mudron Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'windows-agent/**'
+      - '.github/workflows/build-mudron-exe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile native MudronAgent.exe
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Force -Path "public/downloads" | Out-Null
+          & $csc `
+            /target:winexe `
+            /optimize+ `
+            /platform:anycpu `
+            /out:"public/downloads/Mudron-Agent-Setup.exe" `
+            /r:System.dll `
+            /r:System.Core.dll `
+            /r:System.Drawing.dll `
+            /r:System.Windows.Forms.dll `
+            /r:System.Web.Extensions.dll `
+            "windows-agent/MudronAgent.cs"
+          if ($LASTEXITCODE -ne 0) { throw "csc.exe compilation failed" }
+          Get-Item "public/downloads/Mudron-Agent-Setup.exe" | Select-Object Name, Length
+
+      - name: Upload Mudron-Agent-Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mudron-Agent-Setup-EXE
+          path: public/downloads/Mudron-Agent-Setup.exe
+
+      - name: Commit built EXE to public/downloads
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads/Mudron-Agent-Setup.exe
+          if (git diff --cached --quiet) {
+            Write-Host "No changes to EXE."
+          } else {
+            git commit -m "Build Mudron-Agent-Setup.exe"
+            git push
+          }

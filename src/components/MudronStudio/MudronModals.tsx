@@ -543,23 +543,23 @@ export function ConnectComputerModal({
               <ol className="list-decimal list-inside space-y-1.5 text-[11.5px]">
                 <li>
                   {isBn
-                    ? `এজেন্ট বান্ডেল (${agentVersion}) ডাউনলোড করে ZIP ফাইলটি Extract করুন।`
-                    : `Download and extract the Print Agent bundle (${agentVersion}).`}
+                    ? 'নিচের “এজেন্ট ডাউনলোড” বাটনে ক্লিক করে ইনস্টলার ফাইলটি নামান (কোনো ZIP নেই)।'
+                    : 'Click Download Agent below to download the single installer (no ZIP).'}
                 </li>
                 <li>
                   {isBn
-                    ? 'Start-Mudron-Agent.bat ফাইলে ডাবল-ক্লিক করে ৬ সংখ্যার কোড দিন।'
-                    : 'Double-click Start-Mudron-Agent.bat and enter the 6-digit code.'}
+                    ? 'ডাউনলোড হওয়া ফাইলটি চালু করলেই MudronAgent.exe সেটআপ হয়ে ডেস্কটপে শর্টকাট চলে আসবে।'
+                    : 'Open the downloaded file to install MudronAgent.exe & create the Desktop Mudron shortcut.'}
                 </li>
                 <li>
                   {isBn
-                    ? 'যুক্ত হলে আপনার Canon G2010 সহ সব প্রিন্টার এই পেজে চলে আসবে।'
-                    : 'Once connected, your Canon G2010 & all Windows printers appear here.'}
+                    ? '৬ সংখ্যার কোডটি দিয়ে Connect Agent চাপুন—যুক্ত হলে Canon G2010 সহ সব প্রিন্টার চলে আসবে।'
+                    : 'Enter the 6-digit code and click Connect Agent—all printers appear automatically.'}
                 </li>
                 <li>
                   {isBn
-                    ? 'চাইলে Install-AutoStart.bat চালিয়ে উইন্ডোজ স্টার্টআপে অটো-রান করে নিন।'
-                    : 'Run Install-AutoStart.bat so it launches quietly with Windows.'}
+                    ? 'টাস্ক ম্যানেজার স্টার্টআপে অটো-রান সেট হয়ে থাকবে—কম্পিউটার অন করলেই আজীবন চলবে।'
+                    : 'Registered in Task Manager Startup—runs silently every time Windows starts.'}
                 </li>
               </ol>
 
@@ -581,7 +581,7 @@ export function ConnectComputerModal({
                 className="mt-2 w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>{isBn ? `উইন্ডোজ এজেন্ট ডাউনলোড (${agentVersion})` : `Download Agent (${agentVersion})`}</span>
+                <span>{isBn ? 'এজেন্ট ডাউনলোড' : 'Download Agent'}</span>
               </button>
             </div>
           </div>
@@ -598,7 +598,9 @@ export function ConnectComputerModal({
                     {isBn ? 'মুদ্রণ প্রিন্ট এজেন্ট' : 'Mudron Print Agent'}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">{agentVersion}</span>
+                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {isBn ? 'অটো-স্টার্ট' : 'Auto-Start'}
+                </span>
               </div>
               <div className="p-6 text-center space-y-3">
                 <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">

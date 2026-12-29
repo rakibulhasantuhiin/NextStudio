@@ -394,7 +394,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
         shopName: shop?.shopName || 'TAWAKKUL CORNER',
         pairingCode: snapshot?.activePairing?.code,
       });
-      showToast(isBn ? 'উইন্ডোজ এজেন্ট ZIP ডাউনলোড হচ্ছে...' : 'Downloading Windows Agent ZIP...');
+      showToast(isBn ? 'মুদ্রণ এজেন্ট ডাউনলোড হচ্ছে...' : 'Downloading Mudron Agent...');
     } else {
       window.location.href = buildMudronApiUrl('/api/mudron/agent/download');
     }
@@ -1203,7 +1203,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                   className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 hover:border-blue-400 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{isBn ? `এজেন্ট ডাউনলোড ${agentVersion}` : `Download Agent ${agentVersion}`}</span>
+                  <span>{isBn ? 'এজেন্ট ডাউনলোড' : 'Download Agent'}</span>
                 </button>
                 <button
                   type="button"
@@ -1261,8 +1261,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                 </h4>
                 <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                   {isBn
-                    ? 'উইন্ডোজ এজেন্ট ডাউনলোড করে ৬ সংখ্যার কোড দিয়ে চালু করুন। যুক্ত হলেই আপনার Canon G2010 series সহ কম্পিউটারে লাগানো সব প্রিন্টার এখানে অনলাইন দেখাবে এবং টাস্কবারের কোণে (ট্রে) চলতে থাকবে।'
-                    : 'Download the Windows Tray Agent and pair with a 6-digit code. Once connected, your Canon G2010 series and all installed printers appear automatically here.'}
+                    ? 'উইন্ডোজ এজেন্ট ডাউনলোড করে একবার চালু করলেই ডেস্কটপে Mudron শর্টকাট চলে আসবে এবং টাস্ক ম্যানেজার স্টার্টআপে স্থায়ীভাবে সেট হয়ে যাবে। আজীবন আর কানেক্ট করতে হবে না—কম্পিউটার অন করলেই অটোমেটিক ব্যাকগ্রাউন্ডে চলবে।'
+                    : 'Download the Windows Agent and run it once. It installs MudronAgent.exe, puts the Mudron shortcut on your Desktop, and registers Task Manager auto-start forever.'}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   <button
@@ -1278,7 +1278,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                     className="px-5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-4 h-4 text-blue-600" />
-                    <span>{isBn ? 'এজেন্ট ডাউনলোড করুন' : 'Download Agent ZIP'}</span>
+                    <span>{isBn ? 'এজেন্ট ডাউনলোড' : 'Download Agent'}</span>
                   </button>
                 </div>
               </div>

@@ -17,12 +17,7 @@ import type {
   MudronShopSettings,
   MudronSideMode,
 } from '../types/mudron';
-import {
-  buildMudronAgentAutoStartBat as buildUpgradedAutoStartBat,
-  buildMudronAgentStartBat as buildUpgradedStartBat,
-  buildSetupGuideBn as buildUpgradedGuideBn,
-  buildWindowsPowerShellAgentScript as buildUpgradedPs1,
-} from '../utils/mudronAgentScripts';
+import { buildMudronSetupCmd } from '../utils/mudronAgentInstaller';
 
 const AGENT_VERSION = 'v1.4.0';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -1310,46 +1305,34 @@ export function registerMudronRoutes(app: Express): void {
     res.json({ ok: true });
   });
 
-  // Download REAL runnable Windows System Tray Print Agent bundle (.zip)
+  // Download real standalone Windows EXE if prebuilt, else single-click zero-ZIP EXE installer (.cmd)
   app.get('/api/mudron/agent/download', async (req: Request, res: Response) => {
     try {
+      const prebuiltExePath = path.resolve(process.cwd(), 'public', 'downloads', 'Mudron-Agent-Setup.exe');
+      if (fs.existsSync(prebuiltExePath)) {
+        res.setHeader('Content-Type', 'application/vnd.microsoft.portable-executable');
+        res.setHeader('Content-Disposition', 'attachment; filename="Mudron-Agent-Setup.exe"');
+        res.send(fs.readFileSync(prebuiltExePath));
+        return;
+      }
+
       const serverUrl = getServerOrigin(req);
       const pairingCode =
         store.activePairing && !store.activePairing.used && store.activePairing.expiresAt > Date.now()
           ? store.activePairing.code
           : '';
 
-      const zip = new JSZip();
-      zip.file(
-        'agent-config.json',
-        JSON.stringify(
-          {
-            serverUrl,
-            pairingCode,
-            deviceId: '',
-            deviceToken: '',
-            shopName: store.shop.shopName,
-            agentVersion: AGENT_VERSION,
-          },
-          null,
-          2
-        )
-      );
-      zip.file('NextStudio-Mudron-Agent.ps1', buildUpgradedPs1(serverUrl));
-      zip.file('Start-Mudron-Agent.bat', buildUpgradedStartBat());
-      zip.file('Install-AutoStart.bat', buildUpgradedAutoStartBat());
-      zip.file('SETUP-GUIDE-BN.txt', buildUpgradedGuideBn(serverUrl));
-
-      const buf = await zip.generateAsync({ type: 'nodebuffer' });
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="NextStudio-Mudron-Agent-${AGENT_VERSION}.zip"`
-      );
-      res.send(buf);
+      const cmdContent = buildMudronSetupCmd({
+        serverUrl,
+        shopName: store.shop.shopName,
+        pairingCode,
+      });
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', 'attachment; filename="Mudron-Agent-Setup.cmd"');
+      res.send(Buffer.from(cmdContent, 'utf-8'));
     } catch (err) {
-      console.error('[mudron] Agent zip generation error:', err);
-      res.status(500).json({ error: 'Failed to generate Print Agent package.' });
+      console.error('[mudron] Agent installer generation error:', err);
+      res.status(500).json({ error: 'Failed to generate Print Agent installer.' });
     }
   });
 }
