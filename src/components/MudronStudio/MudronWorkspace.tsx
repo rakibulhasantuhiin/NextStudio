@@ -53,6 +53,18 @@ import {
 } from './MudronModals';
 import { QrCodeSvg } from './QrCodeSvg';
 import { generateQrSvgPath } from '../../utils/qrCodeGenerator';
+import {
+  buildMudronApiUrl,
+  deleteLocalMudronOrder,
+  downloadMudronAgentZipClient,
+  getLocalOrderFileBlob,
+  getMudronServerBaseUrl,
+  loadLocalMudronSnapshot,
+  mudronFetchJson,
+  saveLocalMudronShopPatch,
+  setMudronServerBaseUrl,
+  updateLocalMudronOrder,
+} from '../../utils/mudronLocalStore';
 
 type MudronNavTab =
   | 'overview'
@@ -77,9 +89,14 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const [settingsTab, setSettingsTab] = useState<MudronSettingsTab>('shop');
 
   const [snapshot, setSnapshot] = useState<MudronDashboardSnapshot | null>(null);
+  const [backendMode, setBackendMode] = useState<'server' | 'local'>('server');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<string>('');
+
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(() => getMudronServerBaseUrl());
+  const [serverUrlVersion, setServerUrlVersion] = useState(0);
 
   const [counterModalOpen, setCounterModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
@@ -98,27 +115,35 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   }, []);
 
   const fetchState = useCallback(async () => {
-    try {
-      const resp = await fetch('/api/mudron/state');
-      if (!resp.ok) throw new Error('Failed to load Mudron state');
-      const data = (await resp.json()) as MudronDashboardSnapshot;
-      setSnapshot(data);
-      setDraftShop((prev) => prev || data.shop);
+    const res = await mudronFetchJson<MudronDashboardSnapshot>('/api/mudron/state');
+    if (res.ok) {
+      setBackendMode('server');
+      setSnapshot(res.data);
+      setDraftShop((prev) => prev || res.data.shop);
       setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to connect to Mudron server');
-    } finally {
-      setLoading(false);
+    } else if (res.unavailable) {
+      const localSnap = loadLocalMudronSnapshot();
+      setBackendMode('local');
+      setSnapshot(localSnap);
+      setDraftShop((prev) => prev || localSnap.shop);
+      setError('');
+    } else {
+      setError(res.error || 'Unable to connect to Mudron server');
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
     void fetchState();
+  }, [fetchState, serverUrlVersion]);
+
+  useEffect(() => {
+    if (backendMode !== 'server') return;
     const poll = setInterval(() => void fetchState(), 12000);
 
     let es: EventSource | null = null;
     try {
-      es = new EventSource('/api/mudron/events');
+      es = new EventSource(buildMudronApiUrl('/api/mudron/events'));
       es.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data) as { type: string; payload?: MudronPrintOrder };
@@ -146,6 +171,10 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           // ignore malformed SSE
         }
       };
+      es.onerror = () => {
+        // Avoid noisy reconnect loops if proxy/SSE is unsupported
+        es?.close();
+      };
     } catch {
       // EventSource unsupported -> polling handles updates
     }
@@ -154,7 +183,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
       clearInterval(poll);
       es?.close();
     };
-  }, [fetchState, showToast, isBn, draftShop?.soundEnabled]);
+  }, [backendMode, fetchState, showToast, isBn, draftShop?.soundEnabled, serverUrlVersion]);
 
   const shop = snapshot?.shop;
   const orders = snapshot?.orders || [];
@@ -163,7 +192,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
 
   const customerUrl = useMemo(
     () => buildCustomerUploadUrl(shop?.shopSlug || 'tawakkul-corner'),
-    [shop?.shopSlug]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shop?.shopSlug, serverUrlVersion]
   );
 
   // Derived real stats from live orders & paired devices
@@ -215,15 +245,31 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const patchSettings = async (patch: Partial<MudronShopSettings>, successMsg?: string) => {
     setSavingSettings(true);
     try {
-      const resp = await fetch('/api/mudron/settings', {
+      if (backendMode === 'local') {
+        const nextShop = saveLocalMudronShopPatch(patch);
+        setSnapshot((prev) => (prev ? { ...prev, shop: nextShop } : prev));
+        setDraftShop(nextShop);
+        if (successMsg) showToast(successMsg);
+        return;
+      }
+      const res = await mudronFetchJson<{ shop: MudronShopSettings }>('/api/mudron/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Failed to save settings');
-      setSnapshot((prev) => (prev ? { ...prev, shop: data.shop } : prev));
-      setDraftShop(data.shop);
+      if (!res.ok) {
+        if (res.unavailable) {
+          setBackendMode('local');
+          const nextShop = saveLocalMudronShopPatch(patch);
+          setSnapshot((prev) => (prev ? { ...prev, shop: nextShop } : prev));
+          setDraftShop(nextShop);
+          if (successMsg) showToast(successMsg);
+          return;
+        }
+        throw new Error(res.error || 'Failed to save settings');
+      }
+      setSnapshot((prev) => (prev ? { ...prev, shop: res.data.shop } : prev));
+      setDraftShop(res.data.shop);
       if (successMsg) showToast(successMsg);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Save failed');
@@ -238,12 +284,18 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     msg?: string
   ) => {
     try {
-      const resp = await fetch(`/api/mudron/orders/${id}`, {
+      if (backendMode === 'local' || id.startsWith('loc-')) {
+        await updateLocalMudronOrder(id, body);
+        setSnapshot(loadLocalMudronSnapshot());
+        if (msg) showToast(msg);
+        return;
+      }
+      const res = await mudronFetchJson<{ order?: MudronPrintOrder }>(`/api/mudron/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!resp.ok) throw new Error('Order update failed');
+      if (!res.ok) throw new Error(res.error || 'Order update failed');
       await fetchState();
       if (msg) showToast(msg);
     } catch (err) {
@@ -253,7 +305,14 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
 
   const deleteOrder = async (id: string) => {
     try {
-      await fetch(`/api/mudron/orders/${id}`, { method: 'DELETE' });
+      if (backendMode === 'local' || id.startsWith('loc-')) {
+        await deleteLocalMudronOrder(id);
+        setSnapshot(loadLocalMudronSnapshot());
+        showToast(isBn ? 'অর্ডার মুছে ফেলা হয়েছে' : 'Order deleted');
+        return;
+      }
+      const res = await mudronFetchJson(`/api/mudron/orders/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(res.error || 'Failed to delete');
       await fetchState();
       showToast(isBn ? 'অর্ডার মুছে ফেলা হয়েছে' : 'Order deleted');
     } catch {
@@ -262,44 +321,59 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   };
 
   const handleBrowserDirectPrint = (order: MudronPrintOrder) => {
-    const fileUrl = `/api/mudron/orders/${order.id}/file`;
-    const isImage = order.mimeType.startsWith('image/');
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
+    const runPrint = (fileUrl: string, revokeAfter?: () => void) => {
+      const isImage = order.mimeType.startsWith('image/');
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
 
-    if (isImage) {
-      const doc = iframe.contentWindow?.document;
-      if (doc) {
-        doc.open();
-        doc.write(
-          `<html><head><title>Print #${order.tokenNumber}</title><style>@page{margin:6mm}body{margin:0;display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:98vh;object-fit:contain}</style></head><body><img src="${fileUrl}" onload="setTimeout(()=>{window.print();},200)" /></body></html>`
-        );
-        doc.close();
+      if (isImage) {
+        const doc = iframe.contentWindow?.document;
+        if (doc) {
+          doc.open();
+          doc.write(
+            `<html><head><title>Print #${order.tokenNumber}</title><style>@page{margin:6mm}body{margin:0;display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:98vh;object-fit:contain}</style></head><body><img src="${fileUrl}" onload="setTimeout(()=>{window.print();},200)" /></body></html>`
+          );
+          doc.close();
+        }
+      } else {
+        iframe.src = fileUrl;
+        iframe.onload = () => {
+          setTimeout(() => {
+            try {
+              iframe.contentWindow?.focus();
+              iframe.contentWindow?.print();
+            } catch {
+              // fallback
+            }
+          }, 350);
+        };
       }
-    } else {
-      iframe.src = fileUrl;
-      iframe.onload = () => {
-        setTimeout(() => {
-          try {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-          } catch {
-            // fallback
-          }
-        }, 350);
-      };
-    }
 
-    setTimeout(() => {
-      iframe.remove();
-    }, 60_000);
-    showToast(isBn ? 'প্রিন্ট ডায়ালগ খোলা হয়েছে' : 'Print dialog opened');
+      setTimeout(() => {
+        iframe.remove();
+        revokeAfter?.();
+      }, 60_000);
+      showToast(isBn ? 'প্রিন্ট ডায়ালগ খোলা হয়েছে' : 'Print dialog opened');
+    };
+
+    if (backendMode === 'local' || order.id.startsWith('loc-')) {
+      void getLocalOrderFileBlob(order.id).then((blob) => {
+        if (!blob) {
+          showToast(isBn ? 'ফাইলটি পাওয়া যায়নি বা মুছে ফেলা হয়েছে।' : 'File not found or already deleted.');
+          return;
+        }
+        const objUrl = URL.createObjectURL(blob);
+        runPrint(objUrl, () => URL.revokeObjectURL(objUrl));
+      });
+    } else {
+      runPrint(buildMudronApiUrl(`/api/mudron/orders/${order.id}/file`));
+    }
   };
 
   const handlePrintQrPoster = () => {
@@ -348,14 +422,64 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     setTimeout(() => iframe.remove(), 30_000);
   };
 
+  const handleDownloadAgent = () => {
+    if (backendMode === 'local') {
+      void downloadMudronAgentZipClient({
+        serverUrl: getMudronServerBaseUrl() || window.location.origin,
+        shopName: shop?.shopName || 'TAWAKKUL CORNER',
+        pairingCode: snapshot?.activePairing?.code,
+      });
+      showToast(isBn ? 'উইন্ডোজ এজেন্ট ZIP ডাউনলোড হচ্ছে...' : 'Downloading Windows Agent ZIP...');
+    } else {
+      window.location.href = buildMudronApiUrl('/api/mudron/agent/download');
+    }
+  };
+
+  const handleSaveServerUrl = async () => {
+    const saved = setMudronServerBaseUrl(serverUrlInput);
+    setServerUrlInput(saved);
+    setDraftShop(null);
+    setLoading(true);
+    setServerUrlVersion((v) => v + 1);
+    setShowServerConfig(false);
+    showToast(
+      saved
+        ? isBn
+          ? 'প্রিন্ট সার্ভার সংযোগ পরীক্ষা করা হচ্ছে...'
+          : 'Connecting to print server...'
+        : isBn
+        ? 'লোকাল / ডিফল্ট সার্ভারে ফিরে যাওয়া হচ্ছে...'
+        : 'Reset to default server...'
+    );
+  };
+
   const handleGeneratePairing = async () => {
+    if (backendMode === 'local') {
+      setShowServerConfig(true);
+      showToast(
+        isBn
+          ? 'পিসি পেয়ার করতে প্রথমে লাইভ প্রিন্ট সার্ভার URL সংযুক্ত করুন।'
+          : 'Connect a live print server URL first to pair a Windows PC.'
+      );
+      return;
+    }
     setIsGeneratingPair(true);
     try {
-      const resp = await fetch('/api/mudron/pairing/create', { method: 'POST' });
-      const data = await resp.json();
-      if (data.pairing) {
-        setSnapshot((prev) => (prev ? { ...prev, activePairing: data.pairing } : prev));
+      const res = await mudronFetchJson<{ pairing?: MudronDashboardSnapshot['activePairing'] }>(
+        '/api/mudron/pairing/create',
+        { method: 'POST' }
+      );
+      if (res.ok && res.data.pairing) {
+        setSnapshot((prev) => (prev ? { ...prev, activePairing: res.data.pairing || null } : prev));
         setConnectModalOpen(true);
+      } else if (!res.ok && res.unavailable) {
+        setBackendMode('local');
+        setShowServerConfig(true);
+        showToast(
+          isBn
+            ? 'ব্যাকএন্ড সার্ভার পাওয়া যায়নি। প্রিন্ট সার্ভার URL যুক্ত করুন।'
+            : 'Print backend unavailable. Connect a live print server URL.'
+        );
       }
     } finally {
       setIsGeneratingPair(false);
@@ -368,12 +492,12 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     patch: { enabled?: boolean; type?: 'color' | 'bw' | 'both'; name?: string }
   ) => {
     try {
-      const resp = await fetch(`/api/mudron/devices/${deviceId}/printers/${printerId}`, {
+      const res = await mudronFetchJson(`/api/mudron/devices/${deviceId}/printers/${printerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
-      if (!resp.ok) throw new Error('Failed');
+      if (!res.ok) throw new Error('Failed');
       await fetchState();
     } catch {
       showToast(isBn ? 'প্রিন্টার আপডেট ব্যর্থ হয়েছে' : 'Failed to update printer');
@@ -382,7 +506,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
 
   const handleDeleteDevice = async (deviceId: string) => {
     try {
-      await fetch(`/api/mudron/devices/${deviceId}`, { method: 'DELETE' });
+      const res = await mudronFetchJson(`/api/mudron/devices/${deviceId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed');
       await fetchState();
       showToast(isBn ? 'ডিভাইস সরানো হয়েছে' : 'Device removed');
     } catch {
@@ -537,8 +662,88 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
         {error && (
-          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs font-bold text-rose-700 dark:text-rose-300">
-            {error}
+          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void fetchState()}
+              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              {isBn ? 'পুনরায় চেষ্টা' : 'Retry'}
+            </button>
+          </div>
+        )}
+
+        {/* Calm Local Browser Mode Banner (shown only on static hosts like Vercel with no Express print server) */}
+        {backendMode === 'local' && (
+          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 px-4 py-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
+                <span className="font-extrabold">
+                  {isBn ? 'ব্রাউজার মোড চালু আছে: ' : 'Browser Local Mode: '}
+                </span>
+                <span>
+                  {isBn
+                    ? 'এই ডোমেইনে (যেমন Vercel) লাইভ প্রিন্ট সার্ভার নেই — তবে কাউন্টার অর্ডার, QR পোস্টার, বিলিং, সেটিংস, সরাসরি প্রিন্ট ও এজেন্ট ডাউনলোড এখনই কাজ করছে। ফোন→পিসি অটো প্রিন্টের জন্য প্রিন্ট সার্ভার URL সংযুক্ত করুন।'
+                    : 'No live print backend detected on this host (e.g. Vercel static deploy). Counter orders, QR poster, billing, settings, direct print & Agent ZIP work locally. Connect a live print server URL for phone-to-PC auto-print.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowServerConfig((v) => !v)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer transition"
+                >
+                  {showServerConfig
+                    ? isBn
+                      ? 'বন্ধ করুন'
+                      : 'Hide'
+                    : isBn
+                    ? 'সার্ভার URL'
+                    : 'Server URL'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void fetchState()}
+                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>{isBn ? 'রিফ্রেশ' : 'Retry'}</span>
+                </button>
+              </div>
+            </div>
+            {showServerConfig && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <input
+                  type="url"
+                  value={serverUrlInput}
+                  onChange={(e) => setServerUrlInput(e.target.value)}
+                  placeholder="https://your-print-server.example.com"
+                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSaveServerUrl()}
+                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  {isBn ? 'সংযুক্ত করুন' : 'Connect'}
+                </button>
+                {serverUrlInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setServerUrlInput('');
+                      setMudronServerBaseUrl('');
+                      setServerUrlVersion((v) => v + 1);
+                      setShowServerConfig(false);
+                    }}
+                    className="px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-bold cursor-pointer"
+                  >
+                    {isBn ? 'রিসেট' : 'Reset'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1126,13 +1331,14 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href="/api/mudron/agent/download"
-                  className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 hover:border-blue-400 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={handleDownloadAgent}
+                  className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 hover:border-blue-400 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-blue-600" />
                   <span>{isBn ? `এজেন্ট ডাউনলোড ${agentVersion}` : `Download Agent ${agentVersion}`}</span>
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleGeneratePairing()}
@@ -1200,13 +1406,14 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                   >
                     {isBn ? '+ কম্পিউটার যুক্ত করুন (কোড নিন)' : '+ Connect Computer (Get Code)'}
                   </button>
-                  <a
-                    href="/api/mudron/agent/download"
-                    className="px-5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5"
+                  <button
+                    type="button"
+                    onClick={handleDownloadAgent}
+                    className="px-5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 border border-[#DCE6F5] dark:border-slate-700 text-xs font-extrabold text-slate-800 dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-4 h-4 text-blue-600" />
                     <span>{isBn ? 'এজেন্ট ডাউনলোড করুন' : 'Download Agent ZIP'}</span>
-                  </a>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -1813,13 +2020,18 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           onClose={() => setCounterModalOpen(false)}
           lang={lang}
           shop={shop}
+          localMode={backendMode === 'local'}
           onCreated={(order) => {
             showToast(
               isBn
                 ? `কাউন্টার অর্ডার #${toBnNumber(order.tokenNumber)} যুক্ত হয়েছে!`
                 : `Counter order #${order.tokenNumber} added!`
             );
-            void fetchState();
+            if (backendMode === 'local' || order.id.startsWith('loc-')) {
+              setSnapshot(loadLocalMudronSnapshot());
+            } else {
+              void fetchState();
+            }
             setActiveTab('orders');
             setOrderTab(order.status === 'completed' ? 'completed' : 'pending');
           }}
@@ -1836,6 +2048,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           pairing={snapshot?.activePairing || null}
           onGenerateCode={() => void handleGeneratePairing()}
           isGenerating={isGeneratingPair}
+          localMode={backendMode === 'local'}
+          onDownloadAgent={handleDownloadAgent}
         />
       )}
 
@@ -1844,6 +2058,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
         onClose={() => setPreviewOrder(null)}
         lang={lang}
         onDirectPrint={handleBrowserDirectPrint}
+        localMode={backendMode === 'local'}
       />
 
       {/* Toast Notification */}

@@ -765,6 +765,18 @@ Canon G2010 series / যেকোনো প্রিন্টার টিপস
 }
 
 export function registerMudronRoutes(app: Express): void {
+  // Allow cross-origin access so static deployments (e.g. Vercel) can connect to a hosted print server
+  app.use('/api/mudron', (req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-device-id, x-device-token');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Real-time SSE stream
   app.get('/api/mudron/events', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/event-stream');

@@ -118,7 +118,16 @@ export function playMudronOrderChime(): void {
 
 export function buildCustomerUploadUrl(shopSlug: string): string {
   if (typeof window === 'undefined') return '';
-  return `${window.location.origin}/?mudron_shop=${encodeURIComponent(shopSlug)}`;
+  let base = `${window.location.origin}/?mudron_shop=${encodeURIComponent(shopSlug)}`;
+  try {
+    const customServer = localStorage.getItem('nextstudio_mudron_server_url_v1')?.trim();
+    if (customServer) {
+      base += `&server=${encodeURIComponent(customServer.replace(/\/+$/, ''))}`;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return base;
 }
 
 export function isSameDay(tsA: number, tsB: number): boolean {

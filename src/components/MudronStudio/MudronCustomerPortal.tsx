@@ -17,6 +17,11 @@ import {
   MudronSideMode,
 } from '../../types/mudron';
 import { calculateMudronPrice, formatBytes, formatCurrency, toBnNumber } from '../../utils/mudronUtils';
+import {
+  createLocalMudronOrder,
+  getLocalPublicShop,
+  mudronFetchJson,
+} from '../../utils/mudronLocalStore';
 
 interface PublicShopInfo {
   shopName: string;
@@ -54,21 +59,35 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
   const [submitting, setSubmitting] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<MudronPrintOrder | null>(null);
 
+  const [localMode, setLocalMode] = useState(false);
+
   useEffect(() => {
     (async () => {
-      try {
-        const resp = await fetch(`/api/mudron/public/shop/${encodeURIComponent(shopSlug)}`);
-        if (!resp.ok) throw new Error('দোকানের তথ্য পাওয়া যায়নি।');
-        const data = (await resp.json()) as PublicShopInfo;
+      const res = await mudronFetchJson<PublicShopInfo>(
+        `/api/mudron/public/shop/${encodeURIComponent(shopSlug)}`
+      );
+      if (res.ok) {
+        const data = res.data;
         setShop(data);
+        setLocalMode(false);
         if (data.allowCash) setPaymentMethod('cash');
         else if (data.allowBkash) setPaymentMethod('bkash');
         else if (data.allowNagad) setPaymentMethod('nagad');
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Server error');
-      } finally {
-        setLoading(false);
+      } else if (res.unavailable) {
+        const fallbackShop = getLocalPublicShop(shopSlug);
+        if (fallbackShop) {
+          setShop(fallbackShop);
+          setLocalMode(true);
+          if (fallbackShop.allowCash) setPaymentMethod('cash');
+          else if (fallbackShop.allowBkash) setPaymentMethod('bkash');
+          else if (fallbackShop.allowNagad) setPaymentMethod('nagad');
+        } else {
+          setError('এই লিংকের সাথে প্রিন্ট সার্ভার সংযুক্ত নেই। অনুগ্রহ করে দোকানের কাউন্টার থেকে সহায়তা নিন।');
+        }
+      } else {
+        setError(res.error || 'দোকানের তথ্য পাওয়া যায়নি।');
       }
+      setLoading(false);
     })();
   }, [shopSlug]);
 
@@ -105,26 +124,53 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     setSubmitting(true);
     setError('');
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('fileName', file.name);
-      fd.append('pageCount', String(pageCount));
-      fd.append('copies', String(copies));
-      fd.append('paperSize', paperSize);
-      fd.append('colorMode', colorMode);
-      fd.append('sideMode', sideMode);
-      fd.append('paymentMethod', paymentMethod);
-      fd.append('source', 'qr');
-      if (trxId.trim()) fd.append('trxId', trxId.trim());
-      if (customerName.trim()) fd.append('customerName', customerName.trim());
-      if (customerPhone.trim()) fd.append('customerPhone', customerPhone.trim());
+      if (localMode) {
+        const created = await createLocalMudronOrder({
+          file,
+          pageCount,
+          copies,
+          paperSize,
+          colorMode,
+          sideMode,
+          paymentMethod,
+          paymentStatus: paymentMethod === 'cash' ? 'due' : 'paid',
+          source: 'qr',
+          trxId: trxId.trim() || undefined,
+          customerName: customerName.trim() || undefined,
+          customerPhone: customerPhone.trim() || undefined,
+        });
+        setSubmittedOrder(created);
+      } else {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('fileName', file.name);
+        fd.append('pageCount', String(pageCount));
+        fd.append('copies', String(copies));
+        fd.append('paperSize', paperSize);
+        fd.append('colorMode', colorMode);
+        fd.append('sideMode', sideMode);
+        fd.append('paymentMethod', paymentMethod);
+        fd.append('source', 'qr');
+        if (trxId.trim()) fd.append('trxId', trxId.trim());
+        if (customerName.trim()) fd.append('customerName', customerName.trim());
+        if (customerPhone.trim()) fd.append('customerPhone', customerPhone.trim());
 
-      const resp = await fetch('/api/mudron/orders', { method: 'POST', body: fd });
-      const data = await resp.json();
-      if (!resp.ok || !data.order) {
-        throw new Error(data.error || 'অর্ডার জমা দিতে সমস্যা হয়েছে।');
+        const res = await mudronFetchJson<{ order?: MudronPrintOrder }>('/api/mudron/orders', {
+          method: 'POST',
+          body: fd,
+        });
+        if (!res.ok) {
+          throw new Error(
+            res.unavailable
+              ? 'প্রিন্ট সার্ভারের সাথে সংযোগ বিচ্ছিন্ন। অনুগ্রহ করে আবার চেষ্টা করুন বা কাউন্টারে জানান।'
+              : res.error || 'অর্ডার জমা দিতে সমস্যা হয়েছে।'
+          );
+        }
+        if (!res.data.order) {
+          throw new Error('অর্ডার জমা দিতে সমস্যা হয়েছে।');
+        }
+        setSubmittedOrder(res.data.order);
       }
-      setSubmittedOrder(data.order);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {

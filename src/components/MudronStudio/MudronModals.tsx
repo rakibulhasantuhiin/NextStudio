@@ -22,6 +22,14 @@ import {
   MudronShopSettings,
   MudronSideMode,
 } from '../../types/mudron';
+import {
+  buildMudronApiUrl,
+  createLocalMudronOrder,
+  downloadMudronAgentZipClient,
+  getLocalOrderFileBlob,
+  getMudronServerBaseUrl,
+  mudronFetchJson,
+} from '../../utils/mudronLocalStore';
 import { calculateMudronPrice, formatBytes, formatCurrency, toBnNumber } from '../../utils/mudronUtils';
 
 export function CounterOrderModal({
@@ -29,12 +37,14 @@ export function CounterOrderModal({
   onClose,
   lang,
   shop,
+  localMode = false,
   onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   lang: 'bn' | 'en';
   shop: MudronShopSettings;
+  localMode?: boolean;
   onCreated: (order: MudronPrintOrder) => void;
 }) {
   const isBn = lang === 'bn';
@@ -91,26 +101,65 @@ export function CounterOrderModal({
     setSubmitting(true);
     setError('');
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('fileName', file.name);
-      fd.append('pageCount', String(pageCount));
-      fd.append('copies', String(copies));
-      fd.append('paperSize', paperSize);
-      fd.append('colorMode', colorMode);
-      fd.append('sideMode', sideMode);
-      fd.append('paymentMethod', paymentMethod);
-      fd.append('markPaid', markPaid ? '1' : '');
-      fd.append('source', 'counter');
-      if (customerName.trim()) fd.append('customerName', customerName.trim());
-      if (customerPhone.trim()) fd.append('customerPhone', customerPhone.trim());
+      if (localMode) {
+        const created = await createLocalMudronOrder({
+          file,
+          pageCount,
+          copies,
+          paperSize,
+          colorMode,
+          sideMode,
+          paymentMethod,
+          paymentStatus: markPaid ? 'paid' : 'due',
+          source: 'counter',
+          customerName: customerName.trim() || undefined,
+          customerPhone: customerPhone.trim() || undefined,
+        });
+        onCreated(created);
+      } else {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('fileName', file.name);
+        fd.append('pageCount', String(pageCount));
+        fd.append('copies', String(copies));
+        fd.append('paperSize', paperSize);
+        fd.append('colorMode', colorMode);
+        fd.append('sideMode', sideMode);
+        fd.append('paymentMethod', paymentMethod);
+        fd.append('markPaid', markPaid ? '1' : '');
+        fd.append('source', 'counter');
+        if (customerName.trim()) fd.append('customerName', customerName.trim());
+        if (customerPhone.trim()) fd.append('customerPhone', customerPhone.trim());
 
-      const resp = await fetch('/api/mudron/orders', { method: 'POST', body: fd });
-      const data = await resp.json();
-      if (!resp.ok || !data.order) {
-        throw new Error(data.error || (isBn ? 'অর্ডার তৈরি ব্যর্থ হয়েছে।' : 'Failed to create order.'));
+        const res = await mudronFetchJson<{ order?: MudronPrintOrder }>('/api/mudron/orders', {
+          method: 'POST',
+          body: fd,
+        });
+        if (!res.ok) {
+          if (res.unavailable) {
+            const created = await createLocalMudronOrder({
+              file,
+              pageCount,
+              copies,
+              paperSize,
+              colorMode,
+              sideMode,
+              paymentMethod,
+              paymentStatus: markPaid ? 'paid' : 'due',
+              source: 'counter',
+              customerName: customerName.trim() || undefined,
+              customerPhone: customerPhone.trim() || undefined,
+            });
+            onCreated(created);
+          } else {
+            throw new Error(res.error || (isBn ? 'অর্ডার তৈরি ব্যর্থ হয়েছে।' : 'Failed to create order.'));
+          }
+        } else if (res.data.order) {
+          onCreated(res.data.order);
+        } else {
+          throw new Error(isBn ? 'অর্ডার তৈরি ব্যর্থ হয়েছে।' : 'Failed to create order.');
+        }
       }
-      onCreated(data.order);
       setFile(null);
       setPageCount(1);
       setCopies(1);
@@ -367,6 +416,8 @@ export function ConnectComputerModal({
   pairing,
   onGenerateCode,
   isGenerating,
+  localMode = false,
+  onDownloadAgent,
 }: {
   open: boolean;
   onClose: () => void;
@@ -376,6 +427,8 @@ export function ConnectComputerModal({
   pairing: MudronPairingSession | null;
   onGenerateCode: () => void;
   isGenerating: boolean;
+  localMode?: boolean;
+  onDownloadAgent?: () => void;
 }) {
   const isBn = lang === 'bn';
   const [copied, setCopied] = useState(false);
@@ -510,13 +563,26 @@ export function ConnectComputerModal({
                 </li>
               </ol>
 
-              <a
-                href="/api/mudron/agent/download"
-                className="mt-2 w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+              <button
+                type="button"
+                onClick={() => {
+                  if (onDownloadAgent) {
+                    onDownloadAgent();
+                  } else if (localMode) {
+                    void downloadMudronAgentZipClient({
+                      serverUrl: getMudronServerBaseUrl() || window.location.origin,
+                      shopName,
+                      pairingCode: pairing?.code,
+                    });
+                  } else {
+                    window.location.href = buildMudronApiUrl('/api/mudron/agent/download');
+                  }
+                }}
+                className="mt-2 w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>{isBn ? `উইন্ডোজ এজেন্ট ডাউনলোড (${agentVersion})` : `Download Agent (${agentVersion})`}</span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -579,15 +645,45 @@ export function OrderFilePreviewModal({
   onClose,
   lang,
   onDirectPrint,
+  localMode = false,
 }: {
   order: MudronPrintOrder | null;
   onClose: () => void;
   lang: 'bn' | 'en';
   onDirectPrint: (order: MudronPrintOrder) => void;
+  localMode?: boolean;
 }) {
+  const [resolvedUrl, setResolvedUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!order || order.fileDeleted) {
+      setResolvedUrl('');
+      return;
+    }
+    let objectUrl = '';
+    let active = true;
+    if (localMode || order.id.startsWith('loc-')) {
+      void getLocalOrderFileBlob(order.id).then((blob) => {
+        if (!active) return;
+        if (blob) {
+          objectUrl = URL.createObjectURL(blob);
+          setResolvedUrl(objectUrl);
+        } else {
+          setResolvedUrl('');
+        }
+      });
+    } else {
+      setResolvedUrl(buildMudronApiUrl(`/api/mudron/orders/${order.id}/file`));
+    }
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [order, localMode]);
+
   if (!order) return null;
   const isBn = lang === 'bn';
-  const fileUrl = `/api/mudron/orders/${order.id}/file`;
+  const fileUrl = resolvedUrl;
   const isImage = order.mimeType.startsWith('image/');
 
   return (
@@ -641,6 +737,13 @@ export function OrderFilePreviewModal({
                 {isBn
                   ? 'প্রিন্ট শেষে নিরাপত্তা স্বার্থে ফাইলটি মুছে ফেলা হয়েছে।'
                   : 'File was automatically deleted after printing for customer privacy.'}
+              </p>
+            </div>
+          ) : !fileUrl ? (
+            <div className="text-center space-y-2 text-slate-500">
+              <FileText className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-xs font-bold">
+                {isBn ? 'ফাইল লোড হচ্ছে বা পাওয়া যায়নি।' : 'Loading file or file unavailable.'}
               </p>
             </div>
           ) : isImage ? (
