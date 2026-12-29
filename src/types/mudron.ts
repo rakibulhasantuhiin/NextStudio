@@ -85,6 +85,9 @@ export interface MudronPrintOrder {
   assignedPrinterName?: string;
   assignedDeviceId?: string;
   notes?: string;
+  retryCount?: number;
+  nextRetryAt?: number;
+  autoPaused?: boolean;
 }
 
 export interface MudronPairingSession {

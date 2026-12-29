@@ -1231,6 +1231,12 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                           {formatDateTimeShort(o.createdAt, lang)}
                           {o.assignedPrinterName && ` · ${o.assignedPrinterName}`}
                         </div>
+                        {o.notes && o.status !== 'completed' && (
+                          <div className="text-[11.5px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-lg px-2.5 py-1 inline-block">
+                            {isBn ? 'ত্রুটি: ' : 'Error: '}
+                            {o.notes}
+                          </div>
+                        )}
                       </div>
                     </div>
 

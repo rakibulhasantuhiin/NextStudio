@@ -673,72 +673,148 @@ namespace NextStudioMudronAgent
             };
             foreach (string c in candidates)
             {
-                if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
+                try
+                {
+                    if (!string.IsNullOrEmpty(c) && File.Exists(c))
+                    {
+                        FileInfo fi = new FileInfo(c);
+                        if (fi.Length > 100000) return c;
+                    }
+                }
+                catch { }
             }
             return null;
         }
+
+        private static bool ExtractZipWithShellCom(string zipPath, string destDir)
+        {
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("Shell.Application");
+                if (shellType == null) return false;
+                object shell = Activator.CreateInstance(shellType);
+                object srcFolder = shellType.InvokeMember("NameSpace", BindingFlags.InvokeMethod, null, shell, new object[] { zipPath });
+                object dstFolder = shellType.InvokeMember("NameSpace", BindingFlags.InvokeMethod, null, shell, new object[] { destDir });
+                if (srcFolder == null || dstFolder == null) return false;
+                object items = srcFolder.GetType().InvokeMember("Items", BindingFlags.InvokeMethod, null, srcFolder, null);
+                // 4 (no progress UI) | 16 (yes to all) | 1024 (no error UI)
+                dstFolder.GetType().InvokeMember("CopyHere", BindingFlags.InvokeMethod, null, dstFolder, new object[] { items, 4 | 16 | 1024 });
+                for (int i = 0; i < 40; i++)
+                {
+                    string[] found = Directory.GetFiles(destDir, "SumatraPDF*.exe", SearchOption.AllDirectories);
+                    if (found.Length > 0)
+                    {
+                        FileInfo fi = new FileInfo(found[0]);
+                        if (fi.Length > 100000) return true;
+                    }
+                    Thread.Sleep(250);
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static readonly object sumatraLock = new object();
 
         public static string EnsureSumatraPdf()
         {
             string existing = FindSumatraPdf();
             if (!string.IsNullOrEmpty(existing)) return existing;
 
-            try
+            lock (sumatraLock)
             {
-                SystemIntegration.EnsureDirectories();
-                string zipPath = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp.zip");
-                string extractDir = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp");
-                string outExe = Path.Combine(SystemIntegration.InstallDir, "SumatraPDF.exe");
-
-                string url = Environment.Is64BitOperatingSystem
-                    ? "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2-64.zip"
-                    : "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2.zip";
+                existing = FindSumatraPdf();
+                if (!string.IsNullOrEmpty(existing)) return existing;
 
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192);
+                    SystemIntegration.EnsureDirectories();
+                    string zipPath = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp.zip");
+                    string extractDir = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp");
+                    string outExe = Path.Combine(SystemIntegration.InstallDir, "SumatraPDF.exe");
+
+                    string[] urls = Environment.Is64BitOperatingSystem
+                        ? new string[] {
+                            "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2-64.zip",
+                            "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2.zip"
+                          }
+                        : new string[] {
+                            "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2.zip"
+                          };
+
+                    try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192); } catch { }
+
+                    bool downloaded = false;
+                    foreach (string url in urls)
+                    {
+                        try
+                        {
+                            if (File.Exists(zipPath)) File.Delete(zipPath);
+                            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                            req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+                            req.Timeout = 45000;
+                            req.ReadWriteTimeout = 45000;
+                            req.AllowAutoRedirect = true;
+                            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                            using (Stream st = resp.GetResponseStream())
+                            using (FileStream fs = new FileStream(zipPath, FileMode.Create, FileAccess.Write))
+                            {
+                                byte[] buf = new byte[65536];
+                                int n;
+                                while ((n = st.Read(buf, 0, buf.Length)) > 0)
+                                {
+                                    fs.Write(buf, 0, n);
+                                }
+                            }
+                            if (File.Exists(zipPath) && new FileInfo(zipPath).Length > 100000)
+                            {
+                                downloaded = true;
+                                break;
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (!downloaded) return null;
+
+                    if (Directory.Exists(extractDir))
+                    {
+                        try { Directory.Delete(extractDir, true); } catch { }
+                    }
+                    Directory.CreateDirectory(extractDir);
+
+                    bool extracted = ExtractZipWithShellCom(zipPath, extractDir);
+                    if (!extracted)
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = "powershell.exe";
+                        psi.Arguments = string.Format(
+                            "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"Expand-Archive -LiteralPath '{0}' -DestinationPath '{1}' -Force\"",
+                            zipPath.Replace("'", "''"),
+                            extractDir.Replace("'", "''")
+                        );
+                        psi.WindowStyle = ProcessWindowStyle.Hidden;
+                        psi.CreateNoWindow = true;
+                        using (Process p = Process.Start(psi))
+                        {
+                            if (p != null) p.WaitForExit(30000);
+                        }
+                    }
+
+                    string[] found = Directory.GetFiles(extractDir, "SumatraPDF*.exe", SearchOption.AllDirectories);
+                    if (found.Length > 0 && new FileInfo(found[0]).Length > 100000)
+                    {
+                        File.Copy(found[0], outExe, true);
+                    }
+
+                    try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                    try { if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true); } catch { }
+
+                    if (File.Exists(outExe) && new FileInfo(outExe).Length > 100000) return outExe;
                 }
                 catch { }
-
-                using (WebClient wc = new WebClient())
-                {
-                    wc.Headers.Add("User-Agent", "Mozilla/5.0");
-                    wc.DownloadFile(url, zipPath);
-                }
-
-                if (Directory.Exists(extractDir))
-                {
-                    try { Directory.Delete(extractDir, true); } catch { }
-                }
-                Directory.CreateDirectory(extractDir);
-
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = "powershell.exe";
-                psi.Arguments = string.Format(
-                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"Expand-Archive -LiteralPath '{0}' -DestinationPath '{1}' -Force\"",
-                    zipPath.Replace("'", "''"),
-                    extractDir.Replace("'", "''")
-                );
-                psi.WindowStyle = ProcessWindowStyle.Hidden;
-                psi.CreateNoWindow = true;
-                using (Process p = Process.Start(psi))
-                {
-                    if (p != null) p.WaitForExit(30000);
-                }
-
-                string[] found = Directory.GetFiles(extractDir, "SumatraPDF*.exe", SearchOption.AllDirectories);
-                if (found.Length > 0)
-                {
-                    File.Copy(found[0], outExe, true);
-                }
-
-                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
-                try { if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true); } catch { }
-
-                if (File.Exists(outExe)) return outExe;
+                return null;
             }
-            catch { }
-            return null;
         }
 
         private static string FindAdobeReader()
@@ -1490,6 +1566,7 @@ namespace NextStudioMudronAgent
 
         private readonly object printLock = new object();
         private readonly Dictionary<string, bool> activeOrderIds = new Dictionary<string, bool>();
+        private readonly Dictionary<string, DateTime> failedCooldownUntil = new Dictionary<string, DateTime>();
         private Thread heartbeatThread;
 
         private void StartWorker()
@@ -1527,7 +1604,7 @@ namespace NextStudioMudronAgent
 
                     Dictionary<string, object> hb = new Dictionary<string, object>();
                     hb["deviceId"] = Config.deviceId;
-                    hb["agentVersion"] = "2.1";
+                    hb["agentVersion"] = "2.2";
                     hb["printers"] = PrinterHelper.GetInstalledPrinters();
 
                     string err;
@@ -1600,6 +1677,7 @@ namespace NextStudioMudronAgent
                 lock (activeOrderIds)
                 {
                     if (activeOrderIds.ContainsKey(orderId)) continue;
+                    if (failedCooldownUntil.ContainsKey(orderId) && failedCooldownUntil[orderId] > DateTime.UtcNow) continue;
                     activeOrderIds[orderId] = true;
                 }
 
@@ -1607,7 +1685,15 @@ namespace NextStudioMudronAgent
                 string fileName = GetString(job, "fileName");
                 if (string.IsNullOrEmpty(fileName)) fileName = "mudron-job.pdf";
                 string safeName = Path.GetFileName(fileName);
-                string tempFile = Path.Combine(Path.GetTempPath(), "mudron-" + orderId + "-" + safeName);
+                string rawExt = (Path.GetExtension(safeName) ?? "").ToLowerInvariant();
+                if (rawExt != ".pdf" && rawExt != ".jpg" && rawExt != ".jpeg" && rawExt != ".png" && rawExt != ".bmp" && rawExt != ".gif")
+                {
+                    rawExt = ".pdf";
+                }
+                // Always use clean ASCII temp filename so '~', spaces, or Bengali chars never break SumatraPDF CLI
+                string cleanOrderKey = System.Text.RegularExpressions.Regex.Replace(orderId, @"[^a-zA-Z0-9_-]", "");
+                if (string.IsNullOrEmpty(cleanOrderKey)) cleanOrderKey = Guid.NewGuid().ToString("N");
+                string tempFile = Path.Combine(Path.GetTempPath(), "mudron-" + cleanOrderKey + rawExt);
 
                 string printerName = GetString(job, "assignedPrinterName");
                 if (string.IsNullOrEmpty(printerName))
@@ -1684,6 +1770,14 @@ namespace NextStudioMudronAgent
                         lock (activeOrderIds)
                         {
                             activeOrderIds.Remove(captureOrderId);
+                            if (ok)
+                            {
+                                failedCooldownUntil.Remove(captureOrderId);
+                            }
+                            else
+                            {
+                                failedCooldownUntil[captureOrderId] = DateTime.UtcNow.AddSeconds(20);
+                            }
                         }
                     }
                 });

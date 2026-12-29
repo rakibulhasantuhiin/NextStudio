@@ -363,6 +363,8 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
           status: MudronPrintOrder['status'];
           assignedPrinterName?: string | null;
           completedAt?: number | null;
+          notes?: string | null;
+          autoPaused?: boolean;
         };
       }>(`/api/mudron/public/orders/${encodeURIComponent(submittedOrder.id)}`);
       if (cancelled || !res.ok || !res.data.order) return;
@@ -374,6 +376,8 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
               status: latest.status,
               assignedPrinterName: latest.assignedPrinterName || prev.assignedPrinterName,
               completedAt: latest.completedAt || prev.completedAt,
+              notes: latest.notes || undefined,
+              ...(latest.autoPaused !== undefined ? { autoPaused: latest.autoPaused } : {}),
             }
           : prev
       );
@@ -684,6 +688,8 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 ? 'আপনার ডকুমেন্টটি সফলভাবে প্রিন্ট হয়েছে'
                 : isCancelled
                 ? 'অর্ডারটি বাতিল হয়েছে'
+                : submittedOrder.autoPaused
+                ? 'প্রিন্টার এখন প্রস্তুত নয়'
                 : isPrinting
                 ? 'আপনার ডকুমেন্ট প্রিন্ট হচ্ছে...'
                 : 'ফাইল সফলভাবে আপলোড হয়েছে'}
@@ -693,6 +699,8 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 ? 'কাউন্টার থেকে টোকেন দেখিয়ে কাগজ সংগ্রহ করুন'
                 : isCancelled
                 ? 'অনুগ্রহ করে কাউন্টারে যোগাযোগ করুন'
+                : submittedOrder.autoPaused
+                ? 'দোকানের কাউন্টার থেকে টোকেন দেখিয়ে প্রিন্ট নিন'
                 : isPrinting
                 ? 'প্রিন্টার থেকে কাগজ বের হওয়া পর্যন্ত অপেক্ষা করুন'
                 : shop.autoPrint
@@ -702,9 +710,14 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
           </div>
 
           <div className="p-4 space-y-3">
-            {!isCompleted && !isCancelled && (
+            {!isCompleted && !isCancelled && !submittedOrder.autoPaused && (
               <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
                 <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 mudron-progress-shimmer" />
+              </div>
+            )}
+            {submittedOrder.autoPaused && submittedOrder.notes && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] font-bold text-amber-900">
+                {submittedOrder.notes}
               </div>
             )}
 
