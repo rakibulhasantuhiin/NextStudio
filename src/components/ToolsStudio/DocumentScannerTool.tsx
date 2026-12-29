@@ -187,23 +187,25 @@ export const DocumentScannerTool: React.FC<{
     setResults([]);
 
     try {
-      const created: ScannerPageDoc[] = [];
-      for (const file of imageFiles) {
-        const img = await loadImageFromFile(file);
-        const analysisCanvas = getRotatedSourceCanvas(img, 0, 900);
-        const detectedQuad = detectDocumentQuad(analysisCanvas);
-        const thumbUrl = URL.createObjectURL(file);
+      const analysisMax = imageFiles.length > 1 ? 640 : 800;
+      const created: ScannerPageDoc[] = await Promise.all(
+        imageFiles.map(async (file, idx) => {
+          const img = await loadImageFromFile(file);
+          const analysisCanvas = getRotatedSourceCanvas(img, 0, analysisMax);
+          const detectedQuad = detectDocumentQuad(analysisCanvas);
+          const thumbUrl = URL.createObjectURL(file);
 
-        created.push({
-          id: `docscan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          file,
-          rotation: 0,
-          autoQuad: detectedQuad,
-          quad: detectedQuad.map((p) => ({ ...p })) as DocumentQuad,
-          options: { ...DEFAULT_SCANNER_OPTIONS },
-          thumbUrl,
-        });
-      }
+          return {
+            id: `docscan-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+            file,
+            rotation: 0,
+            autoQuad: detectedQuad,
+            quad: detectedQuad.map((p) => ({ ...p })) as DocumentQuad,
+            options: { ...DEFAULT_SCANNER_OPTIONS },
+            thumbUrl,
+          };
+        })
+      );
 
       setPages((prev) => {
         const next = [...prev, ...created];

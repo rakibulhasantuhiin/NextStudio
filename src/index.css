@@ -2,40 +2,29 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Bengali Primary Typography: Li Ador Noirrit (Regular & Bold) */
-@font-face {
-  font-family: 'Li Ador Noirrit';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
-  src: local('Li Ador Noirrit'),
-    url('https://db.onlinewebfonts.com/t/3565357604fee3776c402d09091028bb.woff2') format('woff2'),
-    url('https://fonts.cdnfonts.com/s/50946/Ador%20Noirrit%20Web.woff') format('woff');
-}
-
-@font-face {
-  font-family: 'Li Ador Noirrit';
-  font-style: normal;
-  font-weight: 500 900;
-  font-display: swap;
-  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
-  src: local('Li Ador Noirrit SemiBold'), local('Li Ador Noirrit Bold'),
-    url('https://db.onlinewebfonts.com/t/88b697da0ff9ad9755215ec90f53d173.woff2') format('woff2'),
-    url('https://fonts.cdnfonts.com/s/50946/Ador%20Noirrit%20Web.woff') format('woff');
+@theme {
+  --font-sans: 'Noto Sans Bengali', 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 @layer base {
+  html,
   body {
-    font-family: 'Li Ador Noirrit', 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', 'SolaimanLipi', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 500;
     letter-spacing: -0.005em;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  h1, h2, h3, h4, nav, button, th, label {
+    font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+  }
+
+  .font-bn-noto,
   .font-bn-ador {
-    font-family: 'Li Ador Noirrit', 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+    font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
   }
 
   .dark body,

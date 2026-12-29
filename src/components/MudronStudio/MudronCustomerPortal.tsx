@@ -4,6 +4,7 @@ import {
   Check,
   Eraser,
   FileText,
+  Plus,
   Printer,
   RefreshCw,
   ScanLine,
@@ -45,14 +46,184 @@ interface PublicShopInfo {
   onlinePrinterCount: number;
 }
 
+interface SelectedUploadItem {
+  id: string;
+  file: File;
+  isPdf: boolean;
+  pageCount: number;
+}
+
+// Standard PDF dimensions in points (72 pt = 1 in)
+const PDF_PAGE_SIZE: Record<MudronPaperSize, [number, number]> = {
+  A4: [595.28, 841.89],
+  Legal: [612, 1008],
+  A3: [841.89, 1190.55],
+};
+
+function isPdfFileCheck(f: File): boolean {
+  return f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+}
+
+async function compressImageFast(input: File): Promise<File> {
+  const lowerName = input.name.toLowerCase();
+  const isImage = input.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|gif|heic|avif)$/i.test(lowerName);
+  if (!isImage) return input;
+  const mustConvert =
+    input.type === 'image/webp' ||
+    lowerName.endsWith('.webp') ||
+    input.type === 'image/avif' ||
+    lowerName.endsWith('.avif') ||
+    input.type === 'image/heic' ||
+    lowerName.endsWith('.heic');
+  if (!mustConvert && input.size <= 850_000) return input;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(input);
+    img.onload = () => {
+      try {
+        const maxSide = 1600;
+        const ratio = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(objUrl);
+          resolve(input);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objUrl);
+            if (!blob) {
+              resolve(input);
+              return;
+            }
+            const baseName = input.name.replace(/\.[^.]+$/, '') || 'photo';
+            resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.80
+        );
+      } catch {
+        URL.revokeObjectURL(objUrl);
+        resolve(input);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(input);
+    };
+    img.src = objUrl;
+  });
+}
+
+async function imageFileToJpegBytes(file: File): Promise<Uint8Array> {
+  if (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name)) {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, img.width);
+        canvas.height = Math.max(1, img.height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('Canvas unavailable'));
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob(
+          async (blob) => {
+            URL.revokeObjectURL(url);
+            if (!blob) {
+              reject(new Error('JPEG conversion failed'));
+              return;
+            }
+            resolve(new Uint8Array(await blob.arrayBuffer()));
+          },
+          'image/jpeg',
+          0.84
+        );
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        reject(e);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Image load failed'));
+    };
+    img.src = url;
+  });
+}
+
+async function mergeUploadsToSinglePdf(
+  items: SelectedUploadItem[],
+  paperSize: MudronPaperSize
+): Promise<{ file: File; pageCount: number }> {
+  const merged = await PDFDocument.create();
+  const [baseW, baseH] = PDF_PAGE_SIZE[paperSize] || PDF_PAGE_SIZE.A4;
+  const margin = 16;
+
+  for (const item of items) {
+    if (item.isPdf) {
+      const bytes = await item.file.arrayBuffer();
+      const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const copied = await merged.copyPages(src, src.getPageIndices());
+      copied.forEach((p) => merged.addPage(p));
+    } else {
+      const isPng = item.file.type === 'image/png' || /\.png$/i.test(item.file.name);
+      const imgBytes = isPng
+        ? new Uint8Array(await item.file.arrayBuffer())
+        : await imageFileToJpegBytes(item.file);
+      const embedded = isPng ? await merged.embedPng(imgBytes) : await merged.embedJpg(imgBytes);
+      const landscape = embedded.width > embedded.height * 1.15;
+      const pageW = landscape ? baseH : baseW;
+      const pageH = landscape ? baseW : baseH;
+      const page = merged.addPage([pageW, pageH]);
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+      const scale = Math.min(maxW / embedded.width, maxH / embedded.height);
+      const drawW = embedded.width * scale;
+      const drawH = embedded.height * scale;
+      page.drawImage(embedded, {
+        x: (pageW - drawW) / 2,
+        y: (pageH - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    }
+  }
+
+  const outBytes = await merged.save();
+  const pdfBlob = new Blob([outBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+  const totalPages = Math.max(1, merged.getPageCount());
+  const outName = `Mudron_${items.length}files_${totalPages}p.pdf`;
+  return {
+    file: new File([pdfBlob], outName, { type: 'application/pdf' }),
+    pageCount: totalPages,
+  };
+}
+
 export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [shop, setShop] = useState<PublicShopInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [file, setFile] = useState<File | null>(null);
-  const [isPdfFile, setIsPdfFile] = useState(false);
+  const [items, setItems] = useState<SelectedUploadItem[]>([]);
+  const [isProcessingFiles, setIsProcessingFiles] = useState(false);
   const [pageCount, setPageCount] = useState(1);
   const [copies, setCopies] = useState(1);
   const [paperSize, setPaperSize] = useState<MudronPaperSize>('A4');
@@ -64,9 +235,13 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
   const [customerPhone, setCustomerPhone] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState('');
   const [submittedOrder, setSubmittedOrder] = useState<MudronPrintOrder | null>(null);
   const [localMode, setLocalMode] = useState(false);
   const [prepTool, setPrepTool] = useState<'scanner' | 'watermark' | null>(null);
+
+  const imageItems = items.filter((it) => !it.isPdf);
+  const totalFileSize = items.reduce((sum, it) => sum + it.file.size, 0);
 
   // Fast real-time order status polling (1.5s) until print finishes
   useEffect(() => {
@@ -134,93 +309,80 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     })();
   }, [shopSlug]);
 
-  const compressImageIfNeeded = async (input: File): Promise<File> => {
-    const lowerName = input.name.toLowerCase();
-    const isImage = input.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|gif)$/i.test(lowerName);
-    if (!isImage) return input;
-    const mustConvert =
-      input.type === 'image/webp' ||
-      lowerName.endsWith('.webp') ||
-      input.type === 'image/avif' ||
-      lowerName.endsWith('.avif') ||
-      input.type === 'image/heic' ||
-      lowerName.endsWith('.heic');
-    if (!mustConvert && input.size <= 900_000) return input;
-    return new Promise((resolve) => {
-      const img = new Image();
-      const objUrl = URL.createObjectURL(input);
-      img.onload = () => {
-        try {
-          const maxSide = 1650;
-          const ratio = Math.min(1, maxSide / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * ratio));
-          canvas.height = Math.max(1, Math.round(img.height * ratio));
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            URL.revokeObjectURL(objUrl);
-            resolve(input);
-            return;
+  const syncPagesTotal = (nextItems: SelectedUploadItem[]) => {
+    const sum = nextItems.reduce((acc, it) => acc + Math.max(1, it.pageCount), 0);
+    setPageCount(nextItems.length === 0 ? 1 : sum);
+  };
+
+  const handleFilesSelected = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setError('');
+    setIsProcessingFiles(true);
+    try {
+      const incoming = Array.from(fileList);
+      const prepared: SelectedUploadItem[] = await Promise.all(
+        incoming.map(async (picked, idx) => {
+          const isPdf = isPdfFileCheck(picked);
+          const readyFile = isPdf ? picked : await compressImageFast(picked);
+          let pages = 1;
+          if (isPdf) {
+            try {
+              const buf = await picked.arrayBuffer();
+              const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
+              pages = Math.max(1, doc.getPageCount());
+            } catch {
+              pages = 1;
+            }
           }
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(
-            (blob) => {
-              URL.revokeObjectURL(objUrl);
-              if (!blob) {
-                resolve(input);
-                return;
-              }
-              const baseName = input.name.replace(/\.[^.]+$/, '') || 'photo';
-              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
-            },
-            'image/jpeg',
-            0.80
-          );
-        } catch {
-          URL.revokeObjectURL(objUrl);
-          resolve(input);
-        }
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(objUrl);
-        resolve(input);
-      };
-      img.src = objUrl;
+          return {
+            id: `up-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            file: readyFile,
+            isPdf,
+            pageCount: pages,
+          };
+        })
+      );
+
+      setItems((prev) => {
+        const next = [...prev, ...prepared];
+        syncPagesTotal(next);
+        return next;
+      });
+    } finally {
+      setIsProcessingFiles(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const handleRemoveItem = (id: string) => {
+    setItems((prev) => {
+      const next = prev.filter((it) => it.id !== id);
+      syncPagesTotal(next);
+      return next;
     });
   };
 
-  const handleFileChange = async (picked: File | null) => {
-    setError('');
-    if (!picked) {
-      setFile(null);
-      setIsPdfFile(false);
-      setPageCount(1);
-      return;
-    }
-    const lowerName = picked.name.toLowerCase();
-    const isPdf = picked.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    setIsPdfFile(isPdf);
-    const readyFile = isPdf ? picked : await compressImageIfNeeded(picked);
-    setFile(readyFile);
-    if (isPdf) {
-      try {
-        const buf = await picked.arrayBuffer();
-        const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
-        setPageCount(Math.max(1, doc.getPageCount()));
-      } catch {
-        setPageCount(1);
-      }
-    } else {
-      setPageCount(1);
-    }
+  const handlePrepComplete = (readyPdf: File, pages: number) => {
+    const newPdfItem: SelectedUploadItem = {
+      id: `prep-${Date.now()}`,
+      file: readyPdf,
+      isPdf: true,
+      pageCount: Math.max(1, pages),
+    };
+    setItems((prev) => {
+      // Replace image items with the merged scanned/cleaned PDF while preserving any uploaded PDFs
+      const existingPdfs = prev.filter((it) => it.isPdf);
+      const next = [...existingPdfs, newPdfItem];
+      syncPagesTotal(next);
+      return next;
+    });
+    setPrepTool(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) {
-      setError('অনুগ্রহ করে আপনার PDF বা ছবি ফাইল বাছাই করুন।');
+    if (items.length === 0) {
+      setError('অনুগ্রহ করে অন্তত একটি PDF বা ছবি ফাইল বাছাই করুন।');
       return;
     }
     if ((paymentMethod === 'bkash' || paymentMethod === 'nagad') && !trxId.trim()) {
@@ -230,10 +392,25 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     setSubmitting(true);
     setError('');
     try {
+      let finalFile: File;
+      let finalPages = pageCount;
+
+      if (items.length === 1) {
+        finalFile = items[0].file;
+        finalPages = Math.max(1, pageCount);
+      } else {
+        setSubmitPhase('ফাইলগুলো একসাথে যুক্ত হচ্ছে...');
+        const merged = await mergeUploadsToSinglePdf(items, paperSize);
+        finalFile = merged.file;
+        finalPages = merged.pageCount;
+      }
+
+      setSubmitPhase('প্রিন্টারে পাঠানো হচ্ছে...');
+
       if (localMode) {
         const created = await createLocalMudronOrder({
-          file,
-          pageCount,
+          file: finalFile,
+          pageCount: finalPages,
           copies,
           paperSize,
           colorMode,
@@ -248,9 +425,9 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
         setSubmittedOrder(created);
       } else {
         const fd = new FormData();
-        fd.append('file', file);
-        fd.append('fileName', file.name);
-        fd.append('pageCount', String(pageCount));
+        fd.append('file', finalFile);
+        fd.append('fileName', finalFile.name);
+        fd.append('pageCount', String(finalPages));
         fd.append('copies', String(copies));
         fd.append('paperSize', paperSize);
         fd.append('colorMode', colorMode);
@@ -278,29 +455,30 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
         setSubmittedOrder(res.data.order);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(err instanceof Error ? err.message : 'প্রিন্ট পাঠাতে সমস্যা হয়েছে।');
     } finally {
       setSubmitting(false);
+      setSubmitPhase('');
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F7FC] flex flex-col items-center justify-center p-4 gap-3 font-bn-ador">
-        <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
-          <RefreshCw className="w-5 h-5 animate-spin" />
+      <div className="min-h-dvh bg-[#F4F7FC] flex flex-col items-center justify-center p-4 gap-3 font-bn-noto">
+        <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+          <RefreshCw className="w-6 h-6 animate-spin" />
         </div>
-        <p className="text-sm font-bold text-slate-700">লোড হচ্ছে...</p>
+        <p className="text-base font-extrabold text-slate-800">লোড হচ্ছে...</p>
       </div>
     );
   }
 
   if (!shop) {
     return (
-      <div className="min-h-screen bg-[#F4F7FC] flex items-center justify-center p-4 font-bn-ador">
+      <div className="min-h-dvh bg-[#F4F7FC] flex items-center justify-center p-4 font-bn-noto">
         <div className="max-w-sm w-full bg-white rounded-3xl p-6 text-center shadow-sm border border-[#E6EDF7] space-y-2">
-          <h1 className="text-base font-extrabold text-slate-900">দোকান খুঁজে পাওয়া যায়নি</h1>
-          <p className="text-xs text-slate-500">{error}</p>
+          <h1 className="text-lg font-extrabold text-slate-900">দোকান খুঁজে পাওয়া যায়নি</h1>
+          <p className="text-sm font-semibold text-slate-600">{error}</p>
         </div>
       </div>
     );
@@ -323,11 +501,10 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     const isCancelled = submittedOrder.status === 'cancelled';
 
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#EEF4FF] via-[#F4F7FC] to-[#FFFFFF] flex items-center justify-center p-4 font-bn-ador">
-        <div className="max-w-sm w-full bg-white rounded-[28px] shadow-[0_24px_60px_-24px_rgba(29,78,216,0.25)] border border-[#DCE6F5] overflow-hidden text-center mudron-float-up">
-          {/* Animated Hero Visual Stage */}
+      <div className="min-h-dvh bg-gradient-to-b from-[#EEF4FF] via-[#F4F7FC] to-[#FFFFFF] flex items-center justify-center p-3 font-bn-noto">
+        <div className="max-w-sm w-full bg-white rounded-[26px] shadow-[0_24px_60px_-24px_rgba(29,78,216,0.25)] border border-[#DCE6F5] overflow-hidden text-center mudron-float-up">
           <div
-            className={`px-6 pt-7 pb-6 transition-colors duration-500 ${
+            className={`px-5 pt-6 pb-5 transition-colors duration-500 ${
               isCancelled
                 ? 'bg-gradient-to-br from-rose-600 to-rose-700 text-white'
                 : isCompleted
@@ -357,8 +534,7 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 <XCircle className="w-11 h-11 text-white" />
               </div>
             ) : (
-              /* Animated Live Printing Sheet Illustration */
-              <div className="relative w-28 h-24 mx-auto mb-3 flex items-center justify-center">
+              <div className="relative w-28 h-24 mx-auto mb-2.5 flex items-center justify-center">
                 <span className="absolute w-24 h-24 rounded-full border-2 border-white/25 mudron-ring-pulse" />
                 <div className="relative flex flex-col items-center">
                   <div className="w-16 h-9 rounded-t-xl bg-white/20 backdrop-blur-xs border border-white/30 flex items-center justify-between px-3 z-10 shadow-sm">
@@ -374,7 +550,7 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
               </div>
             )}
 
-            <h1 className="text-xl font-extrabold leading-snug tracking-tight">
+            <h1 className="text-[21px] font-extrabold leading-snug">
               {isCompleted
                 ? 'আপনার ডকুমেন্টটি সফলভাবে প্রিন্ট হয়েছে'
                 : isCancelled
@@ -383,7 +559,7 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 ? 'আপনার ডকুমেন্ট প্রিন্ট হচ্ছে...'
                 : 'ফাইল সফলভাবে আপলোড হয়েছে'}
             </h1>
-            <p className="text-xs text-white/90 mt-1 font-semibold">
+            <p className="text-[13px] text-white/95 mt-1 font-bold">
               {isCompleted
                 ? 'কাউন্টার থেকে টোকেন দেখিয়ে কাগজ সংগ্রহ করুন'
                 : isCancelled
@@ -396,32 +572,29 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
             </p>
           </div>
 
-          <div className="p-5 space-y-3.5">
-            {/* Live Progress Bar while printing */}
+          <div className="p-4 space-y-3">
             {!isCompleted && !isCancelled && (
-              <div className="h-1.5 w-full rounded-full bg-blue-100 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
                 <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 mudron-progress-shimmer" />
               </div>
             )}
 
-            {/* Token Number */}
             <div
-              className={`inline-flex items-baseline gap-2 px-6 py-2.5 rounded-2xl border-2 ${
+              className={`inline-flex items-baseline gap-2.5 px-6 py-2 rounded-2xl border-2 ${
                 isCompleted
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                   : 'bg-blue-50 border-blue-200 text-blue-700'
               }`}
             >
-              <span className="text-xs font-bold">টোকেন নম্বর</span>
+              <span className="text-[13px] font-extrabold">টোকেন নম্বর</span>
               <span className="text-3xl font-black tabular-nums tracking-tight">
                 #{toBnNumber(submittedOrder.tokenNumber)}
               </span>
             </div>
 
-            {/* 3-Step Animated Lifecycle Tracker */}
             {!isCancelled && (
-              <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
-                <div className="rounded-xl py-2 px-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 flex flex-col items-center gap-0.5">
+              <div className="grid grid-cols-3 gap-1.5 text-[12px] font-extrabold">
+                <div className="rounded-xl py-2 px-1 bg-emerald-50 text-emerald-700 border border-emerald-200 flex flex-col items-center gap-0.5">
                   <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
                     <Check className="w-3 h-3 stroke-[3]" />
                   </span>
@@ -429,16 +602,16 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 </div>
 
                 <div
-                  className={`rounded-xl py-2 px-1.5 border flex flex-col items-center gap-0.5 transition-colors ${
+                  className={`rounded-xl py-2 px-1 border flex flex-col items-center gap-0.5 transition-colors ${
                     isCompleted
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : isPrinting
                       ? 'bg-blue-50 text-blue-700 border-blue-300'
-                      : 'bg-slate-50 text-slate-500 border-slate-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] text-white ${
                       isCompleted
                         ? 'bg-emerald-600'
                         : isPrinting
@@ -452,14 +625,14 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 </div>
 
                 <div
-                  className={`rounded-xl py-2 px-1.5 border flex flex-col items-center gap-0.5 transition-colors ${
+                  className={`rounded-xl py-2 px-1 border flex flex-col items-center gap-0.5 transition-colors ${
                     isCompleted
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                      : 'bg-slate-50 text-slate-400 border-slate-200'
+                      : 'bg-slate-50 text-slate-500 border-slate-200'
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] ${
                       isCompleted ? 'bg-white text-emerald-700' : 'bg-slate-300 text-white'
                     }`}
                   >
@@ -470,28 +643,29 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
               </div>
             )}
 
-            {/* Compact Summary Box */}
-            <div className="rounded-2xl bg-[#F4F7FC] px-4 py-3 text-xs text-slate-700 space-y-1.5 text-left">
+            <div className="rounded-2xl bg-[#F4F7FC] px-3.5 py-2.5 text-[13px] text-slate-800 space-y-1 text-left">
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500 shrink-0">ফাইল</span>
-                <span className="font-bold truncate">{submittedOrder.fileName}</span>
+                <span className="text-slate-500 font-bold shrink-0">ফাইল</span>
+                <span className="font-extrabold truncate">{submittedOrder.fileName}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">বিবরণ</span>
-                <span className="font-bold tabular-nums">
+                <span className="text-slate-500 font-bold">বিবরণ</span>
+                <span className="font-extrabold tabular-nums">
                   {submittedOrder.paperSize === 'Legal' ? 'লিগ্যাল' : submittedOrder.paperSize} ·{' '}
                   {submittedOrder.colorMode === 'color' ? 'রঙিন' : 'সাদা-কালো'} ·{' '}
-                  {toBnNumber(submittedOrder.pageCount)} পৃষ্ঠা × {toBnNumber(submittedOrder.copies)} কপি
+                  {toBnNumber(submittedOrder.pageCount)} পৃ × {toBnNumber(submittedOrder.copies)} কপি
                 </span>
               </div>
               {submittedOrder.assignedPrinterName && (
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 shrink-0">প্রিন্টার</span>
-                  <span className="font-bold text-blue-700 truncate">{submittedOrder.assignedPrinterName}</span>
+                  <span className="text-slate-500 font-bold shrink-0">প্রিন্টার</span>
+                  <span className="font-extrabold text-blue-700 truncate">
+                    {submittedOrder.assignedPrinterName}
+                  </span>
                 </div>
               )}
-              <div className="flex justify-between pt-1.5 border-t border-slate-200/80">
-                <span className="text-slate-600 font-bold">মোট বিল</span>
+              <div className="flex justify-between pt-1 border-t border-slate-200/80">
+                <span className="text-slate-700 font-extrabold">মোট বিল</span>
                 <span className="font-black text-blue-700 tabular-nums">
                   {formatCurrency(submittedOrder.totalPrice, 'bn')}
                 </span>
@@ -502,13 +676,12 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
               type="button"
               onClick={() => {
                 setSubmittedOrder(null);
-                setFile(null);
-                setIsPdfFile(false);
+                setItems([]);
                 setPageCount(1);
                 setCopies(1);
                 setTrxId('');
               }}
-              className="w-full min-h-[46px] rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-extrabold shadow-sm cursor-pointer active:scale-[0.98] transition"
+              className="w-full min-h-[46px] rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-extrabold shadow-sm cursor-pointer active:scale-[0.98] transition"
             >
               আরও একটি ফাইল প্রিন্ট করুন
             </button>
@@ -518,27 +691,27 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     );
   }
 
-  // ==================== COMPACT ONE-PAGE MOBILE QR UPLOAD UI ====================
+  // ==================== TRUE SINGLE-SCREEN MOBILE QR UPLOAD UI ====================
   return (
-    <div className="min-h-screen bg-[#F0F4FC] flex flex-col justify-center sm:py-4 sm:px-3 font-bn-ador">
-      <div className="w-full max-w-md mx-auto bg-white sm:rounded-[28px] sm:shadow-[0_18px_50px_-24px_rgba(15,23,42,0.22)] sm:border sm:border-[#DCE6F5] overflow-hidden flex flex-col min-h-screen sm:min-h-0">
-        {/* Compact Gradient Header */}
-        <header className="bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#2563EB] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+    <div className="min-h-dvh bg-[#EFF3FB] sm:flex sm:items-center sm:justify-center sm:py-3 sm:px-3 font-bn-noto">
+      <div className="w-full max-w-md mx-auto bg-white sm:rounded-[26px] sm:shadow-[0_18px_50px_-24px_rgba(15,23,42,0.22)] sm:border sm:border-[#DCE6F5] overflow-hidden">
+        {/* Compact Header */}
+        <header className="bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#2563EB] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Printer className="w-4.5 h-4.5" />
+              <Printer className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[16px] font-black leading-tight truncate tracking-tight">
+              <h1 className="text-[17px] font-extrabold leading-tight truncate tracking-tight">
                 {shop.shopName}
               </h1>
-              <p className="text-[11px] text-blue-100 leading-tight truncate">
+              <p className="text-[12px] font-bold text-blue-100 leading-tight truncate">
                 নিজের ডকুমেন্ট নিজেই প্রিন্ট করুন
               </p>
             </div>
           </div>
           <span
-            className={`text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
+            className={`text-[12px] font-extrabold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
               shop.autoPrint && shop.onlinePrinterCount > 0
                 ? 'bg-emerald-500 text-white'
                 : shop.autoPrint
@@ -554,370 +727,397 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
           </span>
         </header>
 
-        {/* Single-Screen Balanced Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex-1 p-3.5 sm:p-4 flex flex-col justify-between gap-3"
-        >
-          <div className="space-y-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => void handleFileChange(e.target.files?.[0] || null)}
-            />
+        {/* Zero-Gap Single-Screen Form */}
+        <form onSubmit={handleSubmit} className="p-3 space-y-2.5">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept=".pdf,image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => void handleFilesSelected(e.target.files)}
+          />
 
-            {/* Compact Upload Zone */}
+          {/* Multi-File Upload Box */}
+          {items.length === 0 ? (
             <button
               type="button"
+              disabled={isProcessingFiles}
               onClick={() => fileRef.current?.click()}
-              className={`w-full px-4 py-3.5 rounded-2xl border-2 border-dashed flex items-center gap-3 text-left transition cursor-pointer active:scale-[0.99] ${
-                file
-                  ? 'border-blue-400 bg-blue-50/70'
-                  : 'border-blue-300 bg-blue-50/50 hover:bg-blue-50'
-              }`}
+              className="w-full px-3.5 py-3 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 flex items-center gap-3 text-left transition cursor-pointer active:scale-[0.99]"
             >
-              <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                  file ? 'bg-blue-600 text-white' : 'bg-white text-blue-600 border border-blue-200'
-                }`}
-              >
-                {file ? <FileText className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                {file ? (
-                  <>
-                    <div className="text-xs font-extrabold text-slate-900 truncate">
-                      {file.name}
-                    </div>
-                    <div className="text-[11px] font-bold text-blue-700 tabular-nums mt-0.5">
-                      {formatBytes(file.size)} · সব {toBnNumber(pageCount)} পৃষ্ঠা প্রিন্ট হবে
-                    </div>
-                  </>
+              <div className="w-11 h-11 rounded-xl bg-white text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
+                {isProcessingFiles ? (
+                  <RefreshCw className="w-5 h-5 animate-spin" />
                 ) : (
-                  <>
-                    <div className="text-[13.5px] font-extrabold text-slate-900">
-                      PDF বা ছবি আপলোড করুন
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      ট্যাপ করে ফাইল বাছুন · A4 ও লিগ্যাল
-                    </div>
-                  </>
+                  <Upload className="w-5 h-5" />
                 )}
               </div>
-              {file && (
-                <span className="text-[10.5px] font-bold text-blue-600 bg-white px-2.5 py-1 rounded-lg border border-blue-200 shrink-0">
-                  বদলান
-                </span>
-              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-extrabold text-slate-900 leading-snug">
+                  PDF বা ছবি আপলোড করুন
+                </div>
+                <div className="text-[12px] font-bold text-slate-600 leading-snug">
+                  একাধিক ছবি বা PDF একসাথে বাছতে পারবেন
+                </div>
+              </div>
             </button>
+          ) : (
+            <div className="rounded-2xl border-2 border-blue-300 bg-blue-50/60 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-extrabold text-slate-900 truncate leading-tight">
+                      {items.length === 1
+                        ? items[0].file.name
+                        : `${toBnNumber(items.length)}টি ফাইল নির্বাচিত`}
+                    </div>
+                    <div className="text-[12px] font-bold text-blue-700 tabular-nums leading-tight">
+                      {formatBytes(totalFileSize)} · মোট {toBnNumber(pageCount)} পৃষ্ঠা
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isProcessingFiles}
+                  onClick={() => fileRef.current?.click()}
+                  className="shrink-0 min-h-[34px] px-2.5 rounded-xl bg-white border border-blue-300 text-blue-700 text-[12px] font-extrabold inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>আরও ফাইল</span>
+                </button>
+              </div>
 
-            {/* Optional quick Scanner / Watermark Cleaner chips for photos */}
-            {file && !isPdfFile && (
-              <div className="grid grid-cols-2 gap-2">
+              {/* Compact selected file chips */}
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {items.map((it) => (
+                  <div
+                    key={it.id}
+                    className="shrink-0 inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg bg-white border border-blue-200 text-[12px] font-bold text-slate-800 max-w-[180px]"
+                  >
+                    <span className="truncate">{it.file.name}</span>
+                    <span className="text-blue-600 tabular-nums shrink-0">
+                      {toBnNumber(it.pageCount)}পৃ
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(it.id)}
+                      className="w-5 h-5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label="Remove file"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Quick Scanner & Watermark Remover (Works with 1 or MULTIPLE photos!) */}
+          {imageItems.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPrepTool('scanner')}
+                className="min-h-[38px] px-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-400 text-[13px] font-extrabold text-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ScanLine className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>
+                  স্ক্যান ও সোজা
+                  {imageItems.length > 1 ? ` (${toBnNumber(imageItems.length)})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrepTool('watermark')}
+                className="min-h-[38px] px-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 text-[13px] font-extrabold text-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Eraser className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>ওয়াটারমার্ক মুছুন</span>
+              </button>
+            </div>
+          )}
+
+          {/* Print Options Card (Compact, Bold, Readable) */}
+          <div className="rounded-2xl bg-[#F6F8FC] border border-[#E2EAF6] p-2.5 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[12px] font-extrabold text-slate-700 mb-1">
+                  প্রিন্টের ধরন
+                </label>
+                <div className="grid grid-cols-2 gap-1">
+                  {(['color', 'bw'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setColorMode(m)}
+                      className={`min-h-[38px] rounded-xl text-[13px] font-extrabold border cursor-pointer transition ${
+                        colorMode === m
+                          ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                          : 'bg-white text-slate-800 border-[#D5E0F0]'
+                      }`}
+                    >
+                      {m === 'color' ? 'রঙিন' : 'সাদা-কালো'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-extrabold text-slate-700 mb-1">
+                  পেপার সাইজ
+                </label>
+                <div className="grid grid-cols-2 gap-1">
+                  {(['A4', 'Legal'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setPaperSize(sz)}
+                      className={`min-h-[38px] rounded-xl text-[13px] font-extrabold border cursor-pointer transition ${
+                        paperSize === sz
+                          ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                          : 'bg-white text-slate-800 border-[#D5E0F0]'
+                      }`}
+                    >
+                      {sz === 'Legal' ? 'লিগ্যাল' : 'A4'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[12px] font-extrabold text-slate-700 mb-1">পাশ</label>
+                <select
+                  value={sideMode}
+                  onChange={(e) => setSideMode(e.target.value as MudronSideMode)}
+                  className="w-full min-h-[38px] px-2 rounded-xl border border-[#D5E0F0] bg-white text-[13px] font-extrabold text-slate-900"
+                >
+                  <option value="single">এক পাশে</option>
+                  <option value="double">দুই পাশে</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[12px] font-extrabold text-slate-700 mb-1">পৃষ্ঠা</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={pageCount}
+                  onChange={(e) => setPageCount(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full min-h-[38px] px-2.5 rounded-xl border border-[#D5E0F0] bg-white text-[14px] font-extrabold text-slate-900 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-extrabold text-slate-700 mb-1">কপি</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={copies}
+                  onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full min-h-[38px] px-2.5 rounded-xl border border-[#D5E0F0] bg-white text-[14px] font-extrabold text-slate-900 tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Payment Method */}
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              {shop.allowCash && (
                 <button
                   type="button"
-                  onClick={() => setPrepTool('scanner')}
-                  className="min-h-[40px] px-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-400 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => setPaymentMethod('cash')}
+                  className={`min-h-[38px] rounded-xl text-[13.5px] font-extrabold border cursor-pointer transition ${
+                    paymentMethod === 'cash'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-white text-slate-800 border-[#D5E0F0]'
+                  }`}
                 >
-                  <ScanLine className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span>স্ক্যান ও সোজা</span>
+                  ক্যাশ
                 </button>
+              )}
+              {shop.allowBkash && (
                 <button
                   type="button"
-                  onClick={() => setPrepTool('watermark')}
-                  className="min-h-[40px] px-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => setPaymentMethod('bkash')}
+                  className={`min-h-[38px] rounded-xl text-[13.5px] font-extrabold border cursor-pointer transition ${
+                    paymentMethod === 'bkash'
+                      ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
+                      : 'bg-white text-slate-800 border-[#D5E0F0]'
+                  }`}
                 >
-                  <Eraser className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>ওয়াটারমার্ক মুছুন</span>
+                  বিকাশ
                 </button>
+              )}
+              {shop.allowNagad && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('nagad')}
+                  className={`min-h-[38px] rounded-xl text-[13.5px] font-extrabold border cursor-pointer transition ${
+                    paymentMethod === 'nagad'
+                      ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                      : 'bg-white text-slate-800 border-[#D5E0F0]'
+                  }`}
+                >
+                  নগদ
+                </button>
+              )}
+            </div>
+
+            {paymentMethod === 'bkash' && (
+              <div className="p-2 rounded-xl bg-pink-50 border border-pink-200 flex items-center gap-2">
+                <span className="text-[13px] font-extrabold text-pink-800 whitespace-nowrap font-mono">
+                  {shop.bkashNumber}
+                </span>
+                <input
+                  type="text"
+                  placeholder="বিকাশ TrxID লিখুন"
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-pink-200 text-[13px] font-bold font-mono"
+                />
               </div>
             )}
 
-            {/* Print Options Card (Compact 2-row grid) */}
-            <div className="rounded-2xl bg-[#F6F8FC] border border-[#E6EDF7] p-3 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
-                    প্রিন্টের ধরন
-                  </label>
-                  <div className="grid grid-cols-2 gap-1">
-                    {(['color', 'bw'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setColorMode(m)}
-                        className={`min-h-[40px] rounded-xl text-xs font-extrabold border cursor-pointer transition ${
-                          colorMode === m
-                            ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
-                            : 'bg-white text-slate-700 border-[#DCE6F5]'
-                        }`}
-                      >
-                        {m === 'color' ? 'রঙিন' : 'সাদা-কালো'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
-                    পেপার সাইজ
-                  </label>
-                  <div className="grid grid-cols-2 gap-1">
-                    {(['A4', 'Legal'] as const).map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setPaperSize(sz)}
-                        className={`min-h-[40px] rounded-xl text-xs font-extrabold border cursor-pointer transition ${
-                          paperSize === sz
-                            ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
-                            : 'bg-white text-slate-700 border-[#DCE6F5]'
-                        }`}
-                      >
-                        {sz === 'Legal' ? 'লিগ্যাল' : 'A4'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">পাশ</label>
-                  <select
-                    value={sideMode}
-                    onChange={(e) => setSideMode(e.target.value as MudronSideMode)}
-                    className="w-full min-h-[40px] px-2 rounded-xl border border-[#DCE6F5] bg-white text-xs font-bold text-slate-800"
-                  >
-                    <option value="single">এক পাশে</option>
-                    <option value="double">দুই পাশে</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">পৃষ্ঠা</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={pageCount}
-                    onChange={(e) => setPageCount(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full min-h-[40px] px-2.5 rounded-xl border border-[#DCE6F5] bg-white text-xs font-extrabold text-slate-900 tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">কপি</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={copies}
-                    onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full min-h-[40px] px-2.5 rounded-xl border border-[#DCE6F5] bg-white text-xs font-extrabold text-slate-900 tabular-nums"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Payment Method */}
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-3 gap-1.5">
-                {shop.allowCash && (
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('cash')}
-                    className={`min-h-[40px] rounded-xl text-xs font-extrabold border cursor-pointer transition ${
-                      paymentMethod === 'cash'
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-[#DCE6F5]'
-                    }`}
-                  >
-                    ক্যাশ
-                  </button>
-                )}
-                {shop.allowBkash && (
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('bkash')}
-                    className={`min-h-[40px] rounded-xl text-xs font-extrabold border cursor-pointer transition ${
-                      paymentMethod === 'bkash'
-                        ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-[#DCE6F5]'
-                    }`}
-                  >
-                    বিকাশ
-                  </button>
-                )}
-                {shop.allowNagad && (
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('nagad')}
-                    className={`min-h-[40px] rounded-xl text-xs font-extrabold border cursor-pointer transition ${
-                      paymentMethod === 'nagad'
-                        ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-[#DCE6F5]'
-                    }`}
-                  >
-                    নগদ
-                  </button>
-                )}
-              </div>
-
-              {paymentMethod === 'bkash' && (
-                <div className="p-2.5 rounded-xl bg-pink-50 border border-pink-200 flex items-center gap-2 text-xs">
-                  <span className="font-bold text-pink-800 whitespace-nowrap font-mono">
-                    {shop.bkashNumber}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="বিকাশ TrxID লিখুন"
-                    value={trxId}
-                    onChange={(e) => setTrxId(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-pink-200 text-xs font-mono"
-                  />
-                </div>
-              )}
-
-              {paymentMethod === 'nagad' && (
-                <div className="p-2.5 rounded-xl bg-orange-50 border border-orange-200 flex items-center gap-2 text-xs">
-                  <span className="font-bold text-orange-800 whitespace-nowrap font-mono">
-                    {shop.nagadNumber}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="নগদ TrxID লিখুন"
-                    value={trxId}
-                    onChange={(e) => setTrxId(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-orange-200 text-xs font-mono"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Optional Compact Contact Row */}
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                placeholder="নাম (ঐচ্ছিক)"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="min-h-[38px] px-3 rounded-xl border border-[#DCE6F5] text-xs"
-              />
-              <input
-                type="tel"
-                placeholder="মোবাইল (ঐচ্ছিক)"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                className="min-h-[38px] px-3 rounded-xl border border-[#DCE6F5] text-xs"
-              />
-            </div>
-
-            {error && (
-              <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
-                {error}
+            {paymentMethod === 'nagad' && (
+              <div className="p-2 rounded-xl bg-orange-50 border border-orange-200 flex items-center gap-2">
+                <span className="text-[13px] font-extrabold text-orange-800 whitespace-nowrap font-mono">
+                  {shop.nagadNumber}
+                </span>
+                <input
+                  type="text"
+                  placeholder="নগদ TrxID লিখুন"
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-orange-200 text-[13px] font-bold font-mono"
+                />
               </div>
             )}
           </div>
 
-          {/* Bottom Summary + Animated Print Action */}
-          <div className="space-y-2.5 pt-1">
-            <div className="rounded-2xl bg-[#EEF4FF] border border-[#CFE0FF] px-4 py-2.5 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] font-bold text-blue-800">মোট প্রিন্ট বিল</div>
-                <div className="text-[10.5px] text-blue-600 tabular-nums">
-                  {toBnNumber(price.sheets)} শিট × {toBnNumber(copies)} কপি × {formatCurrency(price.unitPrice, 'bn')}
-                </div>
+          {/* Optional Contact Row */}
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              placeholder="নাম (ঐচ্ছিক)"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="min-h-[38px] px-3 rounded-xl border border-[#D5E0F0] text-[13px] font-bold text-slate-900 placeholder:text-slate-400"
+            />
+            <input
+              type="tel"
+              placeholder="মোবাইল (ঐচ্ছিক)"
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              className="min-h-[38px] px-3 rounded-xl border border-[#D5E0F0] text-[13px] font-bold text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
+
+          {error && (
+            <div className="text-[13px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+              {error}
+            </div>
+          )}
+
+          {/* Immediately-Visible Total Bill & Print Button (NO gap, NO scrolling!) */}
+          <div className="rounded-2xl bg-[#EEF4FF] border border-[#CFE0FF] px-3.5 py-2 flex items-center justify-between">
+            <div>
+              <div className="text-[13px] font-extrabold text-blue-900 leading-tight">
+                মোট প্রিন্ট বিল
               </div>
-              <div className="text-2xl font-black text-blue-700 tabular-nums">
-                {formatCurrency(price.totalPrice, 'bn')}
+              <div className="text-[12px] font-bold text-blue-700 tabular-nums leading-tight">
+                {toBnNumber(price.sheets)} শিট × {toBnNumber(copies)} কপি ×{' '}
+                {formatCurrency(price.unitPrice, 'bn')}
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="relative overflow-hidden w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-sm font-black shadow-md disabled:opacity-90 cursor-pointer flex items-center justify-center gap-2 transition active:scale-[0.98]"
-            >
-              {submitting ? (
-                <>
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent mudron-progress-shimmer" />
-                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-                  <span>আপলোড ও প্রিন্ট হচ্ছে...</span>
-                </>
-              ) : (
-                <>
-                  <Printer className="w-4.5 h-4.5 shrink-0" />
-                  <span>
-                    {shop.autoPrint
-                      ? file
-                        ? `এখনই প্রিন্ট করুন · ${toBnNumber(totalPagesToPrint)} পৃষ্ঠা`
-                        : 'এখনই প্রিন্ট করুন (অটো প্রিন্ট)'
-                      : 'প্রিন্ট অর্ডার পাঠান'}
-                  </span>
-                </>
-              )}
-            </button>
-
-            <div className="flex items-center justify-center gap-1.5 text-[10.5px] font-semibold text-slate-400">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span>প্রিন্ট শেষে ফাইল স্বয়ংক্রিয়ভাবে মুছে ফেলা হয়।</span>
+            <div className="text-2xl font-black text-blue-700 tabular-nums">
+              {formatCurrency(price.totalPrice, 'bn')}
             </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || isProcessingFiles}
+            className="relative overflow-hidden w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-[15px] font-extrabold shadow-md disabled:opacity-90 cursor-pointer flex items-center justify-center gap-2 transition active:scale-[0.98]"
+          >
+            {submitting ? (
+              <>
+                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent mudron-progress-shimmer" />
+                <RefreshCw className="w-4.5 h-4.5 animate-spin shrink-0" />
+                <span>{submitPhase || 'আপলোড ও প্রিন্ট হচ্ছে...'}</span>
+              </>
+            ) : (
+              <>
+                <Printer className="w-5 h-5 shrink-0" />
+                <span>
+                  {shop.autoPrint
+                    ? items.length > 0
+                      ? `এখনই প্রিন্ট করুন · ${toBnNumber(totalPagesToPrint)} পৃষ্ঠা`
+                      : 'এখনই প্রিন্ট করুন (অটো প্রিন্ট)'
+                    : 'প্রিন্ট অর্ডার পাঠান'}
+                </span>
+              </>
+            )}
+          </button>
+
+          <div className="flex items-center justify-center gap-1.5 text-[11.5px] font-bold text-slate-500 pt-0.5">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>প্রিন্ট শেষে ফাইল স্বয়ংক্রিয়ভাবে মুছে ফেলা হয়।</span>
           </div>
         </form>
       </div>
 
-      {/* Full-Screen Optional Photo Prep Sheet (Scanner / Watermark Remover) */}
-      {prepTool && file && !isPdfFile && (
-        <div className="fixed inset-0 z-50 bg-white overflow-y-auto flex flex-col font-bn-ador">
-          <div className="sticky top-0 z-20 px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
+      {/* Full-Screen Multi-File Photo Prep Sheet (Scanner / Watermark Remover) */}
+      {prepTool && imageItems.length > 0 && (
+        <div className="fixed inset-0 z-50 bg-white overflow-y-auto flex flex-col font-bn-noto">
+          <div className="sticky top-0 z-20 px-4 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-extrabold text-[15px] text-slate-900">
               {prepTool === 'scanner' ? (
                 <>
-                  <ScanLine className="w-4 h-4 text-blue-600" />
-                  <span>ডকুমেন্ট স্ক্যান ও সোজা করুন</span>
+                  <ScanLine className="w-4.5 h-4.5 text-blue-600" />
+                  <span>
+                    স্ক্যান ও সোজা করুন ({toBnNumber(imageItems.length)}টি ছবি)
+                  </span>
                 </>
               ) : (
                 <>
-                  <Eraser className="w-4 h-4 text-emerald-600" />
-                  <span>ওয়াটারমার্ক মুছে পরিষ্কার করুন</span>
+                  <Eraser className="w-4.5 h-4.5 text-emerald-600" />
+                  <span>
+                    ওয়াটারমার্ক মুছুন ({toBnNumber(imageItems.length)}টি ছবি)
+                  </span>
                 </>
               )}
             </div>
             <button
               type="button"
               onClick={() => setPrepTool(null)}
-              className="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+              className="min-h-[38px] min-w-[38px] rounded-xl border border-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
               aria-label="Close"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4.5 h-4.5" />
             </button>
           </div>
-          <div className="p-3 sm:p-5 flex-1">
+          <div className="p-2.5 sm:p-4 flex-1">
             {prepTool === 'scanner' ? (
               <DocumentScannerTool
                 lang="bn"
-                initialFiles={[file]}
+                initialFiles={imageItems.map((it) => it.file)}
                 onBack={() => setPrepTool(null)}
                 sendToPrintLabel="প্রিন্টে ফিরে যান"
-                onSendToPrint={(readyPdf, pages) => {
-                  setFile(readyPdf);
-                  setIsPdfFile(true);
-                  setPageCount(Math.max(1, pages));
-                  setPrepTool(null);
-                }}
+                onSendToPrint={handlePrepComplete}
               />
             ) : (
               <WatermarkRemoveTool
                 lang="bn"
-                initialFiles={[file]}
+                initialFiles={imageItems.map((it) => it.file)}
                 onBack={() => setPrepTool(null)}
                 sendToPrintLabel="প্রিন্টে ফিরে যান"
-                onSendToPrint={(readyPdf, pages) => {
-                  setFile(readyPdf);
-                  setIsPdfFile(true);
-                  setPageCount(Math.max(1, pages));
-                  setPrepTool(null);
-                }}
+                onSendToPrint={handlePrepComplete}
               />
             )}
           </div>

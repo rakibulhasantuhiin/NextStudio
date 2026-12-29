@@ -383,21 +383,10 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     if (!doc) return;
     doc.open();
     doc.write(`<!doctype html><html><head><meta charset="utf-8" /><title></title>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
       <style>
-        @font-face {
-          font-family: 'Li Ador Noirrit';
-          font-style: normal;
-          font-weight: 400;
-          unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
-          src: url('https://db.onlinewebfonts.com/t/3565357604fee3776c402d09091028bb.woff2') format('woff2');
-        }
-        @font-face {
-          font-family: 'Li Ador Noirrit';
-          font-style: normal;
-          font-weight: 500 900;
-          unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
-          src: url('https://db.onlinewebfonts.com/t/88b697da0ff9ad9755215ec90f53d173.woff2') format('woff2');
-        }
         @page { size: A4 portrait; margin: 0; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         html, body {
@@ -407,7 +396,8 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
           height: 297mm;
           background: #ffffff;
           color: #0f172a;
-          font-family: 'Li Ador Noirrit', 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+          font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          font-weight: 700;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -599,7 +589,12 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
       </div>
       <script>
         window.addEventListener('load', function() {
-          setTimeout(function() { window.print(); }, 250);
+          var go = function() { setTimeout(function() { window.print(); }, 180); };
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(go).catch(go);
+          } else {
+            go();
+          }
         });
       </script>
     </body></html>`);
