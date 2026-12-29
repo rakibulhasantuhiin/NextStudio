@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Eraser,
   ExternalLink,
   Eye,
   FileText,
@@ -18,7 +17,6 @@ import {
   QrCode,
   RefreshCw,
   Save,
-  ScanLine,
   Settings,
   Share2,
   Store,
@@ -53,8 +51,6 @@ import {
 } from './MudronModals';
 import { QrCodeSvg } from './QrCodeSvg';
 import { generateQrSvgPath } from '../../utils/qrCodeGenerator';
-import { DocumentScannerTool } from '../ToolsStudio/DocumentScannerTool';
-import { WatermarkRemoveTool } from '../ToolsStudio/WatermarkRemoveTool';
 import {
   buildMudronApiUrl,
   deleteLocalMudronOrder,
@@ -70,8 +66,6 @@ import {
 type MudronNavTab =
   | 'overview'
   | 'orders'
-  | 'scanner'
-  | 'watermark'
   | 'devices'
   | 'qr'
   | 'billing'
@@ -696,8 +690,6 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   const navItems: Array<{ id: MudronNavTab; labelBn: string; labelEn: string; icon: React.ReactNode }> = [
     { id: 'overview', labelBn: 'সারসংক্ষেপ', labelEn: 'Overview', icon: <LayoutGrid className="w-4 h-4" /> },
     { id: 'orders', labelBn: 'প্রিন্ট অর্ডার', labelEn: 'Print Orders', icon: <ListOrdered className="w-4 h-4" /> },
-    { id: 'scanner', labelBn: 'ডকুমেন্ট স্ক্যানার', labelEn: 'Doc Scanner', icon: <ScanLine className="w-4 h-4" /> },
-    { id: 'watermark', labelBn: 'ওয়াটারমার্ক রিমুভার', labelEn: 'Clean Document', icon: <Eraser className="w-4 h-4" /> },
     { id: 'devices', labelBn: 'ডিভাইস', labelEn: 'Devices', icon: <Printer className="w-4 h-4" /> },
     { id: 'qr', labelBn: 'QR ও লিংক', labelEn: 'QR & Link', icon: <QrCode className="w-4 h-4" /> },
     { id: 'billing', labelBn: 'বিল ও পেমেন্ট', labelEn: 'Billing', icon: <Wallet className="w-4 h-4" /> },
@@ -1053,50 +1045,6 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                 </div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* ==================== 1B. DOCUMENT SCANNER PRO ==================== */}
-        {activeTab === 'scanner' && (
-          <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-3 sm:p-5">
-            <DocumentScannerTool
-              lang={lang}
-              onBack={() => setActiveTab('overview')}
-              sendToPrintLabel={
-                isBn ? 'মুদ্রণ কিউতে পাঠান' : 'Send to Mudron Print Queue'
-              }
-              onSendToPrint={(file, pageCount) => {
-                setPrefilledOrder({ file, pageCount });
-                setCounterModalOpen(true);
-                showToast(
-                  isBn
-                    ? `স্ক্যান করা PDF (${toBnNumber(pageCount)} পৃষ্ঠা) প্রিন্ট অর্ডারে যুক্ত হয়েছে`
-                    : `Scanned PDF (${pageCount} page${pageCount === 1 ? '' : 's'}) loaded for printing`
-                );
-              }}
-            />
-          </div>
-        )}
-
-        {/* ==================== 1C. WATERMARK REMOVER ==================== */}
-        {activeTab === 'watermark' && (
-          <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-3 sm:p-5">
-            <WatermarkRemoveTool
-              lang={lang}
-              onBack={() => setActiveTab('overview')}
-              sendToPrintLabel={
-                isBn ? 'মুদ্রণ কিউতে পাঠান' : 'Send to Mudron Print Queue'
-              }
-              onSendToPrint={(file, pageCount) => {
-                setPrefilledOrder({ file, pageCount });
-                setCounterModalOpen(true);
-                showToast(
-                  isBn
-                    ? `পরিষ্কার করা PDF (${toBnNumber(pageCount)} পৃষ্ঠা) প্রিন্ট অর্ডারে যুক্ত হয়েছে`
-                    : `Cleaned PDF (${pageCount} page${pageCount === 1 ? '' : 's'}) loaded for printing`
-                );
-              }}
-            />
           </div>
         )}
 
