@@ -61,6 +61,42 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
 
   const [localMode, setLocalMode] = useState(false);
 
+  // Live order status polling for real-time Auto-Print progress on mobile
+  useEffect(() => {
+    if (!submittedOrder || localMode) return;
+    if (submittedOrder.status === 'completed' || submittedOrder.status === 'cancelled') return;
+    let cancelled = false;
+    const poll = async () => {
+      const res = await mudronFetchJson<{
+        order?: {
+          id: string;
+          status: MudronPrintOrder['status'];
+          assignedPrinterName?: string | null;
+          completedAt?: number | null;
+        };
+      }>(`/api/mudron/public/orders/${encodeURIComponent(submittedOrder.id)}`);
+      if (cancelled || !res.ok || !res.data.order) return;
+      const latest = res.data.order;
+      setSubmittedOrder((prev) =>
+        prev && prev.id === latest.id
+          ? {
+              ...prev,
+              status: latest.status,
+              assignedPrinterName: latest.assignedPrinterName || prev.assignedPrinterName,
+              completedAt: latest.completedAt || prev.completedAt,
+            }
+          : prev
+      );
+    };
+    const id = window.setInterval(() => {
+      void poll();
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [submittedOrder?.id, submittedOrder?.status, localMode]);
+
   useEffect(() => {
     (async () => {
       const res = await mudronFetchJson<PublicShopInfo>(
@@ -91,13 +127,62 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
     })();
   }, [shopSlug]);
 
+  const compressImageIfNeeded = async (input: File): Promise<File> => {
+    if (!input.type.startsWith('image/') || input.size <= 2_200_000) return input;
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(input);
+      img.onload = () => {
+        try {
+          const maxSide = 2200;
+          const ratio = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(objUrl);
+            resolve(input);
+            return;
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objUrl);
+              if (!blob) {
+                resolve(input);
+                return;
+              }
+              const baseName = input.name.replace(/\.[^.]+$/, '') || 'photo';
+              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.86
+          );
+        } catch {
+          URL.revokeObjectURL(objUrl);
+          resolve(input);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(input);
+      };
+      img.src = objUrl;
+    });
+  };
+
   const handleFileChange = async (picked: File | null) => {
     setError('');
-    setFile(picked);
     if (!picked) {
+      setFile(null);
       setPageCount(1);
       return;
     }
+    const readyFile = await compressImageIfNeeded(picked);
+    setFile(readyFile);
     if (picked.type === 'application/pdf' || picked.name.toLowerCase().endsWith('.pdf')) {
       try {
         const buf = await picked.arrayBuffer();
@@ -209,13 +294,25 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
   });
 
   if (submittedOrder) {
+    const isCompleted = submittedOrder.status === 'completed';
+    const isPrinting = submittedOrder.status === 'printing';
+    const isCancelled = submittedOrder.status === 'cancelled';
+
     return (
       <div className="min-h-screen bg-[#F4F7FC] flex items-center justify-center p-4 font-sans">
         <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-[#DCE6F5] overflow-hidden text-center">
-          <div className="bg-emerald-600 text-white py-5 px-6 space-y-1">
+          <div className={`${isCancelled ? 'bg-rose-600' : isCompleted ? 'bg-emerald-600' : 'bg-[#2563EB]'} text-white py-5 px-6 space-y-1 transition-colors`}>
             <CheckCircle2 className="w-10 h-10 mx-auto" />
-            <h1 className="text-lg font-black">আপনার অর্ডার সফলভাবে জমা হয়েছে!</h1>
-            <p className="text-xs text-emerald-100">{shop.shopName}</p>
+            <h1 className="text-lg font-black">
+              {isCompleted
+                ? 'প্রিন্ট সম্পন্ন! কাগজ সংগ্রহ করুন'
+                : isPrinting
+                ? 'প্রিন্ট হচ্ছে... একটু অপেক্ষা করুন'
+                : isCancelled
+                ? 'অর্ডারটি বাতিল হয়েছে'
+                : 'আপনার অর্ডার সফলভাবে জমা হয়েছে!'}
+            </h1>
+            <p className="text-xs text-white/90">{shop.shopName}</p>
           </div>
           <div className="p-6 space-y-4">
             <div className="inline-block px-7 py-4 rounded-2xl bg-blue-50 border-2 border-blue-200">
@@ -224,6 +321,33 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 #{toBnNumber(submittedOrder.tokenNumber)}
               </div>
             </div>
+
+            {!isCancelled && (
+              <div className="grid grid-cols-3 gap-2 text-[10.5px] font-bold">
+                <div className="rounded-xl p-2 bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ১. অর্ডার গৃহীত
+                </div>
+                <div
+                  className={`rounded-xl p-2 border ${
+                    isPrinting || isCompleted
+                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                      : 'bg-slate-50 text-slate-400 border-slate-200'
+                  }`}
+                >
+                  {isPrinting ? '২. প্রিন্ট হচ্ছে...' : '২. প্রিন্টারে যাচ্ছে'}
+                </div>
+                <div
+                  className={`rounded-xl p-2 border ${
+                    isCompleted
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-50 text-slate-400 border-slate-200'
+                  }`}
+                >
+                  ৩. সম্পন্ন
+                </div>
+              </div>
+            )}
+
             <div className="rounded-2xl bg-[#F4F7FC] p-4 text-xs text-slate-700 space-y-1.5 text-left">
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">ফাইল:</span>
@@ -235,14 +359,28 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                   {submittedOrder.paperSize} · {submittedOrder.colorMode === 'color' ? 'রঙিন' : 'সাদা-কালো'} · {toBnNumber(submittedOrder.copies)} কপি
                 </span>
               </div>
+              {submittedOrder.assignedPrinterName && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">প্রিন্টার:</span>
+                  <span className="font-bold text-blue-700 truncate">{submittedOrder.assignedPrinterName}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-slate-500">মোট বিল:</span>
                 <span className="font-black text-blue-700">{formatCurrency(submittedOrder.totalPrice, 'bn')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">অবস্থা:</span>
-                <span className="font-bold text-emerald-700">
-                  {submittedOrder.status === 'printing' ? 'স্বয়ংক্রিয়ভাবে প্রিন্টে পাঠানো হয়েছে' : 'কাউন্টার অনুমোদনের অপেক্ষায়'}
+                <span className={`font-bold ${isCompleted ? 'text-emerald-700' : isPrinting ? 'text-blue-700' : isCancelled ? 'text-rose-700' : 'text-amber-700'}`}>
+                  {isCompleted
+                    ? 'প্রিন্ট সম্পন্ন হয়েছে!'
+                    : isPrinting
+                    ? 'স্বয়ংক্রিয়ভাবে প্রিন্টারে পাঠানো হয়েছে'
+                    : isCancelled
+                    ? 'বাতিল হয়েছে'
+                    : shop.autoPrint
+                    ? 'প্রিন্টারে পাঠানো হচ্ছে...'
+                    : 'কাউন্টার অনুমোদনের অপেক্ষায়'}
                 </span>
               </div>
             </div>
@@ -281,8 +419,20 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
                 মুদ্রণ · সেল্ফ প্রিন্ট
               </span>
             </div>
-            <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-white/20">
-              {shop.onlinePrinterCount > 0 ? '● প্রিন্টার চালু' : '● কাউন্টার কিউ'}
+            <span
+              className={`text-[10.5px] font-bold px-2.5 py-0.5 rounded-full ${
+                shop.autoPrint && shop.onlinePrinterCount > 0
+                  ? 'bg-emerald-500/90 text-white'
+                  : shop.autoPrint
+                  ? 'bg-amber-400/90 text-slate-900'
+                  : 'bg-white/20 text-white'
+              }`}
+            >
+              {shop.autoPrint
+                ? shop.onlinePrinterCount > 0
+                  ? '● অটো প্রিন্ট চালু'
+                  : '● অটো প্রিন্ট রেডি'
+                : '● কাউন্টার অনুমোদন'}
             </span>
           </div>
           <h1 className="text-xl font-black tracking-tight">{shop.shopName}</h1>
@@ -515,7 +665,13 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
             className="w-full py-3.5 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-black shadow-md disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
           >
             <Printer className="w-4 h-4" />
-            <span>{submitting ? 'আপলোড হচ্ছে...' : 'প্রিন্ট অর্ডার কনফার্ম করুন'}</span>
+            <span>
+              {submitting
+                ? 'প্রিন্টারে পাঠানো হচ্ছে...'
+                : shop.autoPrint
+                ? 'এখনই প্রিন্ট করুন (অটো প্রিন্ট)'
+                : 'প্রিন্ট অর্ডার পাঠান'}
+            </span>
           </button>
 
           <div className="flex items-center justify-center gap-1.5 text-[10.5px] font-semibold text-slate-400">

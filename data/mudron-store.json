@@ -1,0 +1,41 @@
+{
+  "shop": {
+    "shopName": "TAWAKKUL CORNER",
+    "shopSlug": "tawakkul-corner",
+    "address": "BESIDE KOBI NAZRUL SCHOOL, CHATIR BAZAR, TEPIRBARI, SREEPUR, GAZIPUR",
+    "phone": "+8801636505640",
+    "email": "rakibulhasantohin@gmail.com",
+    "autoPrint": true,
+    "autoDeleteAfterPrint": true,
+    "soundEnabled": true,
+    "allowCash": true,
+    "allowBkash": true,
+    "bkashNumber": "01636505640",
+    "bkashType": "personal",
+    "allowNagad": true,
+    "nagadNumber": "01636505640",
+    "pricing": {
+      "bwSingle": 3,
+      "bwDouble": 5,
+      "colorSingle": 10,
+      "colorDouble": 16,
+      "legalMultiplier": 1.25,
+      "a3Multiplier": 2,
+      "photoPrintPrice": 25
+    },
+    "referralCode": "NEXT-4122E6",
+    "deviceLimit": 2,
+    "monthlyFeePerDevice": 300,
+    "subscriptionExpiresAt": "2027-01-29T07:43:27.264Z",
+    "dismissedAutoPrintBanner": false
+  },
+  "orders": [],
+  "devices": [],
+  "activePairing": {
+    "code": "488704",
+    "createdAt": 1798530246127,
+    "expiresAt": 1798531146127,
+    "used": false
+  },
+  "nextTokenNumber": 1
+}

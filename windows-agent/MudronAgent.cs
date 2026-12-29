@@ -1367,7 +1367,7 @@ namespace NextStudioMudronAgent
                 {
                     UpdateTray(false);
                 }
-                Thread.Sleep(3500);
+                Thread.Sleep(1800);
             }
         }
 

@@ -830,6 +830,24 @@ export function registerMudronRoutes(app: Express): void {
     });
   });
 
+  // Public order status endpoint for live mobile QR tracking
+  app.get('/api/mudron/public/orders/:id', (req: Request, res: Response) => {
+    const order = store.orders.find((o) => o.id === req.params.id);
+    if (!order) {
+      res.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    res.json({
+      order: {
+        id: order.id,
+        tokenNumber: order.tokenNumber,
+        status: order.status,
+        assignedPrinterName: order.assignedPrinterName || null,
+        completedAt: order.completedAt || null,
+      },
+    });
+  });
+
   // Update shop settings, pricing, payment methods, auto-print
   app.patch('/api/mudron/settings', (req: Request, res: Response) => {
     const body = (req.body || {}) as Partial<MudronShopSettings>;
@@ -1089,14 +1107,24 @@ export function registerMudronRoutes(app: Express): void {
     res.json({ ok: true });
   });
 
-  // Create 6-digit Pairing Code for connecting a PC Windows Print Agent
-  app.post('/api/mudron/pairing/create', (_req: Request, res: Response) => {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+  // Create (or reuse active) 6-digit Pairing Code for connecting a PC Windows Print Agent
+  app.post('/api/mudron/pairing/create', (req: Request, res: Response) => {
     const now = Date.now();
+    const forceNew = Boolean(req.body && (req.body as { forceNew?: boolean }).forceNew === true);
+    if (
+      !forceNew &&
+      store.activePairing &&
+      !store.activePairing.used &&
+      store.activePairing.expiresAt > now + 60_000
+    ) {
+      res.json({ pairing: store.activePairing });
+      return;
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
     store.activePairing = {
       code,
       createdAt: now,
-      expiresAt: now + 15 * 60 * 1000, // 15 min validity
+      expiresAt: now + 24 * 60 * 60 * 1000, // 24h validity
       used: false,
     };
     saveStore();
