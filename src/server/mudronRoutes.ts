@@ -227,6 +227,24 @@ function normalizePaperSize(v: unknown): MudronPaperSize {
   return 'A4';
 }
 
+function isVirtualPrinterName(name: string): boolean {
+  const n = name.toLowerCase();
+  return (
+    n.includes('print to pdf') ||
+    n.includes('xps document') ||
+    n.includes('onenote') ||
+    n.includes('fax') ||
+    n.includes('pdf writer') ||
+    n.includes('pdfcreator') ||
+    n.includes('cutepdf') ||
+    n.includes('dopdf') ||
+    n.includes('nitro pdf') ||
+    n.includes('foxit reader pdf') ||
+    n.includes('adobe pdf') ||
+    n.includes('send to')
+  );
+}
+
 function findMatchingEnabledPrinter(
   colorMode: MudronColorMode,
   paperSize: MudronPaperSize
@@ -235,7 +253,7 @@ function findMatchingEnabledPrinter(
   for (const device of store.devices) {
     if (now - device.lastSeenAt >= DEVICE_ONLINE_WINDOW_MS) continue;
     for (const printer of device.printers) {
-      if (!printer.enabled || printer.status === 'offline') continue;
+      if (!printer.enabled || printer.status === 'offline' || isVirtualPrinterName(printer.name)) continue;
       const supportsColor =
         colorMode === 'bw'
           ? printer.type === 'bw' || printer.type === 'both' || printer.type === 'color'

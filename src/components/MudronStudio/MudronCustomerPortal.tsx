@@ -128,7 +128,17 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
   }, [shopSlug]);
 
   const compressImageIfNeeded = async (input: File): Promise<File> => {
-    if (!input.type.startsWith('image/') || input.size <= 2_200_000) return input;
+    const lowerName = input.name.toLowerCase();
+    const isImage = input.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|gif)$/i.test(lowerName);
+    if (!isImage) return input;
+    const mustConvert =
+      input.type === 'image/webp' ||
+      lowerName.endsWith('.webp') ||
+      input.type === 'image/avif' ||
+      lowerName.endsWith('.avif') ||
+      input.type === 'image/heic' ||
+      lowerName.endsWith('.heic');
+    if (!mustConvert && input.size <= 2_200_000) return input;
     return new Promise((resolve) => {
       const img = new Image();
       const objUrl = URL.createObjectURL(input);

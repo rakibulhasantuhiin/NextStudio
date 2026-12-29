@@ -610,9 +610,63 @@ namespace NextStudioMudronAgent
             return string.IsNullOrEmpty(s) ? "printer" : s;
         }
 
+        public static bool IsVirtualPrinter(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return true;
+            string n = name.ToLowerInvariant();
+            return n.Contains("print to pdf")
+                || n.Contains("xps document")
+                || n.Contains("onenote")
+                || n.Contains("fax")
+                || n.Contains("pdf writer")
+                || n.Contains("pdfcreator")
+                || n.Contains("cutepdf")
+                || n.Contains("dopdf")
+                || n.Contains("nitro pdf")
+                || n.Contains("foxit reader pdf")
+                || n.Contains("adobe pdf")
+                || n.Contains("send to");
+        }
+
+        public static string PickPhysicalPrinter(string preferredName)
+        {
+            if (!string.IsNullOrEmpty(preferredName) && !IsVirtualPrinter(preferredName))
+            {
+                return preferredName;
+            }
+            try
+            {
+                string defName = (new PrinterSettings()).PrinterName;
+                if (!string.IsNullOrEmpty(defName) && !IsVirtualPrinter(defName))
+                {
+                    return defName;
+                }
+            }
+            catch { }
+
+            try
+            {
+                string firstPhysical = "";
+                foreach (string name in PrinterSettings.InstalledPrinters)
+                {
+                    if (string.IsNullOrEmpty(name) || IsVirtualPrinter(name)) continue;
+                    string lower = name.ToLowerInvariant();
+                    if (lower.Contains("canon") || lower.Contains("epson") || lower.Contains("hp") || lower.Contains("brother"))
+                    {
+                        return name;
+                    }
+                    if (string.IsNullOrEmpty(firstPhysical)) firstPhysical = name;
+                }
+                if (!string.IsNullOrEmpty(firstPhysical)) return firstPhysical;
+            }
+            catch { }
+            return "";
+        }
+
         private static string FindSumatraPdf()
         {
             string[] candidates = new string[] {
+                Path.Combine(SystemIntegration.InstallDir, "SumatraPDF.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"SumatraPDF\SumatraPDF.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"SumatraPDF\SumatraPDF.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"SumatraPDF\SumatraPDF.exe")
@@ -624,21 +678,101 @@ namespace NextStudioMudronAgent
             return null;
         }
 
+        public static string EnsureSumatraPdf()
+        {
+            string existing = FindSumatraPdf();
+            if (!string.IsNullOrEmpty(existing)) return existing;
+
+            try
+            {
+                SystemIntegration.EnsureDirectories();
+                string zipPath = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp.zip");
+                string extractDir = Path.Combine(SystemIntegration.InstallDir, "sumatra-tmp");
+                string outExe = Path.Combine(SystemIntegration.InstallDir, "SumatraPDF.exe");
+
+                string url = Environment.Is64BitOperatingSystem
+                    ? "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2-64.zip"
+                    : "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2.zip";
+
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192);
+                }
+                catch { }
+
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "Mozilla/5.0");
+                    wc.DownloadFile(url, zipPath);
+                }
+
+                if (Directory.Exists(extractDir))
+                {
+                    try { Directory.Delete(extractDir, true); } catch { }
+                }
+                Directory.CreateDirectory(extractDir);
+
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "powershell.exe";
+                psi.Arguments = string.Format(
+                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"Expand-Archive -LiteralPath '{0}' -DestinationPath '{1}' -Force\"",
+                    zipPath.Replace("'", "''"),
+                    extractDir.Replace("'", "''")
+                );
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                psi.CreateNoWindow = true;
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null) p.WaitForExit(30000);
+                }
+
+                string[] found = Directory.GetFiles(extractDir, "SumatraPDF*.exe", SearchOption.AllDirectories);
+                if (found.Length > 0)
+                {
+                    File.Copy(found[0], outExe, true);
+                }
+
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                try { if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true); } catch { }
+
+                if (File.Exists(outExe)) return outExe;
+            }
+            catch { }
+            return null;
+        }
+
+        private static string FindAdobeReader()
+        {
+            string[] candidates = new string[] {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Adobe\Acrobat DC\Acrobat\Acrobat.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Adobe\Acrobat Reader DC\Reader\AcroRd32.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Adobe\Acrobat Reader DC\Reader\AcroRd32.exe")
+            };
+            foreach (string c in candidates)
+            {
+                if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
+            }
+            return null;
+        }
+
         public static void PrintFile(string filePath, string printerName, int copies, bool isColor, bool isDuplex, string paperSize)
         {
             if (copies < 1) copies = 1;
-            string ext = (Path.GetExtension(filePath) ?? "").ToLowerInvariant();
-            bool isImage = (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif" || ext == ".webp");
+            string targetPrinter = PickPhysicalPrinter(printerName);
+            if (string.IsNullOrEmpty(targetPrinter))
+            {
+                throw new Exception("No physical printer found (virtual PDF/XPS/OneNote printers are blocked to prevent Save-As popups).");
+            }
 
-            if (isImage && ext != ".webp")
+            string ext = (Path.GetExtension(filePath) ?? "").ToLowerInvariant();
+            bool isImage = (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif");
+
+            if (isImage)
             {
                 using (Image img = Image.FromFile(filePath))
                 using (PrintDocument doc = new PrintDocument())
                 {
-                    if (!string.IsNullOrEmpty(printerName))
-                    {
-                        doc.PrinterSettings.PrinterName = printerName;
-                    }
+                    doc.PrinterSettings.PrinterName = targetPrinter;
                     doc.PrinterSettings.Copies = (short)Math.Min(99, copies);
                     doc.DefaultPageSettings.Color = isColor;
                     if (isDuplex && doc.PrinterSettings.CanDuplex)
@@ -680,40 +814,50 @@ namespace NextStudioMudronAgent
                 return;
             }
 
-            string sumatra = FindSumatraPdf();
-            if (!string.IsNullOrEmpty(sumatra) && ext == ".pdf")
+            if (ext == ".pdf")
             {
-                string settings = copies + "x";
-                settings += isColor ? ",color" : ",monochrome";
-                if (isDuplex) settings += ",duplexlong";
-                if (!string.IsNullOrEmpty(paperSize)) settings += ",paper=" + paperSize;
-
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = sumatra;
-                psi.Arguments = string.Format("-print-to \"{0}\" -print-settings \"{1}\" -silent \"{2}\"", printerName, settings, filePath);
-                psi.WindowStyle = ProcessWindowStyle.Hidden;
-                psi.CreateNoWindow = true;
-                using (Process proc = Process.Start(psi))
+                string sumatra = EnsureSumatraPdf();
+                if (!string.IsNullOrEmpty(sumatra))
                 {
-                    if (proc != null) proc.WaitForExit(60000);
+                    string settings = copies + "x,fit";
+                    settings += isColor ? ",color" : ",monochrome";
+                    if (isDuplex) settings += ",duplexlong";
+                    if (!string.IsNullOrEmpty(paperSize)) settings += ",paper=" + paperSize;
+
+                    ProcessStartInfo psi = new ProcessStartInfo();
+                    psi.FileName = sumatra;
+                    psi.Arguments = string.Format("-print-to \"{0}\" -print-settings \"{1}\" -silent \"{2}\"", targetPrinter, settings, filePath);
+                    psi.WindowStyle = ProcessWindowStyle.Hidden;
+                    psi.CreateNoWindow = true;
+                    using (Process proc = Process.Start(psi))
+                    {
+                        if (proc != null) proc.WaitForExit(60000);
+                    }
+                    return;
                 }
-                return;
+
+                string adobe = FindAdobeReader();
+                if (!string.IsNullOrEmpty(adobe))
+                {
+                    for (int i = 0; i < copies; i++)
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = adobe;
+                        psi.Arguments = string.Format("/n /t \"{0}\" \"{1}\"", filePath, targetPrinter);
+                        psi.WindowStyle = ProcessWindowStyle.Hidden;
+                        psi.CreateNoWindow = true;
+                        using (Process proc = Process.Start(psi))
+                        {
+                            if (proc != null) proc.WaitForExit(45000);
+                        }
+                    }
+                    return;
+                }
+
+                throw new Exception("Silent PDF engine (SumatraPDF) could not be downloaded. Check internet connection.");
             }
 
-            // Fallback Shell PrintTo
-            for (int i = 0; i < copies; i++)
-            {
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = filePath;
-                psi.Verb = "PrintTo";
-                psi.Arguments = "\"" + printerName + "\"";
-                psi.UseShellExecute = true;
-                psi.WindowStyle = ProcessWindowStyle.Hidden;
-                using (Process proc = Process.Start(psi))
-                {
-                    if (proc != null) proc.WaitForExit(45000);
-                }
-            }
+            throw new Exception("Unsupported file type for silent auto-print: " + ext);
         }
     }
 
@@ -1318,6 +1462,9 @@ namespace NextStudioMudronAgent
         private void StartWorker()
         {
             stopRequested = false;
+            Thread pdfWarm = new Thread(delegate { try { PrinterHelper.EnsureSumatraPdf(); } catch { } });
+            pdfWarm.IsBackground = true;
+            pdfWarm.Start();
             if (workerThread != null && workerThread.IsAlive) return;
             workerThread = new Thread(WorkerLoop);
             workerThread.IsBackground = true;
