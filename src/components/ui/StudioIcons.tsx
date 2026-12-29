@@ -96,6 +96,48 @@ export function StudioServiceIcon({
         </svg>
       );
 
+    /* 3D clay cobalt printer + crisp white paper sheet + green online dot (Mudron) */
+    case 'mudron':
+      return (
+        <svg viewBox="0 0 36 36" className={className} fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}-body`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#60A5FA" />
+              <stop offset="55%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#1E3A8A" />
+            </linearGradient>
+            <linearGradient id={`${uid}-paper`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="100%" stopColor="#DCE8FC" />
+            </linearGradient>
+            <radialGradient id={`${uid}-led`} cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#86EFAC" />
+              <stop offset="100%" stopColor="#16A34A" />
+            </radialGradient>
+            <radialGradient id={`${uid}-sh`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#1E3A5F" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#1E3A5F" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="18" cy="31.5" rx="11.5" ry="2.2" fill={`url(#${uid}-sh)`} />
+          {/* Top input paper */}
+          <rect x="11" y="4.5" width="14" height="9" rx="2" fill={`url(#${uid}-paper)`} stroke="#BFDBFE" strokeWidth="0.9" />
+          {/* Printer main clay chassis */}
+          <rect x="5" y="11" width="26" height="14" rx="4.5" fill={`url(#${uid}-body)`} />
+          <rect x="7" y="12.6" width="17" height="2.4" rx="1.2" fill="#FFFFFF" fillOpacity="0.32" />
+          {/* Online status LED */}
+          <circle cx="26.2" cy="15.2" r="2" fill={`url(#${uid}-led)`} stroke="#FFFFFF" strokeWidth="0.8" />
+          {/* Output tray dark slot */}
+          <rect x="9.5" y="20" width="17" height="3.2" rx="1.4" fill="#0F172A" fillOpacity="0.45" />
+          {/* Emerging printed sheet with micro QR blocks */}
+          <rect x="11" y="21.2" width="14" height="9.2" rx="1.8" fill={`url(#${uid}-paper)`} stroke="#BFDBFE" strokeWidth="0.8" />
+          <rect x="13.5" y="23.4" width="3" height="3" rx="0.5" fill="#2563EB" />
+          <rect x="17.8" y="23.8" width="4.8" height="1.2" rx="0.6" fill="#64748B" fillOpacity="0.6" />
+          <rect x="17.8" y="26" width="3.5" height="1.2" rx="0.6" fill="#64748B" fillOpacity="0.45" />
+          <rect x="13.5" y="27.2" width="2.2" height="1.6" rx="0.4" fill="#2563EB" fillOpacity="0.7" />
+        </svg>
+      );
+
     /* 3D clay magic orb + sparkle wand (AI Photo Editor) */
     case 'photo-editor':
       return (

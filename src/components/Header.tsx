@@ -106,6 +106,13 @@ export const Header: React.FC<HeaderProps> = ({
       shortBn: 'কাস্টম',
     },
     {
+      id: 'mudron',
+      labelEn: 'Mudron',
+      labelBn: 'মুদ্রণ',
+      shortEn: 'Mudron',
+      shortBn: 'মুদ্রণ',
+    },
+    {
       id: 'photo-editor',
       labelEn: 'AI Photo Editor',
       labelBn: 'ফটো এডিটর',
@@ -466,7 +473,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="h-5 w-px bg-[#E6EDF7] dark:bg-slate-700 mx-1" />
 
           {/* Resize Shortcut */}
-          {onResizeClick && mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (
+          {onResizeClick && mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && mode !== 'mudron' && (
             <button
               type="button"
               onClick={onResizeClick}

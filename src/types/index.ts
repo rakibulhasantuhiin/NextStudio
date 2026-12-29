@@ -3,10 +3,12 @@ import { ReadyDocState } from './readyDocs';
 export * from './cv';
 export * from './readyDocs';
 export * from './customStudio';
+export * from './mudron';
 
 export type StudioMode =
-  | 'photo-editor'
   | 'custom'
+  | 'mudron'
+  | 'photo-editor'
   | 'passport'
   | 'bg-remover'
   | 'photoprint'

@@ -30,6 +30,8 @@ import { DocumentControls } from './components/DocumentStudio/DocumentControls';
 import { DocumentEditorModal } from './components/DocumentStudio/DocumentEditorModal';
 import { Header } from './components/Header';
 import { LaminationControls } from './components/LaminationStudio/LaminationControls';
+import { MudronCustomerPortal } from './components/MudronStudio/MudronCustomerPortal';
+import { MudronWorkspace } from './components/MudronStudio/MudronWorkspace';
 import { NidControls } from './components/NidStudio/NidControls';
 import { NidEditorModal } from './components/NidStudio/NidEditorModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -249,8 +251,36 @@ function areSnapshotsEqual(
 }
 
 export default function App() {
+  const mudronShopSlug = (() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const slug = new URLSearchParams(window.location.search).get('mudron_shop');
+      return slug && slug.trim() ? slug.trim() : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  if (mudronShopSlug) {
+    return <MudronCustomerPortal shopSlug={mudronShopSlug} />;
+  }
+
+  return <NextStudioDesktopApp />;
+}
+
+function NextStudioDesktopApp() {
   // 1. Initial State Setup - Default Language English ('en')
-  const [mode, setMode] = useState<StudioMode>('passport');
+  const [mode, setMode] = useState<StudioMode>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const requestedMode = new URLSearchParams(window.location.search).get('mode');
+        if (requestedMode === 'mudron') return 'mudron';
+      } catch {
+        // ignore
+      }
+    }
+    return 'passport';
+  });
   const [lang, setLang] = useState<'bn' | 'en'>(() => {
     try {
       const explicitLang =
@@ -4194,7 +4224,7 @@ export default function App() {
 
   const handleDownloadPdf = async (overrideDocPages?: DocumentPageItem[]) => {
     const effectiveMode: StudioMode = overrideDocPages ? 'document' : mode;
-    if (effectiveMode === 'tools' || effectiveMode === 'photo-editor' || effectiveMode === 'bg-remover') return;
+    if (effectiveMode === 'tools' || effectiveMode === 'photo-editor' || effectiveMode === 'bg-remover' || effectiveMode === 'mudron') return;
     if (effectiveMode === 'custom') {
       const exportNode = document.getElementById('custom-clean-export-node');
       if (!exportNode) return;
@@ -4301,7 +4331,7 @@ export default function App() {
   };
 
   const handleDownloadImage = async (format: 'png' | 'jpeg') => {
-    if (mode === 'tools' || mode === 'photo-editor' || mode === 'bg-remover') return;
+    if (mode === 'tools' || mode === 'photo-editor' || mode === 'bg-remover' || mode === 'mudron') return;
     const ext = format === 'png' ? 'png' : 'jpg';
     if (mode === 'custom') {
       const exportNode = document.getElementById('custom-clean-export-node');
@@ -6099,6 +6129,11 @@ export default function App() {
       labelBn: 'কাস্টম',
     },
     {
+      id: 'mudron',
+      labelEn: 'Mudron',
+      labelBn: 'মুদ্রণ',
+    },
+    {
       id: 'photo-editor',
       labelEn: 'Photo Editor',
       labelBn: 'ফটো এডিটর',
@@ -6194,7 +6229,7 @@ export default function App() {
         />
 
         {/* Mobile Tab Switcher Bar (Visible only on < lg screens for print/document modes) */}
-        {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (
+        {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && mode !== 'mudron' && (
         <div className="lg:hidden no-print sticky top-[91px] z-30 glass-bar px-3 py-1.5 flex items-center justify-center">
           <div className="grid grid-cols-2 gap-1 glass-track p-1 rounded-xl w-full max-w-md">
             <button
@@ -6289,7 +6324,7 @@ export default function App() {
                     onClick={() => {
                       setMode(service.id);
                       setMobileTab('preview');
-                      if (service.id !== 'tools' && service.id !== 'photo-editor' && service.id !== 'bg-remover') {
+                      if (service.id !== 'tools' && service.id !== 'photo-editor' && service.id !== 'bg-remover' && service.id !== 'mudron') {
                         setIsCanvaDrawerOpen(true);
                       }
                     }}
@@ -6315,7 +6350,7 @@ export default function App() {
               })}
             </div>
 
-            {mode !== 'tools' && (
+            {mode !== 'tools' && mode !== 'mudron' && (
               <div className="flex flex-col items-center pt-2.5 mt-2 border-t border-[#E6EDF7] dark:border-slate-800">
                 <button
                   type="button"
@@ -6341,7 +6376,11 @@ export default function App() {
             )}
           </nav>
 
-          {mode === 'photo-editor' ? (
+          {mode === 'mudron' ? (
+            <div key="mudron-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
+              <MudronWorkspace lang={lang} />
+            </div>
+          ) : mode === 'photo-editor' ? (
             <div key="photo-editor-workspace" className="flex-1 flex flex-col overflow-hidden w-full studio-stage-enter">
               <AiPhotoEditorWorkspace
                 lang={lang}
@@ -7651,7 +7690,7 @@ export default function App() {
       />
 
       {/* Mobile Sticky Bottom Action Bar (Mobile Only — Hidden in Tools, Remove BG & AI Photo Editor modes) */}
-      {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && (
+      {mode !== 'tools' && mode !== 'photo-editor' && mode !== 'bg-remover' && mode !== 'mudron' && (
       <div className="lg:hidden no-print fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-b-0 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] px-3 flex items-center justify-between gap-2 shadow-2xl">
         {mode === 'passport' && photos.length > 0 && (
           <button

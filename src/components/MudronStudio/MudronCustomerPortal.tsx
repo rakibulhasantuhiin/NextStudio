@@ -1,0 +1,483 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { PDFDocument } from 'pdf-lib';
+import {
+  CheckCircle2,
+  FileText,
+  Printer,
+  RefreshCw,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import {
+  MudronColorMode,
+  MudronPaperSize,
+  MudronPaymentMethod,
+  MudronPricingConfig,
+  MudronPrintOrder,
+  MudronSideMode,
+} from '../../types/mudron';
+import { calculateMudronPrice, formatBytes, formatCurrency, toBnNumber } from '../../utils/mudronUtils';
+
+interface PublicShopInfo {
+  shopName: string;
+  shopSlug: string;
+  address: string;
+  phone: string;
+  autoPrint: boolean;
+  allowCash: boolean;
+  allowBkash: boolean;
+  bkashNumber: string;
+  bkashType: 'personal' | 'merchant';
+  allowNagad: boolean;
+  nagadNumber: string;
+  pricing: MudronPricingConfig;
+  onlinePrinterCount: number;
+}
+
+export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug }) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [shop, setShop] = useState<PublicShopInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [file, setFile] = useState<File | null>(null);
+  const [pageCount, setPageCount] = useState(1);
+  const [copies, setCopies] = useState(1);
+  const [paperSize, setPaperSize] = useState<MudronPaperSize>('A4');
+  const [colorMode, setColorMode] = useState<MudronColorMode>('color');
+  const [sideMode, setSideMode] = useState<MudronSideMode>('single');
+  const [paymentMethod, setPaymentMethod] = useState<MudronPaymentMethod>('cash');
+  const [trxId, setTrxId] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedOrder, setSubmittedOrder] = useState<MudronPrintOrder | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const resp = await fetch(`/api/mudron/public/shop/${encodeURIComponent(shopSlug)}`);
+        if (!resp.ok) throw new Error('দোকানের তথ্য পাওয়া যায়নি।');
+        const data = (await resp.json()) as PublicShopInfo;
+        setShop(data);
+        if (data.allowCash) setPaymentMethod('cash');
+        else if (data.allowBkash) setPaymentMethod('bkash');
+        else if (data.allowNagad) setPaymentMethod('nagad');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Server error');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [shopSlug]);
+
+  const handleFileChange = async (picked: File | null) => {
+    setError('');
+    setFile(picked);
+    if (!picked) {
+      setPageCount(1);
+      return;
+    }
+    if (picked.type === 'application/pdf' || picked.name.toLowerCase().endsWith('.pdf')) {
+      try {
+        const buf = await picked.arrayBuffer();
+        const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
+        setPageCount(Math.max(1, doc.getPageCount()));
+      } catch {
+        setPageCount(1);
+      }
+    } else {
+      setPageCount(1);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) {
+      setError('অনুগ্রহ করে আপনার PDF বা ছবি ফাইল সিলেক্ট করুন।');
+      return;
+    }
+    if ((paymentMethod === 'bkash' || paymentMethod === 'nagad') && !trxId.trim()) {
+      setError('অনুগ্রহ করে বিকাশ/নগদ TrxID লিখুন অথবা কাউন্টারে ক্যাশ বেছে নিন।');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('fileName', file.name);
+      fd.append('pageCount', String(pageCount));
+      fd.append('copies', String(copies));
+      fd.append('paperSize', paperSize);
+      fd.append('colorMode', colorMode);
+      fd.append('sideMode', sideMode);
+      fd.append('paymentMethod', paymentMethod);
+      fd.append('source', 'qr');
+      if (trxId.trim()) fd.append('trxId', trxId.trim());
+      if (customerName.trim()) fd.append('customerName', customerName.trim());
+      if (customerPhone.trim()) fd.append('customerPhone', customerPhone.trim());
+
+      const resp = await fetch('/api/mudron/orders', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok || !data.order) {
+        throw new Error(data.error || 'অর্ডার জমা দিতে সমস্যা হয়েছে।');
+      }
+      setSubmittedOrder(data.order);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FC] flex items-center justify-center p-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-600">
+          <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
+          <span>লোড হচ্ছে...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!shop) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FC] flex items-center justify-center p-4">
+        <div className="max-w-sm w-full bg-white rounded-3xl p-6 text-center shadow-sm border border-[#E6EDF7] space-y-2">
+          <h1 className="text-base font-extrabold text-slate-900">দোকান খুঁজে পাওয়া যায়নি</h1>
+          <p className="text-xs text-slate-500">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const price = calculateMudronPrice(shop.pricing, {
+    pageCount,
+    copies,
+    paperSize,
+    colorMode,
+    sideMode,
+  });
+
+  if (submittedOrder) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FC] flex items-center justify-center p-4 font-sans">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-[#DCE6F5] overflow-hidden text-center">
+          <div className="bg-emerald-600 text-white py-5 px-6 space-y-1">
+            <CheckCircle2 className="w-10 h-10 mx-auto" />
+            <h1 className="text-lg font-black">আপনার অর্ডার সফলভাবে জমা হয়েছে!</h1>
+            <p className="text-xs text-emerald-100">{shop.shopName}</p>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="inline-block px-7 py-4 rounded-2xl bg-blue-50 border-2 border-blue-200">
+              <div className="text-[11px] font-bold text-blue-700">আপনার টোকেন নম্বর</div>
+              <div className="text-4xl font-black text-blue-700 tracking-tight mt-0.5">
+                #{toBnNumber(submittedOrder.tokenNumber)}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#F4F7FC] p-4 text-xs text-slate-700 space-y-1.5 text-left">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">ফাইল:</span>
+                <span className="font-bold truncate">{submittedOrder.fileName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">মাপ ও ধরন:</span>
+                <span className="font-bold">
+                  {submittedOrder.paperSize} · {submittedOrder.colorMode === 'color' ? 'রঙিন' : 'সাদা-কালো'} · {toBnNumber(submittedOrder.copies)} কপি
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">মোট বিল:</span>
+                <span className="font-black text-blue-700">{formatCurrency(submittedOrder.totalPrice, 'bn')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">অবস্থা:</span>
+                <span className="font-bold text-emerald-700">
+                  {submittedOrder.status === 'printing' ? 'স্বয়ংক্রিয়ভাবে প্রিন্টে পাঠানো হয়েছে' : 'কাউন্টার অনুমোদনের অপেক্ষায়'}
+                </span>
+              </div>
+            </div>
+            <p className="text-[11.5px] text-slate-500 leading-relaxed">
+              কাউন্টারে এই টোকেন নম্বর দেখিয়ে আপনার প্রিন্ট সংগ্রহ করুন। প্রিন্ট শেষ হলেই আপনার ফাইল স্বয়ংক্রিয়ভাবে মুছে ফেলা হবে।
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedOrder(null);
+                setFile(null);
+                setPageCount(1);
+                setCopies(1);
+                setTrxId('');
+              }}
+              className="w-full py-3 rounded-2xl bg-[#2563EB] text-white text-xs font-extrabold cursor-pointer"
+            >
+              আরও একটি ফাইল প্রিন্ট করুন
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F7FC] py-6 px-4 font-sans">
+      <div className="max-w-md mx-auto bg-white rounded-3xl shadow-xl border border-[#DCE6F5] overflow-hidden">
+        <div className="bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white p-5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
+                <Printer className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-xs font-extrabold uppercase tracking-wider text-blue-100">
+                মুদ্রণ · সেল্ফ প্রিন্ট
+              </span>
+            </div>
+            <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-white/20">
+              {shop.onlinePrinterCount > 0 ? '● প্রিন্টার চালু' : '● কাউন্টার কিউ'}
+            </span>
+          </div>
+          <h1 className="text-xl font-black tracking-tight">{shop.shopName}</h1>
+          <p className="text-[11.5px] text-blue-100 leading-snug">{shop.address}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => void handleFileChange(e.target.files?.[0] || null)}
+          />
+
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="w-full p-5 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            {file ? (
+              <>
+                <FileText className="w-7 h-7 text-blue-600" />
+                <span className="text-xs font-extrabold text-slate-900 max-w-full truncate px-2">
+                  {file.name}
+                </span>
+                <span className="text-[11px] font-semibold text-blue-700">
+                  {formatBytes(file.size)} · {toBnNumber(pageCount)} পৃষ্ঠা (পরিবর্তন করতে ক্লিক করুন)
+                </span>
+              </>
+            ) : (
+              <>
+                <Upload className="w-7 h-7 text-blue-600" />
+                <span className="text-sm font-extrabold text-slate-900">
+                  আপনার PDF বা ছবি আপলোড করুন
+                </span>
+                <span className="text-[11px] text-slate-500">সর্বোচ্চ ৪০ MB · পেনড্রাইভের ঝামেলা ছাড়া</span>
+              </>
+            )}
+          </button>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-extrabold text-slate-700 mb-1">প্রিন্টের ধরন</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['color', 'bw'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setColorMode(m)}
+                    className={`py-2.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                      colorMode === m
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white text-slate-700 border-[#DCE6F5]'
+                    }`}
+                  >
+                    {m === 'color' ? 'রঙিন' : 'সাদা-কালো'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold text-slate-700 mb-1">পেপার সাইজ</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(['A4', 'Legal', 'A3'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setPaperSize(sz)}
+                    className={`py-2.5 rounded-xl text-[11.5px] font-extrabold border cursor-pointer ${
+                      paperSize === sz
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white text-slate-700 border-[#DCE6F5]'
+                    }`}
+                  >
+                    {sz === 'Legal' ? 'লিগ্যাল' : sz}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-extrabold text-slate-700 mb-1">কোন পাশে</label>
+              <select
+                value={sideMode}
+                onChange={(e) => setSideMode(e.target.value as MudronSideMode)}
+                className="w-full px-2 py-2.5 rounded-xl border border-[#DCE6F5] text-xs font-bold text-slate-800"
+              >
+                <option value="single">এক পাশে</option>
+                <option value="double">দুই পাশে</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold text-slate-700 mb-1">পৃষ্ঠা</label>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={pageCount}
+                onChange={(e) => setPageCount(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full px-2.5 py-2.5 rounded-xl border border-[#DCE6F5] text-xs font-extrabold text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold text-slate-700 mb-1">কপি</label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={copies}
+                onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full px-2.5 py-2.5 rounded-xl border border-[#DCE6F5] text-xs font-extrabold text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-[11px] font-extrabold text-slate-700">পেমেন্ট পদ্ধতি</label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {shop.allowCash && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('cash')}
+                  className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                    paymentMethod === 'cash'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-slate-700 border-[#DCE6F5]'
+                  }`}
+                >
+                  ক্যাশ
+                </button>
+              )}
+              {shop.allowBkash && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('bkash')}
+                  className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                    paymentMethod === 'bkash'
+                      ? 'bg-pink-600 text-white border-pink-600'
+                      : 'bg-white text-slate-700 border-[#DCE6F5]'
+                  }`}
+                >
+                  বিকাশ
+                </button>
+              )}
+              {shop.allowNagad && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('nagad')}
+                  className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                    paymentMethod === 'nagad'
+                      ? 'bg-orange-600 text-white border-orange-600'
+                      : 'bg-white text-slate-700 border-[#DCE6F5]'
+                  }`}
+                >
+                  নগদ
+                </button>
+              )}
+            </div>
+
+            {paymentMethod === 'bkash' && (
+              <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 space-y-2 text-xs">
+                <div className="font-bold text-pink-800">
+                  বিকাশ ({shop.bkashType === 'merchant' ? 'Payment' : 'Send Money'}): <span className="font-mono">{shop.bkashNumber}</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="বিকাশ TrxID লিখুন"
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-pink-200 text-xs font-mono"
+                />
+              </div>
+            )}
+
+            {paymentMethod === 'nagad' && (
+              <div className="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-2 text-xs">
+                <div className="font-bold text-orange-800">
+                  নগদ নম্বর: <span className="font-mono">{shop.nagadNumber}</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="নগদ TrxID লিখুন"
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-orange-200 text-xs font-mono"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              placeholder="আপনার নাম (ঐচ্ছিক)"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-[#DCE6F5] text-xs"
+            />
+            <input
+              type="tel"
+              placeholder="মোবাইল নম্বর (ঐচ্ছিক)"
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-[#DCE6F5] text-xs"
+            />
+          </div>
+
+          <div className="rounded-2xl bg-[#EEF4FF] border border-[#CFE0FF] px-4 py-3 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-bold text-blue-800">মোট প্রিন্ট বিল</div>
+              <div className="text-[10.5px] text-blue-600">
+                {toBnNumber(price.sheets)} শিট × {toBnNumber(copies)} কপি × {formatCurrency(price.unitPrice, 'bn')}
+              </div>
+            </div>
+            <div className="text-2xl font-black text-blue-700">{formatCurrency(price.totalPrice, 'bn')}</div>
+          </div>
+
+          {error && (
+            <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3.5 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-black shadow-md disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+          >
+            <Printer className="w-4 h-4" />
+            <span>{submitting ? 'আপলোড হচ্ছে...' : 'প্রিন্ট অর্ডার কনফার্ম করুন'}</span>
+          </button>
+
+          <div className="flex items-center justify-center gap-1.5 text-[10.5px] font-semibold text-slate-400">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+            <span>প্রিন্ট শেষে আপনার ফাইল স্বয়ংক্রিয়ভাবে মুছে ফেলা হয়।</span>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
+import { registerMudronRoutes } from './src/server/mudronRoutes';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -781,6 +782,9 @@ async function startServer() {
       res.status(502).json({ error: message });
     }
   });
+
+  // NextStudio Mudron QR Scan-to-Print System API routes
+  registerMudronRoutes(app);
 
   // Return clean JSON 404 for unknown API routes
   app.use('/api', (_req: Request, res: Response) => {
