@@ -383,6 +383,7 @@ export const MudronCustomerPortal: React.FC<{ shopSlug: string }> = ({ shopSlug 
           : prev
       );
     };
+    void poll();
     const id = window.setInterval(() => {
       void poll();
     }, 1500);

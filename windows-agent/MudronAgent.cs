@@ -19,8 +19,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("NextStudio Mudron Background Print Agent")]
 [assembly: AssemblyCompany("NextStudio")]
 [assembly: AssemblyProduct("Mudron Print Agent")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 
 namespace NextStudioMudronAgent
 {
@@ -41,7 +41,7 @@ namespace NextStudioMudronAgent
             deviceId = "";
             deviceToken = "";
             shopName = "Mudron Shop";
-            agentVersion = "2.0";
+            agentVersion = "2.3";
             autoPrintPaused = false;
         }
     }
@@ -68,39 +68,300 @@ namespace NextStudioMudronAgent
         [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern bool GetPrinter(IntPtr hPrinter, int Level, IntPtr pPrinter, int cbBuf, out int pcbNeeded);
 
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr hwndParent, uint flags);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiEnumDeviceInterfaces(
+            IntPtr deviceInfoSet,
+            IntPtr deviceInfoData,
+            ref Guid interfaceClassGuid,
+            uint memberIndex,
+            ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData
+        );
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetupDiGetDeviceInterfaceDetail(
+            IntPtr deviceInfoSet,
+            ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData,
+            IntPtr deviceInterfaceDetailData,
+            uint deviceInterfaceDetailDataSize,
+            out uint requiredSize,
+            IntPtr deviceInfoData
+        );
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SP_DEVICE_INTERFACE_DATA
+        {
+            public int cbSize;
+            public Guid InterfaceClassGuid;
+            public int Flags;
+            public IntPtr Reserved;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct PRINTER_INFO_2
+        {
+            public string pServerName;
+            public string pPrinterName;
+            public string pShareName;
+            public string pPortName;
+            public string pDriverName;
+            public string pComment;
+            public string pLocation;
+            public IntPtr pDevMode;
+            public string pSepFile;
+            public string pPrintProcessor;
+            public string pDatatype;
+            public string pParameters;
+            public IntPtr pSecurityDescriptor;
+            public uint Attributes;
+            public uint Priority;
+            public uint DefaultPriority;
+            public uint StartTime;
+            public uint UntilTime;
+            public uint Status;
+            public uint cJobs;
+            public uint AveragePPM;
+        }
+
+        private const uint DIGCF_PRESENT = 0x02;
+        private const uint DIGCF_DEVICEINTERFACE = 0x10;
+        private const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
+        private static readonly Guid GUID_DEVINTERFACE_USBPRINT = new Guid("28d78fad-5a12-11d1-ae5b-0000f803a8c2");
+        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
+
+        private static readonly object usbCacheLock = new object();
+        private static DateTime usbCacheAt = DateTime.MinValue;
+        private static List<string> usbCachePaths = null;
+
+        private static List<string> GetPresentUsbPrintPaths()
+        {
+            lock (usbCacheLock)
+            {
+                if (usbCachePaths != null && (DateTime.UtcNow - usbCacheAt).TotalMilliseconds < 1200)
+                {
+                    return usbCachePaths;
+                }
+            }
+
+            List<string> paths = new List<string>();
+            IntPtr hSet = IntPtr.Zero;
+            try
+            {
+                Guid guid = GUID_DEVINTERFACE_USBPRINT;
+                hSet = SetupDiGetClassDevs(ref guid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+                if (hSet == IntPtr.Zero || hSet == INVALID_HANDLE_VALUE)
+                {
+                    return null;
+                }
+
+                uint idx = 0;
+                while (idx < 64)
+                {
+                    SP_DEVICE_INTERFACE_DATA data = new SP_DEVICE_INTERFACE_DATA();
+                    data.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
+                    if (!SetupDiEnumDeviceInterfaces(hSet, IntPtr.Zero, ref guid, idx, ref data))
+                    {
+                        break;
+                    }
+                    idx++;
+
+                    uint required = 0;
+                    SetupDiGetDeviceInterfaceDetail(hSet, ref data, IntPtr.Zero, 0, out required, IntPtr.Zero);
+                    if (required == 0 || required > 8192) continue;
+
+                    IntPtr detailBuf = Marshal.AllocHGlobal((int)required);
+                    try
+                    {
+                        // SP_DEVICE_INTERFACE_DETAIL_DATA_W cbSize is 8 on 64-bit, 6 on 32-bit
+                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 6);
+                        if (SetupDiGetDeviceInterfaceDetail(hSet, ref data, detailBuf, required, out required, IntPtr.Zero))
+                        {
+                            IntPtr strPtr = new IntPtr(detailBuf.ToInt64() + 4);
+                            string path = Marshal.PtrToStringUni(strPtr);
+                            if (!string.IsNullOrEmpty(path))
+                            {
+                                paths.Add(path.ToLowerInvariant());
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(detailBuf);
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                if (hSet != IntPtr.Zero && hSet != INVALID_HANDLE_VALUE)
+                {
+                    SetupDiDestroyDeviceInfoList(hSet);
+                }
+            }
+
+            lock (usbCacheLock)
+            {
+                usbCachePaths = paths;
+                usbCacheAt = DateTime.UtcNow;
+            }
+            return paths;
+        }
+
+        private static string OnlyAlnumLower(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            StringBuilder sb = new StringBuilder(s.Length);
+            foreach (char c in s.ToLowerInvariant())
+            {
+                if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsUsbPrinterPresent(string printerName, string portName)
+        {
+            List<string> present = GetPresentUsbPrintPaths();
+            if (present == null) return true; // API unavailable: fail open so printing never breaks
+            if (present.Count == 0) return false; // Zero USB printers currently plugged in / powered ON
+
+            string portClean = (portName ?? "").Trim().ToLowerInvariant();
+            if (portClean.Length >= 4)
+            {
+                foreach (string p in present)
+                {
+                    if (p.Contains(portClean)) return true;
+                }
+            }
+
+            string nameClean = OnlyAlnumLower(printerName);
+            string[] rawTokens = (printerName ?? "").ToLowerInvariant().Split(new char[] { ' ', '-', '_', '/', '(', ')' }, StringSplitOptions.RemoveEmptyEntries);
+            List<string> modelTokens = new List<string>();
+            List<string> brandTokens = new List<string>();
+            foreach (string t in rawTokens)
+            {
+                string tc = OnlyAlnumLower(t);
+                if (tc.Length < 2) continue;
+                if (tc == "series" || tc == "printer" || tc == "copy" || tc == "usb" || tc == "class" || tc == "driver" || tc == "v4" || tc == "ink" || tc == "tank") continue;
+                bool hasDigit = false;
+                foreach (char ch in tc) { if (ch >= '0' && ch <= '9') { hasDigit = true; break; } }
+                if (hasDigit && tc.Length >= 3) modelTokens.Add(tc);
+                else if (tc.Length >= 2) brandTokens.Add(tc);
+            }
+
+            foreach (string p in present)
+            {
+                string pc = OnlyAlnumLower(p);
+                if (modelTokens.Count > 0)
+                {
+                    foreach (string mt in modelTokens)
+                    {
+                        if (pc.Contains(mt)) return true;
+                    }
+                }
+                else if (brandTokens.Count > 0)
+                {
+                    foreach (string bt in brandTokens)
+                    {
+                        if (pc.Contains(bt)) return true;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(nameClean) && pc.Contains(nameClean))
+                {
+                    return true;
+                }
+            }
+
+            // Some drivers only expose VID/PID without model name when 1 USB printer is connected
+            if (present.Count == 1 && !present[0].Contains("usbprint#"))
+            {
+                return true;
+            }
+            return false;
+        }
+
         public static string GetPrinterStatusString(string printerName)
         {
             IntPtr hPrinter = IntPtr.Zero;
-            IntPtr buffer = IntPtr.Zero;
+            IntPtr buffer2 = IntPtr.Zero;
+            IntPtr buffer6 = IntPtr.Zero;
+            string portName = "";
             try
             {
                 if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero))
                 {
-                    return "ready";
+                    return "offline";
                 }
-                int needed = 0;
-                GetPrinter(hPrinter, 6, IntPtr.Zero, 0, out needed);
-                if (needed <= 0)
+
+                // 1. Check PRINTER_INFO_2 (WorkOffline attribute + Status + PortName)
+                int needed2 = 0;
+                GetPrinter(hPrinter, 2, IntPtr.Zero, 0, out needed2);
+                if (needed2 > 0)
                 {
-                    return "ready";
+                    buffer2 = Marshal.AllocHGlobal(needed2);
+                    if (GetPrinter(hPrinter, 2, buffer2, needed2, out needed2))
+                    {
+                        PRINTER_INFO_2 info2 = (PRINTER_INFO_2)Marshal.PtrToStructure(buffer2, typeof(PRINTER_INFO_2));
+                        portName = info2.pPortName ?? "";
+                        if ((info2.Attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0)
+                        {
+                            return "offline";
+                        }
+                        uint s2 = info2.Status;
+                        if ((s2 & 0x00000080u) != 0 || // OFFLINE
+                            (s2 & 0x00000002u) != 0 || // ERROR
+                            (s2 & 0x00001000u) != 0 || // NOT_AVAILABLE
+                            (s2 & 0x00100000u) != 0)   // USER_INTERVENTION
+                        {
+                            return "offline";
+                        }
+                        if ((s2 & 0x00000400u) != 0 || // PRINTING
+                            (s2 & 0x00004000u) != 0 || // PROCESSING
+                            (s2 & 0x00000200u) != 0)   // BUSY
+                        {
+                            return "busy";
+                        }
+                    }
                 }
-                buffer = Marshal.AllocHGlobal(needed);
-                if (GetPrinter(hPrinter, 6, buffer, needed, out needed))
+
+                // 2. Check PRINTER_INFO_6 live spooler flags
+                int needed6 = 0;
+                GetPrinter(hPrinter, 6, IntPtr.Zero, 0, out needed6);
+                if (needed6 > 0)
                 {
-                    int statusFlags = Marshal.ReadInt32(buffer);
-                    // PRINTER_STATUS_OFFLINE (0x80) | ERROR (0x02) | NOT_AVAILABLE (0x1000) | USER_INTERVENTION (0x100000)
-                    if ((statusFlags & 0x00000080) != 0 ||
-                        (statusFlags & 0x00000002) != 0 ||
-                        (statusFlags & 0x00001000) != 0)
+                    buffer6 = Marshal.AllocHGlobal(needed6);
+                    if (GetPrinter(hPrinter, 6, buffer6, needed6, out needed6))
+                    {
+                        int statusFlags = Marshal.ReadInt32(buffer6);
+                        if ((statusFlags & 0x00000080) != 0 ||
+                            (statusFlags & 0x00000002) != 0 ||
+                            (statusFlags & 0x00001000) != 0 ||
+                            (statusFlags & 0x00100000) != 0)
+                        {
+                            return "offline";
+                        }
+                        if ((statusFlags & 0x00000400) != 0 ||
+                            (statusFlags & 0x00004000) != 0 ||
+                            (statusFlags & 0x00000200) != 0)
+                        {
+                            return "busy";
+                        }
+                    }
+                }
+
+                // 3. Check real physical USB power/cable connection for USB printers
+                if (!string.IsNullOrEmpty(portName) && portName.Trim().StartsWith("USB", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!IsUsbPrinterPresent(printerName, portName))
                     {
                         return "offline";
-                    }
-                    // PRINTER_STATUS_PRINTING (0x400) | PROCESSING (0x4000) | BUSY (0x200)
-                    if ((statusFlags & 0x00000400) != 0 ||
-                        (statusFlags & 0x00004000) != 0 ||
-                        (statusFlags & 0x00000200) != 0)
-                    {
-                        return "busy";
                     }
                 }
             }
@@ -109,7 +370,8 @@ namespace NextStudioMudronAgent
             }
             finally
             {
-                if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer);
+                if (buffer6 != IntPtr.Zero) Marshal.FreeHGlobal(buffer6);
+                if (buffer2 != IntPtr.Zero) Marshal.FreeHGlobal(buffer2);
                 if (hPrinter != IntPtr.Zero) ClosePrinter(hPrinter);
             }
             return "ready";
@@ -869,10 +1131,11 @@ namespace NextStudioMudronAgent
                             }
                         }
                     }
+                    doc.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
                     doc.PrintController = new StandardPrintController();
                     doc.PrintPage += delegate (object sender, PrintPageEventArgs e)
                     {
-                        Rectangle m = e.MarginBounds;
+                        Rectangle m = e.PageBounds;
                         if (img.Width > img.Height && m.Height > m.Width)
                         {
                             e.PageSettings.Landscape = true;
@@ -1589,9 +1852,11 @@ namespace NextStudioMudronAgent
             workerThread.Start();
         }
 
-        // Dedicated heartbeat thread so slow Windows Spooler queries NEVER delay print job pickup!
+        // Instant printer status watcher + quota-friendly keep-alive heartbeat
         private void HeartbeatLoop()
         {
+            string lastSignature = "";
+            DateTime lastSentUtc = DateTime.MinValue;
             while (!stopRequested)
             {
                 try
@@ -1602,44 +1867,64 @@ namespace NextStudioMudronAgent
                         continue;
                     }
 
-                    Dictionary<string, object> hb = new Dictionary<string, object>();
-                    hb["deviceId"] = Config.deviceId;
-                    hb["agentVersion"] = "2.2";
-                    hb["printers"] = PrinterHelper.GetInstalledPrinters();
+                    List<PrinterEntry> printers = PrinterHelper.GetInstalledPrinters();
+                    StringBuilder sigSb = new StringBuilder();
+                    foreach (PrinterEntry pe in printers)
+                    {
+                        sigSb.Append(pe.name).Append(':').Append(pe.status).Append('|');
+                    }
+                    string signature = sigSb.ToString();
+                    bool statusChanged = !string.Equals(signature, lastSignature, StringComparison.Ordinal);
+                    bool keepAliveDue = (DateTime.UtcNow - lastSentUtc).TotalSeconds >= 25;
 
-                    string err;
-                    Dictionary<string, object> resp = MudronApi.PostJson(
-                        Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/heartbeat",
-                        hb,
-                        Config.deviceId,
-                        Config.deviceToken,
-                        out err
-                    );
-                    UpdateTray(resp != null);
+                    if (statusChanged || keepAliveDue)
+                    {
+                        Dictionary<string, object> hb = new Dictionary<string, object>();
+                        hb["deviceId"] = Config.deviceId;
+                        hb["agentVersion"] = "2.3";
+                        hb["printers"] = printers;
+
+                        string err;
+                        Dictionary<string, object> resp = MudronApi.PostJson(
+                            Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/heartbeat",
+                            hb,
+                            Config.deviceId,
+                            Config.deviceToken,
+                            out err
+                        );
+                        bool ok = resp != null;
+                        UpdateTray(ok);
+                        if (ok)
+                        {
+                            lastSignature = signature;
+                            lastSentUtc = DateTime.UtcNow;
+                        }
+                    }
                 }
                 catch
                 {
                     UpdateTray(false);
                 }
 
-                for (int i = 0; i < 35 && !stopRequested; i++)
+                // Check hardware printer status locally every 2s (0 network calls, 0 Firebase reads!)
+                for (int i = 0; i < 2 && !stopRequested; i++)
                 {
                     Thread.Sleep(1000);
                 }
             }
         }
 
-        // Ultra-fast job poller: 500ms idle interval, 0ms immediate re-poll when jobs are active.
+        // Fast & quota-safe job poller: 1500ms idle interval, 0ms immediate re-poll when jobs are active.
         private void WorkerLoop()
         {
             while (!stopRequested)
             {
-                int nextSleepMs = 500;
+                int nextSleepMs = 1500;
                 try
                 {
                     if (string.IsNullOrEmpty(Config.deviceToken) || Config.autoPrintPaused)
                     {
-                        Thread.Sleep(1000);
+                        Thread.Sleep(1500);
                         continue;
                     }
 
@@ -1648,7 +1933,7 @@ namespace NextStudioMudronAgent
                 }
                 catch
                 {
-                    nextSleepMs = 1500;
+                    nextSleepMs = 2000;
                 }
                 if (nextSleepMs > 0) Thread.Sleep(nextSleepMs);
             }
@@ -1754,16 +2039,24 @@ namespace NextStudioMudronAgent
                     {
                         Dictionary<string, object> donePayload = new Dictionary<string, object>();
                         donePayload["ok"] = ok;
+                        donePayload["deviceId"] = Config.deviceId;
                         donePayload["printerName"] = capturePrinter;
                         if (!ok) donePayload["error"] = printError;
-                        string completeErr;
-                        MudronApi.PostJson(
-                            Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(captureOrderId) + "/complete",
-                            donePayload,
-                            Config.deviceId,
-                            Config.deviceToken,
-                            out completeErr
-                        );
+                        string completeUrl = Config.serverUrl.TrimEnd('/') + "/api/mudron/agent/jobs/" + Uri.EscapeDataString(captureOrderId) + "/complete";
+                        int[] retryDelaysMs = new int[] { 0, 500, 1500, 3000 };
+                        for (int attempt = 0; attempt < retryDelaysMs.Length; attempt++)
+                        {
+                            if (retryDelaysMs[attempt] > 0) Thread.Sleep(retryDelaysMs[attempt]);
+                            string completeErr;
+                            Dictionary<string, object> doneResp = MudronApi.PostJson(
+                                completeUrl,
+                                donePayload,
+                                Config.deviceId,
+                                Config.deviceToken,
+                                out completeErr
+                            );
+                            if (doneResp != null) break;
+                        }
                     }
                     finally
                     {

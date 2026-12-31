@@ -144,10 +144,29 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
     void fetchState();
   }, [fetchState]);
 
+  const hasActiveOrders = useMemo(
+    () => (snapshot?.orders || []).some((o) => o.status === 'pending' || o.status === 'printing'),
+    [snapshot?.orders]
+  );
+
   useEffect(() => {
-    const poll = setInterval(() => void fetchState(), 3000);
-    return () => clearInterval(poll);
-  }, [fetchState]);
+    const intervalMs = hasActiveOrders ? 2500 : 5000;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void fetchState();
+    };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void fetchState();
+      }
+    };
+    const poll = setInterval(tick, intervalMs);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [fetchState, hasActiveOrders]);
 
   const shop = snapshot?.shop;
   const orders = snapshot?.orders || [];
@@ -1146,6 +1165,16 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
 
             {/* Orders List */}
             <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E6EDF7] dark:border-slate-800 p-5 space-y-3">
+              {(orderTab === 'completed' || orderTab === 'cancelled') && (
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-[#F4F7FC] dark:bg-slate-800/60 border border-[#E6EDF7] dark:border-slate-700 rounded-xl px-3 py-1.5 inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    {isBn
+                      ? 'ফায়ারবেস কোটা বাঁচাতে সম্পন্ন ও বাতিল অর্ডার ২৪ ঘণ্টা পর অটোমেটিক মুছে যায়।'
+                      : 'Completed and cancelled orders are automatically deleted after 24 hours.'}
+                  </span>
+                </div>
+              )}
               {filteredOrders.length === 0 ? (
                 <div className="py-12 text-center space-y-2">
                   <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
@@ -1513,13 +1542,22 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
                               </div>
                             </td>
                             <td className="py-3.5 px-3">
-                              <span
-                                className={`font-bold ${
-                                  dev.online && p.status !== 'offline' ? 'text-emerald-600' : 'text-slate-400'
-                                }`}
-                              >
-                                ● {dev.online && p.status !== 'offline' ? (isBn ? 'প্রস্তুত' : 'Ready') : isBn ? 'অফলাইন' : 'Offline'}
-                              </span>
+                              {dev.online && p.status === 'busy' ? (
+                                <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
+                                  <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                                  {isBn ? 'প্রিন্ট হচ্ছে' : 'Printing'}
+                                </span>
+                              ) : dev.online && p.status !== 'offline' ? (
+                                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                  {isBn ? 'অনলাইন · প্রস্তুত' : 'Online · Ready'}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 font-bold text-rose-500 dark:text-rose-400">
+                                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                                  {isBn ? 'অফলাইন' : 'Offline'}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3.5 px-3">
                               <select
