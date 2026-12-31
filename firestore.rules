@@ -121,7 +121,8 @@ service cloud.firestore {
           'pageCount', 'copies', 'paperSize', 'colorMode', 'sideMode',
           'unitPrice', 'totalPrice', 'paymentMethod', 'paymentStatus',
           'trxId', 'customerName', 'customerPhone', 'status', 'source',
-          'assignedPrinterName', 'assignedDeviceId', 'notes'
+          'assignedPrinterName', 'assignedDeviceId', 'notes',
+          'retryCount', 'nextRetryAt', 'autoPaused'
         ])
         && isValidId(data.id)
         && data.shopSlug is string && data.shopSlug.size() >= 1 && data.shopSlug.size() <= 80 && data.shopSlug.matches('^[a-z0-9\\-]+$')
@@ -149,7 +150,10 @@ service cloud.firestore {
         && data.source is string && data.source in ['qr', 'counter']
         && isOptString(data, 'assignedPrinterName', 160)
         && isOptString(data, 'assignedDeviceId', 128)
-        && isOptString(data, 'notes', 500);
+        && isOptString(data, 'notes', 500)
+        && isOptNumber(data, 'retryCount', 0, 100)
+        && isOptNumber(data, 'nextRetryAt', 0, 9999999999999)
+        && isOptBool(data, 'autoPaused');
     }
 
     function isValidChunk(data) {
@@ -213,7 +217,8 @@ service cloud.firestore {
     // Print queue order metadata (files isolated in mudron_order_files)
     match /mudron_orders/{orderId} {
       allow get: if isValidId(orderId);
-      allow list: if resource.data.shopSlug is string;
+      allow list: if resource.data.shopSlug is string
+        || resource.data.status in ['pending', 'printing', 'completed', 'cancelled'];
       allow create: if isValidId(orderId) && isValidOrder(incoming()) && incoming().id == orderId;
       allow update: if isValidId(orderId)
         && isValidOrder(incoming())
@@ -227,7 +232,8 @@ service cloud.firestore {
         && incoming().source == existing().source
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'paymentStatus', 'assignedPrinterName', 'assignedDeviceId',
-          'completedAt', 'fileDeleted', 'fileChunkCount', 'notes'
+          'completedAt', 'fileDeleted', 'fileChunkCount', 'notes',
+          'retryCount', 'nextRetryAt', 'autoPaused'
         ])
         && (
           !(existing().status in ['completed', 'cancelled'])

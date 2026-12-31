@@ -150,7 +150,7 @@ export const MudronWorkspace: React.FC<MudronWorkspaceProps> = ({ lang }) => {
   );
 
   useEffect(() => {
-    const intervalMs = hasActiveOrders ? 2500 : 5000;
+    const intervalMs = hasActiveOrders ? 2000 : 3500;
     const tick = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       void fetchState();

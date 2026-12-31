@@ -1196,7 +1196,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       }
       const [shop, activeOrders] = await Promise.all([
         ensureDefaultShop(),
-        fsQueryIn<OrderDoc>('mudron_orders', 'status', ['pending', 'printing'], 50),
+        fsQueryIn<OrderDoc>('mudron_orders', 'status', ['pending', 'printing'], 50).catch(() =>
+          fsQueryEq<OrderDoc>('mudron_orders', 'shopSlug', dev.shopSlug, '', 100)
+        ),
       ]);
       const now = Date.now();
       const enabledPrinters = (dev.printers || []).filter(
@@ -1305,31 +1307,52 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           patch.assignedPrinterName = body.printerName.trim().slice(0, 160);
           fields.push('assignedPrinterName');
         }
+        const patchWithRetry = async (targetPatch: Record<string, unknown>, targetFields: string[]) => {
+          try {
+            await fsPatch(`mudron_orders/${orderId}`, targetPatch, targetFields);
+          } catch {
+            // Fallback without retry metadata in case rules are temporarily lagging
+            const safeFields = targetFields.filter(
+              (f) => f !== 'retryCount' && f !== 'nextRetryAt' && f !== 'autoPaused'
+            );
+            const safePatch: Record<string, unknown> = {};
+            for (const f of safeFields) safePatch[f] = targetPatch[f];
+            await fsPatch(`mudron_orders/${orderId}`, safePatch, safeFields);
+          }
+        };
         if (shop.autoDeleteAfterPrint) {
           patch.fileDeleted = true;
           fields.push('fileDeleted');
           await Promise.all([
             deleteOrderFileChunks(orderId),
-            fsPatch(`mudron_orders/${orderId}`, patch, fields),
+            patchWithRetry(patch, fields),
           ]);
         } else {
-          await fsPatch(`mudron_orders/${orderId}`, patch, fields);
+          await patchWithRetry(patch, fields);
         }
       } else {
         const nextRetry = Number(order.retryCount || 0) + 1;
         const autoPaused = nextRetry >= 3;
         const nextRetryAt = autoPaused ? 0 : Date.now() + Math.min(60_000, nextRetry * 15_000);
-        await fsPatch(
-          `mudron_orders/${orderId}`,
-          {
-            status: 'pending',
-            retryCount: nextRetry,
-            nextRetryAt,
-            autoPaused,
-            notes: String(body.error || 'Printer error').slice(0, 480),
-          },
-          ['status', 'retryCount', 'nextRetryAt', 'autoPaused', 'notes']
-        );
+        try {
+          await fsPatch(
+            `mudron_orders/${orderId}`,
+            {
+              status: 'pending',
+              retryCount: nextRetry,
+              nextRetryAt,
+              autoPaused,
+              notes: String(body.error || 'Printer error').slice(0, 480),
+            },
+            ['status', 'retryCount', 'nextRetryAt', 'autoPaused', 'notes']
+          );
+        } catch {
+          await fsPatch(
+            `mudron_orders/${orderId}`,
+            { status: 'pending', notes: String(body.error || 'Printer error').slice(0, 480) },
+            ['status', 'notes']
+          );
+        }
       }
       invalidateStateCache();
       res.status(200).json({ ok: true });
