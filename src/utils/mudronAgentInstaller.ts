@@ -57,7 +57,7 @@ export function buildMudronSetupCmd(opts: MudronInstallerOptions): string {
       serverUrl,
       shopName: opts.shopName || 'Mudron Shop',
       pairingCode: opts.pairingCode || '',
-      agentVersion: '2.0',
+      agentVersion: '2.3',
     },
     null,
     2

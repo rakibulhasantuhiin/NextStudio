@@ -1835,19 +1835,19 @@ namespace NextStudioMudronAgent
         private void StartWorker()
         {
             stopRequested = false;
-            Thread pdfWarm = new Thread(delegate { try { PrinterHelper.EnsureSumatraPdf(); } catch { } });
+            Thread pdfWarm = new Thread(new ThreadStart(delegate { try { PrinterHelper.EnsureSumatraPdf(); } catch { } }));
             pdfWarm.IsBackground = true;
             pdfWarm.Start();
 
             if (heartbeatThread == null || !heartbeatThread.IsAlive)
             {
-                heartbeatThread = new Thread(HeartbeatLoop);
+                heartbeatThread = new Thread(new ThreadStart(HeartbeatLoop));
                 heartbeatThread.IsBackground = true;
                 heartbeatThread.Start();
             }
 
             if (workerThread != null && workerThread.IsAlive) return;
-            workerThread = new Thread(WorkerLoop);
+            workerThread = new Thread(new ThreadStart(WorkerLoop));
             workerThread.IsBackground = true;
             workerThread.Start();
         }
